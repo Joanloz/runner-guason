@@ -1,0 +1,756 @@
+<body>
+
+  <!-- Iconos -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="i-mountain" viewBox="0 0 24 24"><path d="m8 3 4 8 5-5 5 15H2L8 3z"/></symbol>
+    <symbol id="i-heart" viewBox="0 0 24 24"><path d="M19 14c1.5-1.5 3-3.2 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.8 0-3 .5-4.5 2-1.5-1.5-2.7-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4 3 5.5l7 7Z"/><path d="M3.2 12h6.3l.5-1 2 4.5 2-7 1.5 3.5h5.3"/></symbol>
+    <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M5 21a7 7 0 0 1 14 0"/></symbol>
+    <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="4"/><path d="M2 21a7 7 0 0 1 14 0M16 3.1a4 4 0 0 1 0 7.8M22 21a7 7 0 0 0-4-6.3"/></symbol>
+    <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></symbol>
+    <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M3 10h18M9 4v18M15 4v18M3 16h18"/></symbol>
+    <symbol id="i-chart" viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="M8 17v-5M13 17V8M18 17v-9"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+    <symbol id="i-timer" viewBox="0 0 24 24"><path d="M10 2h4M12 14l3-3"/><circle cx="12" cy="14" r="8"/></symbol>
+    <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></symbol>
+    <symbol id="i-run" viewBox="0 0 24 24"><circle cx="14" cy="4" r="2"/><path d="m6 22 3-7 3 3v4M9 15l1-5 4 2 3 1M10 10 7 11l-2 3M14 12l1-4"/></symbol>
+    <symbol id="i-dumbbell" viewBox="0 0 24 24"><path d="M6.5 6.5l11 11M21 21l-1-1M3 3l1 1M18 22l4-4M2 6l4-4M3 10l7-7M14 21l7-7"/></symbol>
+    <symbol id="i-bed" viewBox="0 0 24 24"><path d="M2 4v16M2 8h18a2 2 0 0 1 2 2v10M2 17h20M6 8v9"/></symbol>
+    <symbol id="i-leaf" viewBox="0 0 24 24"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.5 19 2c1 2 2 4.2 2 8 0 5.5-4.8 10-10 10Z"/><path d="M2 21c0-3 1.9-5.4 5.1-6"/></symbol>
+    <symbol id="i-chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="i-left" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>
+    <symbol id="i-right" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><path d="m21.7 18-8-14a2 2 0 0 0-3.4 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.7-3Z"/><path d="M12 9v4M12 17h.01"/></symbol>
+    <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></symbol>
+    <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-edit" viewBox="0 0 24 24"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+    <symbol id="i-archive" viewBox="0 0 24 24"><path d="M3 4h18v4H3zM5 8v12h14V8M10 12h4"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><path d="M9 5v14M15 5v14"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4.5v15l12-7.5z"/></symbol>
+    <symbol id="i-stop" viewBox="0 0 24 24"><path d="M6 6h12v12H6z"/></symbol>
+    <symbol id="i-logout" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></symbol>
+    <symbol id="i-upload" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/></symbol>
+    <symbol id="i-save" viewBox="0 0 24 24"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2Z"/><path d="M17 21v-8H7v8M7 3v5h8"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></symbol>
+    <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="i-eye-off" viewBox="0 0 24 24"><path d="M10.7 5.1A10 10 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-2.2 3.2M6.6 6.6A17 17 0 0 0 2 12s3.5 7 10 7a9.7 9.7 0 0 0 5.4-1.6M2 2l20 20M9.9 9.9a3 3 0 0 0 4.2 4.2"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/></symbol>
+    <symbol id="i-swap" viewBox="0 0 24 24"><path d="M7 4 3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.6-6.4L21 8M21 3v5h-5"/></symbol>
+    <symbol id="i-share" viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/></symbol>
+    <symbol id="i-ticket" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v3a2 2 0 0 0 0 4v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-3a2 2 0 0 0 0-4V7Z"/><path d="M13 5v2M13 17v2M13 11v2"/></symbol>
+    <symbol id="i-activity" viewBox="0 0 24 24"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></symbol>
+    <symbol id="i-key" viewBox="0 0 24 24"><circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6M15.5 7.5l3 3L22 7l-3-3"/></symbol>
+    <symbol id="i-fuel" viewBox="0 0 24 24"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2M7 2v20M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/></symbol>
+    <symbol id="i-flag" viewBox="0 0 24 24"><path d="M4 22V4M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1"/></symbol>
+    <symbol id="i-wifi-off" viewBox="0 0 24 24"><path d="M2 2l20 20M8.5 16.5a5 5 0 0 1 7 0M2 8.8a15 15 0 0 1 4.2-2.6M10.7 5.1A15 15 0 0 1 22 8.8M5 12.9a10 10 0 0 1 5.2-2.8M16.9 10.7a10 10 0 0 1 2.1 2.2M12 20h.01"/></symbol>
+  </svg>
+
+  <!-- ACCESO / REGISTRO CON INVITACIÓN -->
+  <section id="auth" class="auth" hidden>
+    <div class="auth-wrap">
+      <div class="auth-brand">
+        <div class="brand-mark"><svg class="icon"><use href="#i-mountain"/></svg></div>
+        <h1>De Trail Guasón</h1>
+        <p>Coach Pro · trail, asfalto y oposiciones</p>
+      </div>
+
+      <form class="auth-card" id="login-form" novalidate>
+        <h2>Iniciar sesión</h2>
+        <p class="sub">Accede con tu usuario de corredor.</p>
+        <p class="alert" id="login-error" role="alert" hidden><svg class="icon"><use href="#i-alert"/></svg><span></span></p>
+        <div class="field">
+          <label for="login-user">Usuario</label>
+          <input id="login-user" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="Tu usuario" enterkeyhint="next" />
+        </div>
+        <div class="field">
+          <label for="login-pass">Contraseña</label>
+          <div class="input-wrap">
+            <input id="login-pass" type="password" autocomplete="current-password" placeholder="••••••••" enterkeyhint="go" />
+            <button type="button" class="eye" data-eye="login-pass" aria-label="Mostrar contraseña" aria-pressed="false"><svg class="icon"><use href="#i-eye"/></svg></button>
+          </div>
+        </div>
+        <label class="check-row"><input type="checkbox" id="login-remember" checked /> Mantener la sesión iniciada en este dispositivo</label>
+        <button type="submit" class="btn-primary" id="login-submit">Entrar</button>
+        <p class="auth-alt">¿Te han invitado? <button type="button" class="link-btn" data-auth="register">Crear cuenta con invitación</button></p>
+      </form>
+
+      <form class="auth-card" id="register-form" novalidate hidden>
+        <h2>Crear cuenta</h2>
+        <p class="sub">Necesitas un código de invitación del administrador.</p>
+        <p class="alert" id="register-error" role="alert" hidden><svg class="icon"><use href="#i-alert"/></svg><span></span></p>
+        <p class="alert info" id="register-info" hidden><svg class="icon"><use href="#i-ticket"/></svg><span></span></p>
+        <div class="field">
+          <label for="reg-code">Código de invitación</label>
+          <input id="reg-code" autocapitalize="characters" autocorrect="off" spellcheck="false" autocomplete="off" placeholder="XXXX-XXXX-XXXX" maxlength="20" />
+        </div>
+        <div class="field">
+          <label for="reg-name">Tu nombre</label>
+          <input id="reg-name" autocomplete="given-name" maxlength="40" placeholder="Cómo quieres que te llamemos" />
+        </div>
+        <div class="field">
+          <label for="reg-user">Usuario <small class="muted">· 3–30 letras, números, «.», «-» o «_»</small></label>
+          <input id="reg-user" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="30" placeholder="ej. laura.trail" />
+        </div>
+        <div class="field">
+          <label for="reg-pass">Contraseña <small class="muted">· mínimo 8 caracteres</small></label>
+          <div class="input-wrap">
+            <input id="reg-pass" type="password" autocomplete="new-password" placeholder="••••••••" />
+            <button type="button" class="eye" data-eye="reg-pass" aria-label="Mostrar contraseña" aria-pressed="false"><svg class="icon"><use href="#i-eye"/></svg></button>
+          </div>
+        </div>
+        <div class="field">
+          <label for="reg-pass2">Repite la contraseña</label>
+          <input id="reg-pass2" type="password" autocomplete="new-password" placeholder="••••••••" />
+        </div>
+        <button type="submit" class="btn-primary" id="register-submit">Crear cuenta y entrar</button>
+        <p class="auth-alt">¿Ya tienes cuenta? <button type="button" class="link-btn" data-auth="login">Iniciar sesión</button></p>
+      </form>
+      <p class="auth-alt tiny" style="color:var(--dim)">Acceso privado para corredores invitados.</p>
+    </div>
+  </section>
+
+  <div id="boot" class="loading"><span class="spinner light"></span><span>Cargando…</span></div>
+
+  <div id="shell" hidden>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark"><svg class="icon"><use href="#i-mountain"/></svg></div>
+      <div style="min-width:0">
+        <h1>De Trail Guasón</h1>
+        <small id="brand-sub">Coach Pro</small>
+      </div>
+    </div>
+    <div class="top-actions">
+      <button type="button" class="icon-btn" data-route="plan"><svg class="icon"><use href="#i-calendar"/></svg> En curso</button>
+      <button type="button" class="icon-btn" data-route="calendario"><svg class="icon"><use href="#i-grid"/></svg> Calendario</button>
+      <button type="button" class="icon-btn" data-route="progreso"><svg class="icon"><use href="#i-chart"/></svg> Progreso</button>
+      <button type="button" class="icon-btn" data-route="biblioteca"><svg class="icon"><use href="#i-book"/></svg> Planes</button>
+      <button type="button" class="icon-btn" data-route="admin" data-admin hidden><svg class="icon"><use href="#i-shield"/></svg> Admin</button>
+    </div>
+    <button type="button" class="avatar" id="avatar-btn" aria-haspopup="true" aria-expanded="false" aria-controls="user-menu" aria-label="Menú de usuario">?</button>
+  </header>
+
+  <div class="user-menu" id="user-menu" role="menu" hidden>
+    <div class="um-name"><b id="um-name">—</b><span id="um-role"></span></div>
+    <div class="sync" id="sync-line"><i></i><span>Sincronizado</span></div>
+    <button type="button" class="menu-item" role="menuitem" data-open="profile"><svg class="icon"><use href="#i-user"/></svg> Mi perfil y objetivo</button>
+    <button type="button" class="menu-item" role="menuitem" data-open="password"><svg class="icon"><use href="#i-key"/></svg> Cambiar contraseña</button>
+    <button type="button" class="menu-item" role="menuitem" data-open="backup"><svg class="icon"><use href="#i-download"/></svg> Copia de seguridad</button>
+    <button type="button" class="menu-item" role="menuitem" data-route="admin" data-admin hidden><svg class="icon"><use href="#i-shield"/></svg> Administración</button>
+    <button type="button" class="menu-item danger" role="menuitem" id="logout-btn"><svg class="icon"><use href="#i-logout"/></svg> Cerrar sesión</button>
+  </div>
+
+  <!-- PLAN DEL MES -->
+  <main id="v-plan" class="app" hidden>
+    <div class="col col-a">
+      <section class="card run-card" id="run-card" aria-labelledby="run-name" hidden></section>
+      <section class="card profile" aria-label="Tu perfil">
+        <div class="level-ring" id="level-ring"><b id="level-short" class="num">—</b></div>
+        <div style="min-width:0">
+          <div class="badges">
+            <span id="badge-level" class="badge brand">Nivel</span>
+            <span id="badge-goal" class="badge">Objetivo</span>
+          </div>
+          <div id="antro-summary" class="small muted"></div>
+        </div>
+      </section>
+
+      <section class="card no-run" id="no-run" hidden></section>
+      <section class="card today" id="today-card" aria-labelledby="today-title">
+        <div class="today-eyebrow" id="today-eyebrow">Hoy</div>
+        <h2 id="today-title">—</h2>
+        <div id="today-sub" class="small muted"></div>
+        <div id="today-meta" class="today-meta"></div>
+        <div id="today-actions"></div>
+      </section>
+
+      <section class="card" id="sleep-card" aria-labelledby="sleep-title">
+        <h2 class="card-title" id="sleep-title"><span><svg class="icon"><use href="#i-moon"/></svg> ¿Cómo has dormido hoy?</span></h2>
+        <div class="seg2">
+          <button type="button" class="good" id="btn-sleep-ok" aria-pressed="false"><svg class="icon"><use href="#i-sun"/></svg> Bien</button>
+          <button type="button" class="bad" id="btn-sleep-bad" aria-pressed="false"><svg class="icon"><use href="#i-moon"/></svg> Mal / &lt;5 h</button>
+        </div>
+        <p id="sleep-msg" class="hint" aria-live="polite"></p>
+      </section>
+
+      <section id="test-banner" class="card banner" hidden>
+        <h2 class="card-title"><span><svg class="icon"><use href="#i-timer"/></svg> Calibración con test escalonado</span></h2>
+        <p id="test-recommendation"></p>
+      </section>
+    </div>
+
+    <div class="col col-b">
+      <section class="card" id="month-card" aria-labelledby="month-title">
+        <div class="month-head">
+          <div style="min-width:0">
+            <h2 id="month-title">—</h2>
+            <p id="month-sub"></p>
+          </div>
+          <span class="badge" title="El volumen y la intensidad de este mes no cambian hasta que acabe"><svg class="icon"><use href="#i-lock"/></svg> Congelado</span>
+        </div>
+        <div class="badges" style="margin-top:10px" id="month-badges"></div>
+        <div class="meter" aria-hidden="true"><b id="month-meter" style="width:0"></b></div>
+        <div class="kpis" id="month-kpis"></div>
+        <button type="button" class="btn block" id="month-why" style="margin-top:12px" hidden><svg class="icon"><use href="#i-info"/></svg> Por qué este mes es así</button>
+      </section>
+      <button type="button" class="next-banner" id="next-banner" hidden></button>
+      <div id="weeks"></div>
+    </div>
+  </main>
+
+  <!-- CALENDARIO E HISTORIAL -->
+  <main id="v-cal" class="app single" hidden>
+    <section class="card">
+      <div class="cal-nav">
+        <button type="button" class="icon-btn" id="cal-prev" aria-label="Mes anterior"><svg class="icon"><use href="#i-left"/></svg></button>
+        <h2 id="cal-title" aria-live="polite">—</h2>
+        <button type="button" class="icon-btn" id="cal-next" aria-label="Mes siguiente"><svg class="icon"><use href="#i-right"/></svg></button>
+      </div>
+      <div class="cal-years" id="cal-years" role="group" aria-label="Año"></div>
+      <div class="cal-grid" id="cal-grid"></div>
+      <div class="legend">
+        <span style="--dc:var(--z4)"><i></i>Calidad</span>
+        <span style="--dc:#a78bfa"><i></i>Tirada larga</span>
+        <span style="--dc:var(--brand)"><i></i>Rodaje</span>
+        <span style="--dc:var(--z3)"><i></i>Fuerza / técnica</span>
+        <span style="--dc:#f472b6"><i></i>Carrera</span>
+        <span><svg class="icon" style="width:12px;height:12px;color:var(--ok);stroke-width:3.5"><use href="#i-check"/></svg>Hecha</span>
+        <span><svg class="icon" style="width:12px;height:12px;color:#fca5a5;stroke-width:3.5"><use href="#i-x"/></svg>No realizada</span>
+      </div>
+    </section>
+    <section class="card" id="cal-month-summary"></section>
+    <section class="day-detail" id="cal-day" aria-live="polite"></section>
+  </main>
+
+  <!-- PROGRESO Y REFERENCIA -->
+  <main id="v-prog" class="app single" hidden>
+    <div class="lib-head"><div><h2>Progreso</h2><p>Cumplimiento, sensaciones, marcas y zonas.</p></div></div>
+    <section class="card">
+      <h2 class="card-title"><span><svg class="icon"><use href="#i-chart"/></svg> Cumplimiento por mes</span></h2>
+      <div class="chart" id="chart-comp"></div>
+      <div class="tbl-wrap" style="margin-top:12px"><table class="tbl" id="tbl-months"></table></div>
+    </section>
+    <section class="card">
+      <h2 class="card-title"><span><svg class="icon"><use href="#i-timer"/></svg> Evolución de marcas</span><button type="button" class="btn" id="mark-add" style="min-height:38px;text-transform:none;letter-spacing:0"><svg class="icon"><use href="#i-plus"/></svg> Marca</button></h2>
+      <div class="tbl-wrap"><table class="tbl" id="tbl-marks"></table></div>
+    </section>
+    <section class="card">
+      <h2 class="card-title"><span><svg class="icon"><use href="#i-heart"/></svg> Zonas de referencia</span></h2>
+      <div class="fc-box" id="fc-box"></div>
+      <div class="tbl-wrap"><table class="tbl" id="tbl-zones"></table></div>
+      <p class="hint" id="zones-note"></p>
+    </section>
+    <section class="card">
+      <h2 class="card-title"><span><svg class="icon"><use href="#i-flag"/></svg> Guía del día de carrera</span></h2>
+      <div class="guide" id="race-guide"></div>
+    </section>
+  </main>
+
+  <!-- DISEÑAR PLAN -->
+  <main id="v-design" class="app single" hidden>
+    <div class="seg seg2c" role="group" aria-label="Planes">
+      <button type="button" data-route="disenar" aria-pressed="false"><svg class="icon"><use href="#i-edit"/></svg> Diseñar</button>
+      <button type="button" data-route="biblioteca" aria-pressed="false"><svg class="icon"><use href="#i-book"/></svg> Biblioteca</button>
+    </div>
+    <div class="lib-head"><div><h2 id="dz-h">Diseñar plan</h2><p id="dz-sub">Objetivo, semana tipo y vista previa. Se guarda en la biblioteca.</p></div></div>
+    <form id="dz-form" class="stack" novalidate>
+      <section class="card">
+        <h2 class="card-title"><span><svg class="icon"><use href="#i-target"/></svg> 1 · Objetivo</span></h2>
+        <div class="field" style="margin-bottom:10px">
+          <label for="dz-name">Nombre del plan <span class="counter" id="dz-name-count">0/60</span></label>
+          <input type="text" id="dz-name" maxlength="60" autocomplete="off" enterkeyhint="next" placeholder="Ej. Preparación Ultra Pirineo" />
+          <span class="err" id="err-dz-name"></span>
+        </div>
+        <div class="opts" style="grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:10px">
+          <label class="opt"><input type="radio" name="dz-module" value="trail" /><span>Trail<small>Montaña</small></span></label>
+          <label class="opt"><input type="radio" name="dz-module" value="road" /><span>Asfalto<small>5K a maratón</small></span></label>
+          <label class="opt"><input type="radio" name="dz-module" value="opos" /><span>Oposición<small>Pruebas físicas</small></span></label>
+        </div>
+        <div class="grid2" data-dzmod="trail">
+          <div class="field"><label for="dz-dist">Distancia (km)</label><input type="number" id="dz-dist" inputmode="numeric" min="10" max="170" step="5" /><span class="err" id="err-dz-dist"></span></div>
+          <div class="field"><label for="dz-elev">Desnivel D+ (m)</label><input type="number" id="dz-elev" inputmode="numeric" min="300" max="11000" step="100" /><span class="err" id="err-dz-elev"></span></div>
+        </div>
+        <div class="opts days" style="grid-template-columns:repeat(4,minmax(0,1fr))" data-dzmod="road" hidden>
+          <label class="opt"><input type="radio" name="dz-road" value="5k" /><span>5K</span></label>
+          <label class="opt"><input type="radio" name="dz-road" value="10k" /><span>10K</span></label>
+          <label class="opt"><input type="radio" name="dz-road" value="21k" /><span>21K</span></label>
+          <label class="opt"><input type="radio" name="dz-road" value="42k" /><span>42K</span></label>
+        </div>
+        <div class="opts" style="grid-template-columns:repeat(3,minmax(0,1fr))" data-dzmod="opos" hidden>
+          <label class="opt"><input type="radio" name="dz-opos" value="cnp" /><span>CNP</span></label>
+          <label class="opt"><input type="radio" name="dz-opos" value="local" /><span>P. Local</span></label>
+          <label class="opt"><input type="radio" name="dz-opos" value="bomberos" /><span>Bomberos</span></label>
+        </div>
+        <div class="grid2" style="margin-top:10px">
+          <div class="field"><label for="dz-race">Carrera / examen</label><input type="text" id="dz-race" maxlength="60" autocomplete="off" placeholder="Opcional" /></div>
+          <div class="field"><label for="dz-date">Fecha</label><input type="date" id="dz-date" /><span class="err" id="err-dz-date"></span></div>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2 class="card-title"><span><svg class="icon"><use href="#i-calendar"/></svg> 2 · Semana tipo</span><span class="tiny" id="dz-count" style="text-transform:none;letter-spacing:0;font-weight:700"></span></h2>
+        <p class="hint" style="margin-top:0">Elige cuántos días entrenas para partir de una semana recomendada y cambia la sesión de cada día si lo necesitas.</p>
+        <div class="opts days" role="group" aria-label="Días de entrenamiento">
+          <label class="opt"><input type="radio" name="dz-days" value="3" /><span>3</span></label>
+          <label class="opt"><input type="radio" name="dz-days" value="4" /><span>4</span></label>
+          <label class="opt"><input type="radio" name="dz-days" value="5" /><span>5</span></label>
+          <label class="opt"><input type="radio" name="dz-days" value="6" /><span>6</span></label>
+          <label class="opt"><input type="radio" name="dz-days" value="7" /><span>7</span></label>
+        </div>
+        <div class="dz-week" id="dz-week"></div>
+        <span class="err" id="err-dz-week"></span>
+        <ul class="dz-warn" id="dz-warn" aria-live="polite"></ul>
+      </section>
+
+      <section class="card">
+        <h2 class="card-title"><span><svg class="icon"><use href="#i-eye"/></svg> 3 · Vista previa</span><span id="dz-summary" class="tiny" style="text-transform:none;letter-spacing:0;font-weight:600"></span></h2>
+        <p class="hint" style="margin-top:0">Primer mes con tu nivel actual. Cada mes se ajusta solo según lo que hagas y cómo te sientas.</p>
+        <div class="pd-week" id="dz-preview"></div>
+      </section>
+
+      <section class="card">
+        <div class="field">
+          <label for="dz-notes">Notas <span class="counter" id="dz-notes-count">0/500</span></label>
+          <textarea id="dz-notes" maxlength="500" placeholder="Material, avituallamientos, bases de la convocatoria…"></textarea>
+        </div>
+      </section>
+
+      <p class="form-error" id="dz-error" hidden>Revisa los campos marcados en rojo.</p>
+      <div class="btn-row dz-actions">
+        <button type="button" class="btn" id="dz-cancel">Descartar</button>
+        <button type="submit" class="btn" id="dz-save"><svg class="icon"><use href="#i-book"/></svg> Guardar</button>
+        <button type="button" class="btn primary" id="dz-start"><svg class="icon"><use href="#i-check"/></svg> Guardar y empezar</button>
+      </div>
+    </form>
+  </main>
+
+  <!-- BIBLIOTECA DE PLANES -->
+  <main id="v-lib" class="app lib" hidden>
+    <div class="seg seg2c" role="group" aria-label="Planes">
+      <button type="button" data-route="disenar" aria-pressed="false"><svg class="icon"><use href="#i-edit"/></svg> Diseñar</button>
+      <button type="button" data-route="biblioteca" aria-pressed="false"><svg class="icon"><use href="#i-book"/></svg> Biblioteca</button>
+    </div>
+    <div class="lib-head">
+      <div>
+        <h2>Biblioteca de planes</h2>
+        <p id="lib-count"></p>
+      </div>
+      <button type="button" class="btn primary" id="lib-new"><svg class="icon"><use href="#i-plus"/></svg> Nueva</button>
+    </div>
+    <label class="search">
+      <svg class="icon"><use href="#i-search"/></svg>
+      <input type="search" id="lib-search" placeholder="Buscar por nombre, carrera o notas" aria-label="Buscar planificaciones" enterkeyhint="search" />
+    </label>
+    <div class="sort" role="group" aria-label="Mostrar">
+      <button type="button" class="chip" data-show="active" aria-pressed="true">Activos</button>
+      <button type="button" class="chip" data-show="archived" aria-pressed="false">Archivados <span id="lib-arch-n"></span></button>
+    </div>
+    <div class="sort" role="group" aria-label="Ordenar">
+      <button type="button" class="chip" data-sort="date" aria-pressed="true">Próximas carreras</button>
+      <button type="button" class="chip" data-sort="updated" aria-pressed="false">Editadas recientemente</button>
+      <button type="button" class="chip" data-sort="name" aria-pressed="false">Nombre A–Z</button>
+    </div>
+    <div id="lib-list" class="lib-list"></div>
+    <div id="lib-empty" class="empty" hidden></div>
+    <p class="tiny" style="color:var(--dim);text-align:center;margin:0">Al empezar un plan se programan los entrenos desde la fecha que elijas. Lo ya hecho de planes anteriores se conserva en el calendario.</p>
+  </main>
+
+  <!-- ADMINISTRACIÓN -->
+  <main id="v-admin" class="app single admin" hidden>
+    <div class="lib-head">
+      <div><h2>Administración</h2><p id="adm-sub">Usuarios, accesos e invitaciones</p></div>
+      <button type="button" class="icon-btn" id="adm-refresh" aria-label="Actualizar"><svg class="icon"><use href="#i-refresh"/></svg></button>
+    </div>
+    <div class="seg" role="group" aria-label="Sección">
+      <button type="button" data-adm="users" aria-pressed="true">Usuarios</button>
+      <button type="button" data-adm="activity" aria-pressed="false">Actividad</button>
+      <button type="button" data-adm="invites" aria-pressed="false">Invitaciones</button>
+    </div>
+    <section id="adm-users" class="stack">
+      <button type="button" class="btn primary block" id="adm-user-new"><svg class="icon"><use href="#i-plus"/></svg> Nuevo usuario</button>
+      <div id="adm-user-list" class="stack" style="gap:8px"></div>
+    </section>
+    <section id="adm-activity" class="stack" hidden>
+      <div class="filters">
+        <div class="sort" role="group" aria-label="Tipo de evento" id="adm-kinds">
+          <button type="button" class="chip" data-kind="" aria-pressed="true">Todo</button>
+          <button type="button" class="chip" data-kind="access" aria-pressed="false">Accesos</button>
+          <button type="button" class="chip" data-kind="fail" aria-pressed="false">Fallos</button>
+          <button type="button" class="chip" data-kind="usage" aria-pressed="false">Uso</button>
+          <button type="button" class="chip" data-kind="admin" aria-pressed="false">Admin</button>
+        </div>
+        <div class="field" style="margin:0"><select id="adm-ev-user" aria-label="Usuario"><option value="">Todos los usuarios</option></select></div>
+      </div>
+      <div id="adm-ev-list"></div>
+      <button type="button" class="btn block" id="adm-ev-more" hidden>Cargar más</button>
+    </section>
+    <section id="adm-invites" class="stack" hidden>
+      <form class="card" id="inv-form" novalidate>
+        <h2 class="card-title"><span><svg class="icon"><use href="#i-ticket"/></svg> Nueva invitación</span></h2>
+        <div class="field" style="margin-bottom:10px">
+          <label for="inv-note">Para quién / nota</label>
+          <input id="inv-note" maxlength="80" placeholder="Ej. Laura, club de los martes" />
+        </div>
+        <div class="grid2" style="margin-bottom:10px">
+          <div class="field"><label for="inv-uses">Usos</label>
+            <select id="inv-uses"><option value="1">1 persona</option><option value="3">3 personas</option><option value="5">5 personas</option><option value="10">10 personas</option></select></div>
+          <div class="field"><label for="inv-days">Caduca en</label>
+            <select id="inv-days"><option value="1">1 día</option><option value="3">3 días</option><option value="7" selected>7 días</option><option value="30">30 días</option></select></div>
+        </div>
+        <div class="opts" style="grid-template-columns:1fr 1fr">
+          <label class="opt"><input type="radio" name="inv-role" value="runner" checked /><span>Corredor</span></label>
+          <label class="opt"><input type="radio" name="inv-role" value="admin" /><span>Administrador</span></label>
+        </div>
+        <button type="submit" class="btn-primary" id="inv-submit">Crear invitación</button>
+      </form>
+      <div id="inv-list" class="stack" style="gap:8px"></div>
+    </section>
+  </main>
+
+  <nav class="tabbar" aria-label="Navegación">
+    <button type="button" data-route="plan"><svg class="icon"><use href="#i-calendar"/></svg>En curso</button>
+    <button type="button" data-route="calendario"><svg class="icon"><use href="#i-grid"/></svg>Calendario</button>
+    <button type="button" data-route="progreso"><svg class="icon"><use href="#i-chart"/></svg>Progreso</button>
+    <button type="button" data-route="biblioteca"><svg class="icon"><use href="#i-book"/></svg>Planes</button>
+    <button type="button" data-route="admin" data-admin hidden><svg class="icon"><use href="#i-shield"/></svg>Admin</button>
+  </nav>
+  </div>
+
+  <!-- PERFIL / DIAGNÓSTICO -->
+  <dialog id="profile-dialog" class="sheet" aria-labelledby="profile-h">
+    <form id="profile-form" class="sheet-panel" novalidate>
+      <div class="sheet-head">
+        <div>
+          <h3 id="profile-h">Diagnóstico inicial</h3>
+          <p>Antropometría, objetivo, marcas y método de zonas.</p>
+        </div>
+        <button type="button" class="icon-btn" id="profile-close" data-close aria-label="Cerrar"><svg class="icon"><use href="#i-x"/></svg></button>
+      </div>
+      <div class="sheet-body">
+        <fieldset>
+          <legend>Datos físicos</legend>
+          <div class="grid3">
+            <div class="field"><label for="age-input">Edad</label><input type="number" id="age-input" inputmode="numeric" min="14" max="85" step="1" /></div>
+            <div class="field"><label for="height-input">Estatura (cm)</label><input type="number" id="height-input" inputmode="numeric" min="140" max="215" step="1" /></div>
+            <div class="field"><label for="weight-input">Peso (kg)</label><input type="number" id="weight-input" inputmode="decimal" min="40" max="140" step="0.5" /></div>
+          </div>
+          <span class="field"><span class="err" id="err-body"></span></span>
+        </fieldset>
+
+        <fieldset>
+          <legend>Módulo de entrenamiento</legend>
+          <div class="opts" style="grid-template-columns:repeat(3,minmax(0,1fr))">
+            <label class="opt"><input type="radio" name="module" value="trail" /><span>Trail<small>Montaña</small></span></label>
+            <label class="opt"><input type="radio" name="module" value="road" /><span>Asfalto<small>5K a maratón</small></span></label>
+            <label class="opt"><input type="radio" name="module" value="opos" /><span>Oposición<small>Pruebas físicas</small></span></label>
+          </div>
+        </fieldset>
+
+        <fieldset data-mod="trail">
+          <legend>Objetivo de trail</legend>
+          <div class="opts cats" style="margin-bottom:10px">
+            <label class="opt"><input type="radio" name="category" value="corto" /><span>Trail Corto</span></label>
+            <label class="opt"><input type="radio" name="category" value="medio" /><span>Trail Medio / 42K</span></label>
+            <label class="opt"><input type="radio" name="category" value="ultra" /><span>Ultra Trail</span></label>
+            <label class="opt"><input type="radio" name="category" value="gran_ultra" /><span>Gran Ultra +80K</span></label>
+          </div>
+          <div class="grid2">
+            <div class="field"><label for="trail-dist">Distancia (km)</label><input type="number" id="trail-dist" inputmode="numeric" min="10" max="170" step="5" /><span class="err" id="err-trail-dist"></span></div>
+            <div class="field"><label for="trail-elev">Desnivel D+ (m)</label><input type="number" id="trail-elev" inputmode="numeric" min="300" max="11000" step="100" /><span class="err" id="err-trail-elev"></span></div>
+          </div>
+        </fieldset>
+
+        <fieldset data-mod="road" hidden>
+          <legend>Distancia objetivo en asfalto</legend>
+          <div class="opts days" style="grid-template-columns:repeat(4,minmax(0,1fr))">
+            <label class="opt"><input type="radio" name="roadDist" value="5k" /><span>5K</span></label>
+            <label class="opt"><input type="radio" name="roadDist" value="10k" /><span>10K</span></label>
+            <label class="opt"><input type="radio" name="roadDist" value="21k" /><span>21K</span></label>
+            <label class="opt"><input type="radio" name="roadDist" value="42k" /><span>42K</span></label>
+          </div>
+        </fieldset>
+
+        <fieldset data-mod="opos" hidden>
+          <legend>Oposición</legend>
+          <div class="opts">
+            <label class="opt"><input type="radio" name="oposType" value="cnp" /><span>Policía Nacional (CNP)<small>Circuito de agilidad, dominadas/suspensión, 1000 m</small></span></label>
+            <label class="opt"><input type="radio" name="oposType" value="local" /><span>Policía Local<small>Velocidad, 1000 m, salto y fuerza (según bases)</small></span></label>
+            <label class="opt"><input type="radio" name="oposType" value="bomberos" /><span>Bomberos<small>Natación, dominadas, press banca, carrera, trepa</small></span></label>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>Carrera o examen <small>· opcional; ajusta la última semana</small></legend>
+          <div class="grid2">
+            <div class="field"><label for="race-name">Nombre</label><input type="text" id="race-name" maxlength="60" autocomplete="off" placeholder="Opcional" /></div>
+            <div class="field"><label for="race-date">Fecha</label><input type="date" id="race-date" /><span class="err" id="err-race-date"></span></div>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>Días de entrenamiento por semana</legend>
+          <div class="opts days">
+            <label class="opt"><input type="radio" name="days" value="3" /><span>3</span></label>
+            <label class="opt"><input type="radio" name="days" value="4" /><span>4</span></label>
+            <label class="opt"><input type="radio" name="days" value="5" /><span>5</span></label>
+            <label class="opt"><input type="radio" name="days" value="6" /><span>6</span></label>
+            <label class="opt"><input type="radio" name="days" value="7" /><span>7</span></label>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>Marcas personales <small>· opcionales; formato mm:ss o hh:mm:ss</small></legend>
+          <div class="grid2">
+            <div class="field"><label for="pr-1k">1 km</label><input type="text" id="pr-1k" data-pr="k1" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="8" enterkeyhint="next" placeholder="3:50" /><span class="err" id="err-pr-1k"></span></div>
+            <div class="field"><label for="pr-5k">5 km</label><input type="text" id="pr-5k" data-pr="k5" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="8" enterkeyhint="next" placeholder="21:30" /><span class="err" id="err-pr-5k"></span></div>
+            <div class="field"><label for="pr-10k">10 km</label><input type="text" id="pr-10k" data-pr="k10" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="8" enterkeyhint="next" placeholder="45:00" /><span class="err" id="err-pr-10k"></span></div>
+            <div class="field"><label for="pr-21k">Media maratón</label><input type="text" id="pr-21k" data-pr="k21" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="8" enterkeyhint="next" placeholder="1:41:00" /><span class="err" id="err-pr-21k"></span></div>
+            <div class="field"><label for="pr-42k">Maratón</label><input type="text" id="pr-42k" data-pr="k42" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="8" enterkeyhint="next" placeholder="3:35:00" /><span class="err" id="err-pr-42k"></span></div>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>¿Cómo controlas las zonas?</legend>
+          <div class="opts">
+            <label class="opt"><input type="radio" name="zoneMethod" value="hr" /><span>Pulsómetro (FC)<small>Zonas Z1–Z5 en pulsaciones</small></span></label>
+            <label class="opt"><input type="radio" name="zoneMethod" value="talk" /><span>Sin FC · Habla + RPE<small>Test del habla y esfuerzo percibido</small></span></label>
+            <label class="opt"><input type="radio" name="zoneMethod" value="test" /><span>Test escalonado<small>Reloj sin FC calibrada: test progresivo + estimación</small></span></label>
+          </div>
+        </fieldset>
+
+        <fieldset style="margin-bottom:4px">
+          <legend>FC máxima real <small>· opcional, si la conoces por un test</small></legend>
+          <div class="field">
+            <input type="number" id="hrmax-input" inputmode="numeric" min="120" max="230" step="1" placeholder="Se estimará por edad" aria-label="FC máxima en latidos por minuto" />
+            <span class="err" id="err-hrmax"></span>
+          </div>
+        </fieldset>
+      </div>
+      <div class="sheet-foot">
+        <p class="form-error" id="form-error" hidden>Revisa los campos marcados en rojo.</p>
+        <div id="redo-wrap" hidden>
+          <p class="tiny muted" style="margin:0 0 6px">El plan de este mes está congelado: los cambios se aplican al mes que viene.</p>
+          <label class="check-row" style="margin:0 0 10px"><input type="checkbox" id="redo-now" /> Rehacer ya los entrenos pendientes desde mañana</label>
+        </div>
+        <button type="submit" class="btn-primary" id="profile-submit">Generar planificación</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- MOVER / INTERCAMBIAR -->
+  <dialog id="move-dialog" class="sheet" aria-labelledby="move-h">
+    <div class="sheet-panel">
+      <div class="sheet-head">
+        <div style="min-width:0"><h3 id="move-h">Mover o intercambiar</h3><p id="move-sub"></p></div>
+        <button type="button" class="icon-btn" data-close aria-label="Cerrar"><svg class="icon"><use href="#i-x"/></svg></button>
+      </div>
+      <div class="sheet-body">
+        <p class="tiny muted" style="margin:0 0 10px">Elige un día de este mes. Si ya tiene entreno, se intercambian; nada se pierde y el volumen del mes no cambia.</p>
+        <div class="cal-grid" id="move-grid"></div>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- RESUMEN DE CIERRE DE MES -->
+  <dialog id="summary-dialog" class="sheet" aria-labelledby="sum-h">
+    <div class="sheet-panel">
+      <div class="sheet-head">
+        <div style="min-width:0"><h3 id="sum-h">Nuevo mes</h3><p id="sum-sub"></p></div>
+        <button type="button" class="icon-btn" data-close aria-label="Cerrar"><svg class="icon"><use href="#i-x"/></svg></button>
+      </div>
+      <div class="sheet-body" id="sum-body"></div>
+      <div class="sheet-foot"><button type="button" class="btn-primary" data-close>Entendido</button></div>
+    </div>
+  </dialog>
+
+  <!-- NUEVA MARCA -->
+  <dialog id="mark-dialog" class="sheet" aria-labelledby="mark-h">
+    <form class="sheet-panel" id="mark-form" novalidate>
+      <div class="sheet-head">
+        <div><h3 id="mark-h">Nueva marca</h3><p>Se guarda en tu historial de evolución.</p></div>
+        <button type="button" class="icon-btn" data-close aria-label="Cerrar"><svg class="icon"><use href="#i-x"/></svg></button>
+      </div>
+      <div class="sheet-body">
+        <div class="grid2">
+          <div class="field"><label for="mk-dist">Distancia</label>
+            <select id="mk-dist"><option value="k1">1 km</option><option value="k5">5 km</option><option value="k10">10 km</option><option value="k21">Media maratón</option><option value="k42">Maratón</option></select></div>
+          <div class="field"><label for="mk-date">Fecha</label><input type="date" id="mk-date" /><span class="err" id="err-mk-date"></span></div>
+        </div>
+        <div class="field" style="margin-top:10px"><label for="mk-time">Tiempo (mm:ss o hh:mm:ss)</label>
+          <input type="text" id="mk-time" maxlength="8" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="21:30" /><span class="err" id="err-mk-time"></span></div>
+      </div>
+      <div class="sheet-foot"><button type="submit" class="btn-primary">Guardar marca</button></div>
+    </form>
+  </dialog>
+
+  <!-- DETALLE DE PLANIFICACIÓN -->
+  <dialog id="plan-dialog" class="sheet" aria-labelledby="pd-name">
+    <div class="sheet-panel">
+      <div class="sheet-head">
+        <div style="min-width:0">
+          <h3 id="pd-name" style="overflow-wrap:anywhere">—</h3>
+          <p id="pd-race" style="overflow-wrap:anywhere"></p>
+        </div>
+        <button type="button" class="icon-btn" data-close aria-label="Cerrar"><svg class="icon"><use href="#i-x"/></svg></button>
+      </div>
+      <div class="sheet-body">
+        <div class="pd-stats" id="pd-stats"></div>
+        <p class="pd-notes" id="pd-notes" hidden></p>
+        <div class="card-title" style="margin-bottom:8px"><span><svg class="icon"><use href="#i-calendar"/></svg> Semana tipo</span><span id="pd-summary" class="tiny" style="text-transform:none;letter-spacing:0;font-weight:600"></span></div>
+        <div class="pd-week" id="pd-week"></div>
+      </div>
+      <div class="sheet-foot">
+        <button type="button" class="btn primary block" id="pd-apply"><svg class="icon"><use href="#i-check"/></svg> Empezar este plan</button>
+        <div class="btn-row pd-row4">
+          <button type="button" class="btn" id="pd-edit"><svg class="icon"><use href="#i-edit"/></svg> Editar</button>
+          <button type="button" class="btn" id="pd-dup"><svg class="icon"><use href="#i-copy"/></svg> Duplicar</button>
+          <button type="button" class="btn" id="pd-arch"><svg class="icon"><use href="#i-archive"/></svg> Archivar</button>
+          <button type="button" class="btn danger" id="pd-del"><svg class="icon"><use href="#i-trash"/></svg> Borrar</button>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- EMPEZAR PLAN -->
+  <dialog id="start-dialog" class="sheet" aria-labelledby="st-h">
+    <form id="start-form" class="sheet-panel" novalidate>
+      <div class="sheet-head">
+        <div style="min-width:0"><h3 id="st-h" style="overflow-wrap:anywhere">Empezar plan</h3><p id="st-sub">Elige cuándo empieza.</p></div>
+        <button type="button" class="icon-btn" data-close aria-label="Cerrar"><svg class="icon"><use href="#i-x"/></svg></button>
+      </div>
+      <div class="sheet-body">
+        <div class="field">
+          <label for="st-date">Fecha de inicio</label>
+          <input type="date" id="st-date" />
+          <span class="err" id="err-st-date"></span>
+        </div>
+        <p class="note warn" id="st-replace" hidden></p>
+        <p class="hint" id="st-info"></p>
+      </div>
+      <div class="sheet-foot"><button type="submit" class="btn-primary" id="st-submit">Empezar</button></div>
+    </form>
+  </dialog>
+
+  <!-- CAMBIAR CONTRASEÑA -->
+  <dialog id="password-dialog" class="sheet" aria-labelledby="pw-h">
+    <form class="sheet-panel" id="password-form" novalidate>
+      <div class="sheet-head">
+        <div><h3 id="pw-h">Cambiar contraseña</h3><p>Se cerrarán tus sesiones en otros dispositivos.</p></div>
+        <button type="button" class="icon-btn" data-close aria-label="Cerrar"><svg class="icon"><use href="#i-x"/></svg></button>
+      </div>
+      <div class="sheet-body">
+        <p class="alert" id="pw-error" hidden><svg class="icon"><use href="#i-alert"/></svg><span></span></p>
+        <div class="field" style="margin-bottom:10px"><label for="pw-old">Contraseña actual</label><input id="pw-old" type="password" autocomplete="current-password" /></div>
+        <div class="field" style="margin-bottom:10px"><label for="pw-new">Nueva contraseña <small class="muted">· mínimo 8</small></label><input id="pw-new" type="password" autocomplete="new-password" /></div>
+        <div class="field"><label for="pw-new2">Repite la nueva</label><input id="pw-new2" type="password" autocomplete="new-password" /></div>
+      </div>
+      <div class="sheet-foot"><button type="submit" class="btn-primary" id="pw-submit">Guardar contraseña</button></div>
+    </form>
+  </dialog>
+
+  <!-- COPIA DE SEGURIDAD -->
+  <dialog id="backup-dialog" class="sheet" aria-labelledby="bk-h">
+    <div class="sheet-panel">
+      <div class="sheet-head">
+        <div><h3 id="bk-h">Copia de seguridad</h3><p>Tus datos se guardan en la nube; esto es una copia extra.</p></div>
+        <button type="button" class="icon-btn" data-close aria-label="Cerrar"><svg class="icon"><use href="#i-x"/></svg></button>
+      </div>
+      <div class="sheet-body">
+        <p class="small muted" style="margin-top:0">Incluye perfil, marcas, todos los meses con sus ticks y sensaciones, y la biblioteca.</p>
+        <button type="button" class="btn block" id="bk-export"><svg class="icon"><use href="#i-download"/></svg> Descargar copia (JSON)</button>
+        <button type="button" class="btn block" id="bk-import-btn" style="margin-top:8px"><svg class="icon"><use href="#i-upload"/></svg> Restaurar desde archivo</button>
+        <input type="file" id="bk-import" accept="application/json,.json" hidden />
+        <p class="tiny" style="color:var(--dim)">Restaurar reemplaza tus datos actuales por los de la copia. También admite las copias antiguas de la biblioteca (solo añade planificaciones).</p>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- ADMIN: USUARIO (crear / editar) -->
+  <dialog id="user-dialog" class="sheet" aria-labelledby="uf-h">
+    <form class="sheet-panel" id="user-form" novalidate>
+      <div class="sheet-head">
+        <div><h3 id="uf-h">Nuevo usuario</h3><p id="uf-sub">Alta directa, sin invitación.</p></div>
+        <button type="button" class="icon-btn" data-close aria-label="Cerrar"><svg class="icon"><use href="#i-x"/></svg></button>
+      </div>
+      <div class="sheet-body">
+        <p class="alert" id="uf-error" hidden><svg class="icon"><use href="#i-alert"/></svg><span></span></p>
+        <div class="grid2" style="margin-bottom:10px">
+          <div class="field"><label for="uf-name">Nombre</label><input id="uf-name" maxlength="40" autocomplete="off" /></div>
+          <div class="field"><label for="uf-user">Usuario</label><input id="uf-user" maxlength="30" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="off" /></div>
+        </div>
+        <div class="opts" style="grid-template-columns:1fr 1fr;margin-bottom:6px">
+          <label class="opt"><input type="radio" name="uf-role" value="runner" /><span>Corredor</span></label>
+          <label class="opt"><input type="radio" name="uf-role" value="admin" /><span>Administrador</span></label>
+        </div>
+        <label class="switch">Cuenta activa <input type="checkbox" id="uf-active" checked /></label>
+        <div class="field" style="margin-top:6px">
+          <label for="uf-pass" id="uf-pass-label">Contraseña</label>
+          <div class="pw-row">
+            <input id="uf-pass" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="72" />
+            <button type="button" class="btn" id="uf-gen"><svg class="icon"><use href="#i-refresh"/></svg> Generar</button>
+          </div>
+          <span class="err" id="uf-pass-hint" style="color:var(--dim)"></span>
+        </div>
+      </div>
+      <div class="sheet-foot"><button type="submit" class="btn-primary" id="uf-submit">Crear usuario</button></div>
+    </form>
+  </dialog>
+
+  <!-- ADMIN: DETALLE DE USUARIO -->
+  <dialog id="udetail-dialog" class="sheet" aria-labelledby="ud-name">
+    <div class="sheet-panel">
+      <div class="sheet-head">
+        <div style="min-width:0"><h3 id="ud-name">—</h3><p id="ud-sub"></p></div>
+        <button type="button" class="icon-btn" data-close aria-label="Cerrar"><svg class="icon"><use href="#i-x"/></svg></button>
+      </div>
+      <div class="sheet-body" id="ud-body"></div>
+      <div class="sheet-foot">
+        <div class="btn-row" style="margin-top:0">
+          <button type="button" class="btn" id="ud-edit"><svg class="icon"><use href="#i-edit"/></svg> Editar</button>
+          <button type="button" class="btn" id="ud-logout"><svg class="icon"><use href="#i-logout"/></svg> Sesiones</button>
+          <button type="button" class="btn danger" id="ud-del"><svg class="icon"><use href="#i-trash"/></svg> Borrar</button>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- ADMIN: INVITACIÓN CREADA -->
+  <dialog id="invite-dialog" class="sheet" aria-labelledby="ic-h">
+    <div class="sheet-panel">
+      <div class="sheet-head">
+        <div><h3 id="ic-h">Invitación creada</h3><p id="ic-sub"></p></div>
+        <button type="button" class="icon-btn" data-close aria-label="Cerrar"><svg class="icon"><use href="#i-x"/></svg></button>
+      </div>
+      <div class="sheet-body">
+        <div class="code-box"><div class="inv-code" id="ic-code">—</div><p id="ic-link"></p></div>
+        <p class="tiny muted">El código solo se muestra ahora: cópialo o compártelo antes de cerrar. Quien lo abra podrá crear su cuenta.</p>
+        <div class="grid2">
+          <button type="button" class="btn" id="ic-copy"><svg class="icon"><use href="#i-copy"/></svg> Copiar enlace</button>
+          <button type="button" class="btn primary" id="ic-share"><svg class="icon"><use href="#i-share"/></svg> Compartir</button>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- CONFIRMACIÓN -->
+  <dialog id="confirm-dialog" class="confirm" aria-labelledby="cf-title">
+    <form method="dialog" class="confirm-panel">
+      <h3 id="cf-title">¿Seguro?</h3>
+      <p id="cf-text"></p>
+      <div class="grid2">
+        <button class="btn" value="no">Cancelar</button>
+        <button class="btn danger" value="yes" id="cf-yes">Borrar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="toast" class="toast" role="status" hidden><span id="toast-txt"></span><button type="button" id="toast-action" hidden></button></div>

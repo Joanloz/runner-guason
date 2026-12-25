@@ -1,0 +1,549 @@
+
+    /* ================= Consultas ================= */
+    const curMonth = () => D.months[monthOf(todayKey())] || null;
+    function findSession(id) {
+      for (const m of Object.values(D.months)) {
+        const s = m.sessions.find(x => x.id === id);
+        if (s) return { m, s };
+      }
+      return null;
+    }
+    function sessionOn(dateKey) {
+      const m = D.months[monthOf(dateKey)];
+      return m ? m.sessions.find(s => s.date === dateKey) || null : null;
+    }
+    function status(s, T = todayKey()) {
+      if (s.done) return s.late ? 'late' : 'done';
+      if (s.date < T) return 'missed';
+      return s.date === T ? 'today' : 'pending';
+    }
+    const ST_LABEL = { done: 'Hecha', late: 'Hecha · tarde', missed: 'No realizada', today: 'Hoy', pending: 'Pendiente' };
+    function stChip(s) {
+      const st = status(s);
+      const cls = st === 'today' ? 'pending' : st;
+      const ic = st === 'done' || st === 'late' ? icon('check') : st === 'missed' ? icon('x') : '';
+      return `<span class="st ${cls}">${ic}${ST_LABEL[st]}</span>`;
+    }
+
+    // Ajuste temporal de HOY por mal descanso (no toca el plan congelado).
+    function displaySession(s) {
+      if (!s || s.date !== todayKey() || D.sleep.date !== todayKey() || !D.sleep.bad || s.done) return s;
+      const a = { ...s, adapted: true };
+      if (QUALITY.has(s.type) || s.type === 'race') {
+        if (s.type === 'race') return s;
+        return { ...a, title: 'Regenerativo (mal descanso)', dur: '≈ 45′', items: null,
+          steps: [['Movilidad', "5′ suave"], ['Bloque principal', "35′ en {Z1}", true], ['Final', "5′ de estiramientos suaves"]],
+          note: `Hoy tocaba «${s.title}». Si quieres hacerla, muévela a otro día con buen descanso (nunca la víspera de la tirada larga).` };
+      }
+      if (s.kind === 'long') return { ...a, title: 'Tirada larga recortada', dur: '60–75 % de lo previsto',
+        steps: [['Calentamiento', "15′ en {Z1}"], ['Bloque principal', `60–75 % de ${s.dur.replace('≈ ', '')}, solo en {Z1}–{Z2}`, true], ['Avituallamiento', "Cada 35–45′: líquidos e hidratos"]],
+        note: 'Hoy sin cambios de ritmo: prioriza tiempo en pie y recuperar.' };
+      if (s.kind === 'run') return { ...a, dur: '30–40′', steps: [['Bloque principal', "30′–40′ en {Z1}", true]], note: 'Rodaje rebajado a Z1 por falta de sueño.' };
+      if (s.kind === 'strength') return { ...a, note: 'Mal descanso: quita una serie por ejercicio y evita cargas máximas.' };
+      return s;
+    }
+
+    /* ================= Tarjeta de sesión ================= */
+    function sessionBody(s) {
+      const body = s.items
+        ? `<ul class="exercises">${s.items.map(([n, r]) => `<li><b>${esc(n)}</b><span>${esc(r)}</span></li>`).join('')}</ul>`
+        : `<ol class="steps">${(s.steps || []).map(([k, v, main]) => `<li class="${main ? 'main' : ''}"><div class="step-k">${esc(k)}</div><div class="step-v">${fmt(v)}</div></li>`).join('')}</ol>`;
+      const note = s.note ? `<p class="note${s.adapted ? ' warn' : ''}">${icon(s.adapted ? 'alert' : 'info')}<span>${esc(s.note)}</span></p>` : '';
+      const fuel = s.fuel && s.fuel.length
+        ? `<div class="fuel">${icon('fuel')}<div><b>${s.type === 'race' ? 'Nutrición del día de carrera' : 'Come ≈1 h antes'}</b><ul>${s.fuel.map(f => `<li>${esc(f)}</li>`).join('')}</ul></div></div>` : '';
+      return body + note + fuel;
+    }
+    function controls(s) {
+      const T = todayKey(), future = s.date > T;
+      const feelBtns = [1, 2, 3, 4, 5].map(n =>
+        `<button type="button" class="fc${n}" data-act="feel" data-v="${n}" aria-pressed="${s.feel === n}"${future ? ' disabled' : ''}><i></i>${FEEL[n]}</button>`).join('');
+      let hint = '';
+      if (future) hint = 'Podrás marcarla a partir del día del entreno.';
+      else if (diffDays(s.date, T) > 1 && !s.done) hint = 'Puedes marcarla aunque ya haya pasado: quedará registrada como marcado tardío.';
+      else if (s.late) hint = `Marcada tarde (${s.doneAt ? fmtDate(dkey(new Date(s.doneAt))) : ''}).`;
+      return `
+        <div class="controls">
+          <div class="ctl-row">
+            <button type="button" class="done-btn" data-act="done" aria-pressed="${s.done}"${future ? ' disabled' : ''}>${icon('check')} ${s.done ? 'Realizada' : 'Marcar como realizada'}</button>
+            <button type="button" class="btn" data-act="move" aria-label="Mover o intercambiar día">${icon('swap')} Mover</button>
+          </div>
+          <div>
+            <div class="feel-q">¿Cómo te has sentido?<small>Piernas, cabeza y fatiga general. No mide el rendimiento ni los ritmos.</small></div>
+            <div class="feel-opts" role="group" aria-label="Sensación">${feelBtns}</div>
+          </div>
+          ${hint ? `<p class="ctl-note">${esc(hint)}</p>` : ''}
+        </div>`;
+    }
+    function sessionCard(raw, { open = false } = {}) {
+      const s = displaySession(raw);
+      const st = status(raw);
+      const moved = raw.date !== raw.orig ? `<span class="st pending">${icon('swap')}Movida</span>` : '';
+      const adapt = s.adapted ? '<span class="tag warn">Ajustada</span>' : '';
+      return `
+        <details class="day st-${st}${st === 'today' ? ' is-today' : ''}" data-sid="${esc(raw.id)}"${open ? ' open' : ''}>
+          <summary>
+            <span class="day-ico k-${raw.kind === 'race' ? 'hard' : raw.kind}">${icon(s.icon)}</span>
+            <span class="day-main">
+              <span class="day-label">${esc(fmtDayShort(raw.date))} ${stChip(raw)}${moved}${adapt}</span>
+              <span class="day-title" style="display:block">${esc(s.title)}</span>
+              <span class="day-dur num">${esc(s.dur)}${raw.feel ? ` · ${FEEL[raw.feel]}` : ''}</span>
+            </span>
+            <button type="button" class="quick-tick" data-act="done" aria-pressed="${raw.done}" aria-label="${raw.done ? 'Desmarcar realizada' : 'Marcar como realizada'}"${raw.date > todayKey() ? ' disabled' : ''}>${icon('check')}</button>
+          </summary>
+          <div class="day-body">${sessionBody(s)}${controls(raw)}</div>
+        </details>`;
+    }
+
+    /* ================= Plan en curso ================= */
+    function pausedOn(k) {
+      const r = D.run;
+      return r.pauses.some(p => k >= p.from && k <= p.to) || (r.status === 'paused' && r.pausedAt && k >= r.pausedAt);
+    }
+    function renderRun() {
+      const r = D.run, T = todayKey(), open = runOpen();
+      const card = $('run-card'), none = $('no-run');
+      card.hidden = !open; none.hidden = open;
+      ['today-card', 'sleep-card', 'month-card', 'weeks'].forEach(id => { $(id).hidden = !open; });
+      $('sleep-card').hidden = !open || r.status === 'paused';
+      $('today-card').hidden = !open || r.status === 'paused';
+      if (!open) {
+        $('test-banner').hidden = true; $('next-banner').hidden = true;
+        const last = D.runs[D.runs.length - 1];
+        const hist = D.runs.slice(-5).reverse();
+        none.innerHTML = `
+          <div class="empty" style="padding:8px 0 4px">${icon('flag')}<h3>No hay ningún plan en curso</h3>
+            <p>${last ? `El último, «${esc(last.name)}», terminó el ${esc(fmtDate(last.to))}.` : 'Diseña un plan o elige uno de la biblioteca para empezar.'}</p></div>
+          <div class="btn-row"><a class="btn primary" href="#disenar">${icon('edit')} Diseñar</a><a class="btn" href="#biblioteca">${icon('book')} Biblioteca</a></div>
+          ${hist.length ? `<p class="section-t" style="margin-top:16px">Planes anteriores</p><ul class="run-hist">${hist.map(h => `<li><b>${esc(h.name)}</b>
+            <span>${esc(fmtDate(h.from))} – ${esc(fmtDate(h.to))} · ${h.done}/${h.due} sesiones${h.compliance == null ? '' : ` (${pct(h.compliance)})`}${h.reason === 'replaced' ? ' · sustituido' : ''}</span></li>`).join('')}</ul>` : ''}`;
+        return false;
+      }
+      const st = runStats(r, T), pl = r.planId ? findPlan(r.planId) : null, paused = r.status === 'paused';
+      const future = r.startedAt && r.startedAt > T;
+      const cd = countdown(D.profile.raceDate);
+      const dayN = r.startedAt && !future ? diffDays(r.startedAt, T) + 1 : 0;
+      card.innerHTML = `
+        <div class="run-head">
+          <div style="min-width:0">
+            <div class="today-eyebrow">${paused ? 'Plan en pausa' : future ? 'Plan programado' : 'Plan en curso'}</div>
+            <h2 id="run-name">${esc(runName())}</h2>
+            <p class="small muted" style="margin:2px 0 0">${runName() === goalLabel() ? MODULES[D.profile.module] : esc(goalLabel())}${r.startedAt ? ` · ${future ? 'empieza' : 'desde'} el ${esc(fmtDate(r.startedAt))}` : ''}${dayN ? ` · día ${dayN}` : ''}</p>
+          </div>
+          ${cd && !cd.past ? `<div class="countdown"><b class="num">${cd.big}</b><span>${cd.small}</span></div>` : ''}
+        </div>
+        ${paused ? `<p class="note warn">${icon('pause')}<span>En pausa ${r.pausedAt === T ? 'desde hoy' : `desde el ${esc(fmtDate(r.pausedAt))} (${diffDays(r.pausedAt, T)} ${diffDays(r.pausedAt, T) === 1 ? 'día' : 'días'})`}. No se programan entrenos y no cuentan como no realizados.${diffDays(r.pausedAt, T) >= 14 ? ' Al retomar empezarás con un reenganche más suave.' : ''}</span></p>` : ''}
+        ${future ? `<p class="note">${icon('info')}<span>Hasta el ${esc(fmtDate(r.startedAt))} no hay entrenos programados.</span></p>` : ''}
+        <div class="kpis">
+          <div class="kpi"><b>${st.done}/${st.due}</b><span>sesiones hechas</span></div>
+          <div class="kpi"><b>${st.compliance == null ? '—' : pct(st.compliance)}</b><span>cumplimiento</span></div>
+          <div class="kpi"><b>${st.pausedDays}</b><span>días en pausa</span></div>
+        </div>
+        <div class="btn-row" style="margin-top:12px">
+          ${paused ? `<button type="button" class="btn primary" data-run="resume">${icon('play')} Retomar</button>` : `<button type="button" class="btn" data-run="pause"${future ? ' disabled' : ''}>${icon('pause')} Pausar</button>`}
+          <button type="button" class="btn danger" data-run="finish">${icon('stop')} Finalizar</button>
+          ${pl ? `<button type="button" class="btn" data-run="edit">${icon('edit')} Editar</button>` : ''}
+        </div>`;
+      return true;
+    }
+
+    /* ================= Vista: plan del mes ================= */
+    function renderPlan() {
+      const p = D.profile, T = todayKey(), m = curMonth();
+      if (!renderRun()) return;
+      const idx = computeLevelIndex();
+      $('badge-level').textContent = LEVEL_LABEL[levelKey(idx)];
+      $('badge-goal').textContent = goalLabel();
+      $('level-short').textContent = idx.toFixed(2);
+      $('level-ring').style.setProperty('--lv', ((idx - 0.7) / 0.65).toFixed(3));
+      $('level-ring').title = 'Índice de nivel según tus marcas (1,00 = intermedio)';
+      const method = { hr: 'FC', talk: 'Habla/RPE', test: 'Test escalonado' }[p.zoneMethod];
+      $('antro-summary').textContent = `${p.age} años · ${p.height} cm · ${p.weight} kg · ${p.days} días · ${method}`;
+
+      // Hoy
+      const todayS = sessionOn(T);
+      const shown = displaySession(todayS);
+      $('today-eyebrow').textContent = `Hoy · ${parseKey(T).toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'short' })}`;
+      const pausedToday = !todayS && pausedOn(T), notYet = !todayS && D.run.startedAt && T < D.run.startedAt;
+      $('today-title').textContent = shown ? shown.title : pausedToday ? 'Plan en pausa' : notYet ? 'Aún no ha empezado' : 'Descanso';
+      $('today-sub').textContent = shown ? `${shown.label}${shown.dur ? ' · ' + shown.dur : ''}`
+        : pausedToday ? 'Cuando quieras volver, pulsa «Retomar».' : notYet ? `Tu plan empieza el ${fmtDate(D.run.startedAt)}.` : 'Día libre. Recupera, hidrátate y duerme bien.';
+      const zones = shown && shown.steps ? [...new Set(shown.steps.flatMap(([, v]) => v.match(/Z[1-5]/g) || []))].sort() : [];
+      $('today-meta').innerHTML = zones.map(zonePill).join('') + (shown && shown.adapted ? '<span class="badge warn">Ajustada por descanso</span>' : '');
+      $('today-actions').innerHTML = todayS ? `
+        <div class="ctl-row" style="margin-top:14px" data-sid="${esc(todayS.id)}">
+          <button type="button" class="done-btn" data-act="done" aria-pressed="${todayS.done}">${icon('check')} ${todayS.done ? 'Realizada' : 'Marcar como realizada'}</button>
+          <button type="button" class="btn" data-act="open">Ver sesión</button>
+        </div>` : '';
+
+      // Descanso
+      const sleepToday = D.sleep.date === T ? D.sleep.bad : null;
+      $('btn-sleep-ok').setAttribute('aria-pressed', String(sleepToday === false));
+      $('btn-sleep-bad').setAttribute('aria-pressed', String(sleepToday === true));
+      $('sleep-msg').textContent = sleepToday === null ? 'Márcalo y ajustamos la sesión de hoy si hace falta (el plan del mes no cambia).'
+        : sleepToday === false ? 'Descanso correcto: se mantiene la sesión planificada.'
+        : !todayS ? 'Mal descanso, pero hoy ya toca descanso. Aprovecha para recuperar sueño.'
+        : todayS.done ? 'Sesión de hoy ya hecha. Esta noche, prioriza dormir.'
+        : 'Mal descanso: hemos rebajado solo la sesión de hoy.';
+
+      $('test-banner').hidden = p.zoneMethod !== 'test';
+      if (p.zoneMethod === 'test') {
+        const hasPr = Object.values(p.prs).some(v => parseTimeToSec(v) > 0);
+        $('test-recommendation').textContent = hasPr
+          ? 'Con marcas previas puedes estimar zonas, pero confírmalas con el test escalonado del primer mes y ajusta la FC máx. en tu perfil.'
+          : 'Sin marcas previas: NO hagas un 5 km a tope de entrada. El primer entreno del plan es un test escalonado; con él ajustamos tus zonas.';
+      }
+
+      $('month-card').hidden = !m;
+      if (!m) { $('weeks').innerHTML = ''; $('next-banner').hidden = true; return; }
+      // Cabecera del mes
+      const st = monthStats(m);
+      $('month-title').textContent = cap(fmtMonth(m.key));
+      $('month-sub').textContent = `${m.goal} · ${m.days} días/semana · escalón ${m.step + 1} de 7`;
+      $('month-card').querySelector('.month-head .badge').hidden = D.run.status === 'paused';
+      const ph = PHASES[m.phase];
+      $('month-badges').innerHTML = `<span class="badge phase ${m.phase}">${icon(ph.icon)} ${ph.name}</span>
+        <span class="badge num">Volumen ×${m.factor.toLocaleString('es-ES')}</span>
+        <span class="badge num">${st.total} sesiones</span>${m.closed ? '<span class="badge ok">Evaluado</span>' : ''}`;
+      $('month-meter').style.width = `${Math.round((st.compliance || 0) * 100)}%`;
+      $('month-kpis').innerHTML = [
+        [`${st.done}/${st.due}`, 'hechas hasta hoy'],
+        [st.compliance == null ? '—' : pct(st.compliance), 'cumplimiento'],
+        [st.avgFeel == null ? '—' : dec1(st.avgFeel), `sensación${st.avgFeel ? ' · ' + feelWord(st.avgFeel) : ''}`]
+      ].map(([b, s]) => `<div class="kpi"><b>${b}</b><span>${s}</span></div>`).join('');
+      $('month-why').hidden = !m.basedOn;
+
+      const nm = D.months[nextMonth(m.key)];
+      $('next-banner').hidden = !nm;
+      if (nm) $('next-banner').innerHTML = `${icon('calendar')}<div><b>${esc(fmtMonth(nm.key))} ya está listo · ${PHASES[nm.phase].name}</b><span>Toca para ver por qué se ha ajustado así</span></div>`;
+
+      // Semanas
+      const weeks = new Map();
+      m.sessions.forEach(s => { if (!weeks.has(s.week)) weeks.set(s.week, []); weeks.get(s.week).push(s); });
+      const curWeek = Math.floor((weekdayIdx(`${m.key}-01`) + parseKey(T).getDate() - 1) / 7);
+      let firstOpen = null;
+      [...weeks.keys()].forEach(w => { if (firstOpen === null && (w >= curWeek || monthOf(T) !== m.key)) firstOpen = w; });
+      $('weeks').innerHTML = [...weeks.entries()].map(([w, list], i) => {
+        const a = list[0].date, b = list[list.length - 1].date;
+        const done = list.filter(s => s.done).length;
+        const range = `${parseKey(a).getDate()}–${parseKey(b).getDate()} ${fmtMonthShort(m.key)}`;
+        return `<details class="week"${w === firstOpen ? ' open' : ''}>
+          <summary>Semana ${i + 1} <span>${range} · ${done}/${list.length} hechas ${icon('chev', 'chev')}</span></summary>
+          <div class="week-body">${list.map(s => sessionCard(s, { open: s.date === T })).join('')}</div>
+        </details>`;
+      }).join('') || `<div class="empty"><h3>Sin sesiones</h3><p>${D.run.status === 'paused' ? 'Plan en pausa: los entrenos se vuelven a programar al retomar.' : 'Este mes no tiene entrenos programados.'}</p></div>`;
+    }
+
+    /* ================= Vista: calendario ================= */
+    let calView = null, calSel = null;
+    function renderCalendar() {
+      const T = todayKey();
+      calView = calView || monthOf(T);
+      calSel = calSel && monthOf(calSel) === calView ? calSel : (monthOf(T) === calView ? T : null);
+      const m = D.months[calView];
+      $('cal-title').textContent = cap(fmtMonth(calView));
+      const years = Object.keys(D.months).map(k => Number(k.slice(0, 4)));
+      const y0 = Math.min(parseKey(T).getFullYear(), ...years), y1 = parseKey(T).getFullYear() + 1;
+      const cy = Number(calView.slice(0, 4));
+      $('cal-years').innerHTML = Array.from({ length: y1 - y0 + 1 }, (_, i) => y0 + i)
+        .map(y => `<button type="button" class="chip" data-year="${y}" aria-pressed="${y === cy}">${y}</button>`).join('');
+      $('cal-prev').disabled = calView <= `${y0}-01`;
+      $('cal-next').disabled = calView >= `${y1}-12`;
+
+      const firstWd = weekdayIdx(`${calView}-01`);
+      let html = DAY_ABBR.map(d => `<div class="cal-dow">${d}</div>`).join('');
+      html += '<div class="cal-day empty"></div>'.repeat(firstWd);
+      for (let d = 1; d <= daysInMonth(calView); d++) {
+        const k = `${calView}-${pad(d)}`;
+        const s = m ? m.sessions.find(x => x.date === k) : null;
+        const cls = ['cal-day'];
+        let mk = '', label = `${d} de ${fmtMonth(calView)}`;
+        if (s) {
+          const st = status(s, T);
+          cls.push('has', `k-${s.kind}`);
+          if (st === 'done' || st === 'late') { cls.push('s-done'); mk = icon('check', 'mk'); }
+          if (st === 'missed') { cls.push('s-missed'); mk = icon('x', 'mk'); }
+          label += `: ${s.title}, ${ST_LABEL[st].toLowerCase()}${s.feel ? `, sensación ${FEEL[s.feel]}` : ''}`;
+        }
+        if (!s && pausedOn(k)) { cls.push('paused'); label += ': plan en pausa'; }
+        if (k === T) cls.push('is-today');
+        if (k === calSel) cls.push('sel');
+        html += `<button type="button" class="${cls.join(' ')}" data-day="${k}" aria-label="${esc(label)}" aria-pressed="${k === calSel}">
+          ${mk}<span>${d}</span>${s ? '<i class="dot"></i>' : '<i></i>'}${s && s.feel ? `<span class="fb fc${s.feel}"></span>` : ''}</button>`;
+      }
+      $('cal-grid').innerHTML = html;
+
+      // Resumen del mes
+      const box = $('cal-month-summary');
+      if (m) {
+        const st = monthStats(m, statsUpTo(calView));
+        const ph = PHASES[m.phase];
+        const ev = m.evaluation;
+        box.innerHTML = `
+          <h2 class="card-title"><span>${icon('chart')} Resumen de ${esc(fmtMonth(calView))}</span><span class="badge phase ${m.phase}">${ph.name}</span></h2>
+          <div class="kpis">
+            <div class="kpi"><b>${st.done}/${st.due}</b><span>hechas</span></div>
+            <div class="kpi"><b>${st.compliance == null ? '—' : pct(st.compliance)}</b><span>cumplimiento</span></div>
+            <div class="kpi"><b>${st.avgFeel == null ? '—' : dec1(st.avgFeel)}</b><span>sensación</span></div>
+          </div>
+          <p class="hint">${st.doneOnTime} registradas al día · ${st.late} marcadas tarde · ${st.missed} no realizadas${st.due < st.total ? ` · ${st.total - st.due} pendientes` : ''}.</p>
+          ${ev ? `<p class="hint">Evaluado ${ev.upTo > lastDayKey(calView) ? 'al terminar el mes' : `el ${esc(fmtDate(ev.upTo))}`}: <b>${esc(PHASES[ev.decision].name)}</b> para el mes siguiente.</p>
+            <button type="button" class="btn block" data-summary="${esc(nextMonth(calView))}" style="margin-top:10px"${D.months[nextMonth(calView)] ? '' : ' hidden'}>${icon('info')} Ver evaluación</button>` : ''}`;
+      } else {
+        box.innerHTML = calView < monthOf(T)
+          ? `<h2 class="card-title"><span>${icon('calendar')} ${esc(fmtMonth(calView))}</span></h2><p class="hint" style="margin:0">Sin plan este mes.</p>`
+          : `<h2 class="card-title"><span>${icon('lock')} ${esc(fmtMonth(calView))}</span></h2><p class="hint" style="margin:0">Se planifica a mes vista: este mes se generará 2–3 días antes de que empiece, según cómo te vaya el anterior.</p>`;
+      }
+
+      // Día elegido
+      const day = $('cal-day');
+      if (!calSel) { day.innerHTML = ''; return; }
+      const s = m ? m.sessions.find(x => x.date === calSel) : null;
+      day.innerHTML = s ? sessionCard(s, { open: true })
+        : `<div class="card"><h3>${esc(cap(fmtDay(calSel)))}</h3><p class="hint" style="margin:6px 0 0">${pausedOn(calSel) ? 'Plan en pausa.' : !m ? 'Sin plan.' : calSel < m.from ? 'Antes del inicio del plan.' : !runOpen() && calSel >= (D.run.finishedAt || '9999') ? 'Sin plan en curso.' : 'Descanso.'}</p></div>`;
+    }
+
+    /* ================= Vista: progreso ================= */
+    function renderProgress() {
+      const T = todayKey();
+      const keys = Object.keys(D.months).sort().slice(-12);
+      const rows = keys.map(k => {
+        const m = D.months[k];
+        return { key: k, m, st: monthStats(m, statsUpTo(k)), cur: k === monthOf(T), future: k > monthOf(T) };
+      }).filter(r => !r.future);
+      renderCompChart(rows);
+      $('tbl-months').innerHTML = rows.length ? `
+        <thead><tr><th>Mes</th><th class="r">Hechas</th><th class="r">Cumpl.</th><th class="r">Sens.</th><th class="r">Tarde</th></tr></thead>
+        <tbody>${rows.slice().reverse().map(r => `<tr>
+          <td><span style="white-space:nowrap">${esc(fmtMonthYear(r.key))}</span><div class="tiny muted">${esc(PHASES[r.m.phase].name)}${r.cur ? ' · en curso' : ''}</div></td>
+          <td class="r">${r.st.done}/${r.st.due}</td>
+          <td class="r">${r.st.compliance == null ? '—' : pct(r.st.compliance)}</td>
+          <td class="r">${r.st.avgFeel == null ? '—' : dec1(r.st.avgFeel)}</td>
+          <td class="r">${r.st.late}</td></tr>`).join('')}</tbody>` : '<tbody><tr><td class="muted">Aún no hay meses.</td></tr></tbody>';
+
+      // Marcas
+      const byKey = {};
+      D.marks.forEach(mk => { (byKey[mk.key] = byKey[mk.key] || []).push(mk); });
+      const markRows = Object.keys(MARKS).filter(k => byKey[k]).map(k => {
+        const list = byKey[k].sort((a, b) => a.date.localeCompare(b.date));
+        const first = list[0], last = list[list.length - 1], best = list.reduce((a, b) => (b.sec < a.sec ? b : a));
+        const delta = last.sec - first.sec;
+        const trend = list.length < 2 || delta === 0 ? '—' : delta < 0
+          ? `<span class="trend-up">−${fmtSec(-delta)}</span>` : `<span class="trend-down">+${fmtSec(delta)}</span>`;
+        return `<tr><td><b>${MARKS[k].name}</b><div class="tiny muted">${list.length} registro${list.length === 1 ? '' : 's'}</div></td>
+          <td class="r">${esc(last.time)}<div class="tiny muted">${esc(fmtDate(last.date))}</div></td>
+          <td class="r">${esc(best.time)}</td><td class="r">${trend}</td></tr>`;
+      });
+      const history = D.marks.slice().sort((a, b) => b.date.localeCompare(a.date)).slice(0, 12);
+      $('tbl-marks').innerHTML = markRows.length ? `
+        <thead><tr><th>Distancia</th><th class="r">Última</th><th class="r">Mejor</th><th class="r">Evolución</th></tr></thead>
+        <tbody>${markRows.join('')}</tbody>
+        <tbody><tr><td colspan="4" class="tiny muted" style="padding-top:16px">Historial</td></tr>
+        ${history.map(h => `<tr><td>${MARKS[h.key].name}</td><td class="r">${esc(h.time)}</td><td class="r tiny muted">${esc(fmtDate(h.date))}</td>
+          <td class="r"><button type="button" class="link-btn" data-mark-del="${esc(h.id)}" aria-label="Borrar marca">${icon('trash')}</button></td></tr>`).join('')}</tbody>`
+        : '<tbody><tr><td class="muted">Aún no hay marcas. Añádelas en tu perfil o con el botón «Marca».</td></tr></tbody>';
+
+      // Zonas
+      const p = D.profile, z = hrZones(), paces = zonePaces();
+      $('fc-box').innerHTML = p.hrMax
+        ? `FC máx. (introducida): <b class="num">${p.hrMax}</b> lpm`
+        : `FC máx. estimada por edad: <b class="num">${estimatedHrMax()}</b> lpm<br><span class="tiny muted">Fórmula de Tanaka (208 − 0,7 × edad). Si conoces tu FC máx. real, añádela en tu perfil.</span>`;
+      $('tbl-zones').innerHTML = `
+        <thead><tr><th>Zona</th><th class="r">FC</th><th class="r">Ritmo/km</th><th class="r">RPE</th><th>Habla</th></tr></thead>
+        <tbody>${Object.keys(ZONES).map(k => `<tr class="zc${ZONES[k].n}"><td class="zn">${k}</td><td class="r" style="white-space:nowrap">${z[k]}</td>
+          <td class="r" style="white-space:nowrap">${paces ? paces[k] : '—'}</td><td class="r">${ZONES[k].rpe}</td>
+          <td class="wrap">${ZONES[k].talk}<div class="tiny muted">${ZONES[k].use}</div></td></tr>`).join('')}</tbody>`;
+      $('zones-note').textContent = paces
+        ? `Ritmos estimados con tu mejor marca (equivalente a ${fmtSec(pace10k() * 10)} en 10 km). En montaña mandan la FC y el RPE, no el ritmo.`
+        : 'Añade una marca para ver ritmos de referencia. En montaña mandan la FC y el RPE, no el ritmo.';
+
+      // Guía de carrera
+      const kg = p.weight;
+      $('race-guide').innerHTML = [
+        ['La semana antes', 'Baja el volumen un 40–50 % y mantén alguna activación corta. Duerme más de lo habitual: el sueño de dos noches antes es el que más cuenta.'],
+        ['La cena anterior', 'Rica en hidratos que conozcas (arroz, pasta, patata), poca fibra y poca grasa. Nada de probar platos nuevos.'],
+        ['Desayuno (2,5–3 h antes)', `≈${Math.round(kg * 1.5)} g de hidratos: pan blanco con miel o mermelada, plátano y café si lo tomas siempre. Exactamente lo que ensayaste en las tiradas largas.`],
+        ['≈1 h antes', 'Un plátano o una barrita que toleres + 300 ml de agua. Si la salida es muy temprano, adelanta el desayuno y reduce la cantidad.'],
+        ['Durante', p.module === 'trail' && p.dist >= 42 ? '60–90 g de hidratos por hora desde el principio (geles, barritas, comida real en avituallamientos) y 400–800 ml/h de líquido con sales.' : 'Si dura más de 60′: 30–60 g de hidratos por hora y agua a sorbos en cada avituallamiento.'],
+        ['Ritmo', 'Empieza más lento de lo que te pide el cuerpo. En subida, controla por FC o RPE; en bajada, por técnica.'],
+        ['Material', 'Nada nuevo: zapatillas, ropa, geles y mochila probados en entrenos largos.'],
+        ['Después', 'En las 2 h siguientes: hidratos + proteína (bocadillo, batido, arroz con huevo) y mucho líquido. Tres días suaves antes de volver a apretar.']
+      ].map(([t, d]) => `<div><b>${t}</b><p>${esc(d)}</p></div>`).join('');
+    }
+
+    // Columnas de cumplimiento mensual (una serie, sin leyenda; tooltip y tabla).
+    function renderCompChart(rows) {
+      const box = $('chart-comp');
+      if (!rows.length) { box.innerHTML = '<p class="hint" style="margin:0">El gráfico aparecerá cuando tengas tu primer mes.</p>'; return; }
+      const W = Math.max(280, box.clientWidth || 320), H = 190, L = 34, R = 8, Tp = 18, B = 26;
+      const band = (W - L - R) / Math.max(rows.length, 3);
+      const bw = Math.min(24, band * 0.6);
+      const y = v => Tp + (H - Tp - B) * (1 - v);
+      let svg = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Cumplimiento mensual de los últimos meses">
+        <g class="grid">${[0, 0.5, 1].map(v => `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}"/>`).join('')}</g>
+        <g class="axis">${[0, 0.5, 1].map(v => `<text x="${L - 6}" y="${y(v) + 4}" text-anchor="end">${v * 100}%</text>`).join('')}</g>`;
+      rows.forEach((r, i) => {
+        const v = r.st.compliance || 0;
+        const cx = L + band * i + band / 2, x = cx - bw / 2, top = y(v), h = Math.max(0, y(0) - top);
+        const rad = Math.min(4, h);
+        const path = h > 0 ? `M${x},${y(0)} V${top + rad} Q${x},${top} ${x + rad},${top} H${x + bw - rad} Q${x + bw},${top} ${x + bw},${top + rad} V${y(0)} Z` : '';
+        const tip = `${cap(fmtMonth(r.key))}${r.cur ? ' (en curso)' : ''}|${r.st.compliance == null ? 'Sin sesiones vencidas' : `${pct(r.st.compliance)} · ${r.st.done} de ${r.st.due}`}|Sensación ${r.st.avgFeel == null ? '—' : `${dec1(r.st.avgFeel)} (${feelWord(r.st.avgFeel)})`} · ${PHASES[r.m.phase].name}`;
+        svg += `<rect class="hit" x="${cx - band / 2}" y="${Tp - 10}" width="${band}" height="${H - Tp - B + 10}" tabindex="0" data-tip="${esc(tip)}" data-x="${cx}" data-y="${top}"/>`;
+        svg += path ? `<path class="bar${r.cur ? ' cur' : ''}" d="${path}"/>` : '';
+        svg += `<text class="axis" x="${cx}" y="${H - 8}" text-anchor="middle" style="fill:var(--dim);font-size:11px;text-transform:capitalize">${esc(fmtMonthShort(r.key))}</text>`;
+        if (i === rows.length - 1 && r.st.compliance != null) svg += `<text class="lbl" x="${cx}" y="${top - 6}" text-anchor="middle">${Math.round(v * 100)}%</text>`;
+      });
+      box.innerHTML = svg + '</svg><div class="tip" hidden></div>';
+    }
+    function chartTip(e) {
+      const hit = e.target.closest && e.target.closest('.hit');
+      const box = $('chart-comp'), tip = box.querySelector('.tip');
+      if (!tip) return;
+      if (!hit) { tip.hidden = true; return; }
+      const [a, b, c] = hit.dataset.tip.split('|');
+      tip.innerHTML = `<b>${esc(a)}</b>${esc(b)}<br>${esc(c)}`;
+      const svg = box.querySelector('svg'), scale = svg.getBoundingClientRect().width / Number(svg.getAttribute('width'));
+      tip.style.left = `${clamp(Number(hit.dataset.x) * scale, 80, box.clientWidth - 80)}px`;
+      tip.style.top = `${Number(hit.dataset.y) * scale - 8}px`;
+      tip.hidden = false;
+    }
+
+    /* ================= Resumen de cierre ================= */
+    function openSummary(mk) {
+      const m = D.months[mk];
+      if (!m) return;
+      const b = m.basedOn;
+      const ph = PHASES[m.phase];
+      $('sum-h').textContent = `${cap(fmtMonth(mk))} · ${ph.name}`;
+      $('sum-sub').textContent = b ? (b.title || `Ajustado según ${fmtMonth(b.key)}`) : 'Primer mes de tu plan';
+      const st = b ? b.stats : null;
+      const prev = b ? D.months[b.key] : null;
+      const change = prev ? Math.round((m.factor / prev.factor - 1) * 100) : 0;
+      $('sum-body').innerHTML = `
+        ${st ? `<div class="mini-stats">
+          <div class="stat"><b class="num">${st.compliance == null ? '—' : pct(st.compliance)}</b><span>cumplimiento de ${esc(fmtMonthShort(b.key))}</span></div>
+          <div class="stat"><b class="num">${st.done}/${st.due}</b><span>sesiones hechas${st.late ? ` · ${st.late} tarde` : ''}</span></div>
+          <div class="stat"><b class="num">${st.avgFeel == null ? '—' : dec1(st.avgFeel)}</b><span>sensación media</span></div>
+          <div class="stat"><b class="num">${change > 0 ? '+' : ''}${change} %</b><span>volumen frente al mes anterior</span></div>
+        </div>` : ''}
+        <p class="section-t">Por qué</p>
+        <ul class="reasons">${(b ? b.reasons : ['Empezamos según tu nivel por marcas y tus días disponibles.']).map(r => `<li>${esc(r)}</li>`).join('')}</ul>
+        <p class="section-t">Qué cambia</p>
+        <ul class="reasons">
+          <li>${m.sessions.length} sesiones · ${m.days} días por semana · ${esc(m.goal)}.</li>
+          <li>${m.phase === 'reload' ? 'Series sustituidas por fartlek suave y técnica; tiradas más cortas y solo en Z1–Z2.'
+            : m.phase === 'build' ? 'Mismo esquema con un poco más de volumen; la semana 4 sigue siendo de descarga.'
+            : m.phase === 'consolidate' ? 'Mismo volumen e intensidad que el mes anterior.' : 'Semana 4 de descarga para asimilar.'}</li>
+          <li>El plan queda congelado hasta fin de mes: editar el perfil no lo cambia.</li>
+        </ul>`;
+      D.seen[`ok:${mk}`] = true;
+      save();
+      $('summary-dialog').showModal();
+    }
+
+    /* ================= Mover / intercambiar ================= */
+    let movingId = null;
+    function openMove(id) {
+      const f = findSession(id);
+      if (!f) return;
+      movingId = id;
+      const { m, s } = f, T = todayKey();
+      $('move-sub').textContent = `${s.title} · ${fmtDayShort(s.date)}`;
+      const firstWd = weekdayIdx(`${m.key}-01`);
+      let html = DAY_ABBR.map(d => `<div class="cal-dow">${d}</div>`).join('') + '<div class="cal-day empty"></div>'.repeat(firstWd);
+      for (let d = 1; d <= daysInMonth(m.key); d++) {
+        const k = `${m.key}-${pad(d)}`;
+        const o = m.sessions.find(x => x.date === k);
+        const blocked = k === s.date || (s.done && k > T) || (o && o.done && s.date > T);
+        const cls = ['cal-day'];
+        if (o) cls.push('has', `k-${o.kind}`);
+        if (k === s.date) cls.push('sel');
+        if (k === T) cls.push('is-today');
+        if (blocked) cls.push('out');
+        html += `<button type="button" class="${cls.join(' ')}" data-move-to="${k}"${blocked ? ' disabled' : ''}
+          aria-label="${esc(`${d}: ${o ? (k === s.date ? 'día actual' : `intercambiar con ${o.title}`) : 'mover aquí'}`)}"><span>${d}</span>${o ? '<i class="dot"></i>' : '<i></i>'}</button>`;
+      }
+      $('move-grid').innerHTML = html;
+      $('move-dialog').showModal();
+    }
+    function moveSession(id, target) {
+      const f = findSession(id);
+      if (!f || monthOf(target) !== f.m.key) return;
+      const { m, s } = f;
+      if (target === s.date) return;
+      const other = m.sessions.find(x => x.date === target);
+      const from = s.date;
+      if (other) { other.date = from; other.mt = Date.now(); }
+      s.date = target; s.mt = Date.now();
+      m.sessions.sort((a, b) => a.date.localeCompare(b.date));
+      logEvent(other ? 'session_swap' : 'session_move', { from, to: target, type: s.type, with: other ? other.type : null });
+      save();
+      $('move-dialog').close();
+      rerender();
+      const risk = riskAfterMove([s, other].filter(Boolean));
+      if (risk) showToast(risk, null, null, true);
+      else showToast(other ? `Intercambiada con «${other.title}»` : `Movida al ${fmtDayShort(target)}`);
+    }
+    // Aviso antilesión: solo si quedan dos días seguidos de carga alta. Una vez por pareja.
+    function riskAfterMove(list) {
+      for (const s of list) {
+        if (s.load !== 'high') continue;
+        for (const d of [-1, 1]) {
+          const n = sessionOn(addDays(s.date, d));
+          if (!n || n.load !== 'high' || n.done && s.done) continue;
+          const pair = [s.date, n.date].sort().join('|');
+          if (D.warned[`adj:${pair}`]) return null;
+          D.warned[`adj:${pair}`] = Date.now(); save();
+          const types = new Set([s.kind, n.kind]);
+          return types.has('long') && types.has('hard')
+            ? 'Ojo: series y tirada larga en días seguidos. Si puedes, deja un día suave entre medias.'
+            : 'Ojo: dos días seguidos de carga alta. Valora dejar un día suave entre medias.';
+        }
+      }
+      return null;
+    }
+    function riskAfterFeel(s) {
+      if (!s.feel || s.feel > 2) return null;
+      const all = Object.values(D.months).flatMap(m => m.sessions).filter(x => x.feel && x.date <= todayKey()).sort((a, b) => a.date.localeCompare(b.date));
+      const i = all.findIndex(x => x.id === s.id);
+      if (i < 0) return null;
+      let j = i, k = i;
+      while (j > 0 && all[j - 1].feel <= 2) j--;
+      while (k < all.length - 1 && all[k + 1].feel <= 2) k++;
+      if (k - j + 1 < 2) return null;
+      const key = `feel:${all[j].date}`;
+      if (D.warned[key]) return null;
+      D.warned[key] = Date.now();
+      return 'Varias sesiones seguidas con malas sensaciones: prioriza descanso o rodaje suave en Z1. Si hay dolor localizado, para.';
+    }
+
+    /* ================= Tick y sensación ================= */
+    function toggleDone(id) {
+      const f = findSession(id);
+      if (!f) return;
+      const s = f.s, T = todayKey();
+      if (s.date > T) return;
+      s.done = !s.done;
+      s.doneAt = s.done ? new Date().toISOString() : null;
+      s.late = s.done && diffDays(s.date, T) > 1;
+      s.mt = Date.now();
+      logEvent(s.done ? 'session_done' : 'session_undone', { date: s.date, type: s.type, late: s.late });
+      const changed = reevaluateIfPending(f.m.key);
+      save(); rerender();
+      if (changed) showToast(`Evaluación actualizada: ${fmtMonth(nextMonth(f.m.key))} será de ${PHASES[changed].name.toLowerCase()}`, 'Ver', () => openSummary(nextMonth(f.m.key)));
+      else if (s.done) showToast(s.late ? 'Marcada como realizada (registro tardío)' : '¡Sesión realizada!');
+    }
+    function setFeel(id, n) {
+      const f = findSession(id);
+      if (!f || f.s.date > todayKey()) return;
+      const s = f.s;
+      s.feel = s.feel === n ? null : n;
+      s.feelAt = s.feel ? new Date().toISOString() : null;
+      s.feelLate = Boolean(s.feel) && diffDays(s.date, todayKey()) > 1;
+      s.mt = Date.now();
+      logEvent('session_feel', { date: s.date, feel: s.feel, late: s.feelLate });
+      const risk = riskAfterFeel(s);
+      reevaluateIfPending(f.m.key);
+      save(); rerender();
+      if (risk) showToast(risk, null, null, true);
+      else if (s.feel && !s.done) showToast('Sensación guardada. Marca el tick si la hiciste.');
+    }

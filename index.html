@@ -752,6 +752,35 @@
     .toast.warn { background: #fef3c7; color: #422006; }
     .toast.warn::before { content: "⚠"; font-size: 16px; }
     .auth-card .field, #user-form .field { margin-bottom: 12px; }
+    /* Planes: diseñador, biblioteca, plan en curso */
+    .seg.seg2c { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .seg button .icon { width: 16px; height: 16px; vertical-align: -3px; margin-right: 4px; }
+    .dz-week { display: grid; gap: 6px; margin-top: 12px; }
+    .dz-row { display: grid; grid-template-columns: 84px minmax(0, 1fr) 52px; align-items: center; gap: 8px; }
+    .dz-row label { font-size: 14px; font-weight: 700; color: var(--muted); }
+    .dz-row select { min-height: 44px; width: 100%; padding: 8px 10px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface-2, var(--surface)); color: var(--text); font: inherit; font-size: 15px; }
+    .dz-load { font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; text-align: right; color: var(--dim); }
+    .dz-load.high { color: var(--z4); } .dz-load.mid { color: var(--z3); } .dz-load.low { color: var(--ok); }
+    .dz-warn { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 6px; }
+    .dz-warn li { display: flex; gap: 8px; font-size: 13px; color: var(--warn); line-height: 1.4; }
+    .dz-warn .icon { flex: none; width: 16px; height: 16px; margin-top: 1px; }
+    .dz-actions { grid-template-columns: 1fr 1fr 1.3fr; margin: 0; }
+    .dz-actions .btn[hidden] { display: none; }
+    .pd-row4 { grid-template-columns: repeat(4, 1fr); }
+    .pd-row4 .btn { padding-left: 6px; padding-right: 6px; font-size: 13px; }
+    .run-head { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; }
+    .run-head h2 { margin: 2px 0 0; font-size: 22px; font-weight: 900; overflow-wrap: anywhere; }
+    .run-card .note { margin: 12px 0 0; }
+    .run-card .kpis { margin-top: 12px; }
+    .run-card .btn-row { grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); }
+    .no-run .btn-row { grid-template-columns: 1fr 1fr; }
+    .no-run .btn-row .btn { text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+    .run-hist { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+    .run-hist li { display: grid; gap: 2px; padding: 10px 12px; border-radius: 12px; background: var(--surface-3); font-size: 14px; }
+    .run-hist span { font-size: 12px; color: var(--muted); }
+    .cal-day.paused { background: repeating-linear-gradient(135deg, transparent 0 5px, rgba(251, 191, 36, .14) 5px 7px); }
+    .env-tag { position: fixed; top: 0; left: 50%; transform: translateX(-50%); z-index: 99; padding: 2px 12px; border-radius: 0 0 10px 10px;
+      background: #f472b6; color: #1f0a17; font-size: 11px; font-weight: 900; letter-spacing: .06em; text-transform: uppercase; pointer-events: none; }
   </style>
 </head>
 <body>
@@ -787,6 +816,10 @@
     <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></symbol>
     <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></symbol>
     <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+    <symbol id="i-archive" viewBox="0 0 24 24"><path d="M3 4h18v4H3zM5 8v12h14V8M10 12h4"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><path d="M9 5v14M15 5v14"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4.5v15l12-7.5z"/></symbol>
+    <symbol id="i-stop" viewBox="0 0 24 24"><path d="M6 6h12v12H6z"/></symbol>
     <symbol id="i-logout" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></symbol>
     <symbol id="i-download" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></symbol>
     <symbol id="i-upload" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/></symbol>
@@ -882,10 +915,10 @@
       </div>
     </div>
     <div class="top-actions">
-      <button type="button" class="icon-btn" data-route="plan"><svg class="icon"><use href="#i-calendar"/></svg> Plan</button>
+      <button type="button" class="icon-btn" data-route="plan"><svg class="icon"><use href="#i-calendar"/></svg> En curso</button>
       <button type="button" class="icon-btn" data-route="calendario"><svg class="icon"><use href="#i-grid"/></svg> Calendario</button>
       <button type="button" class="icon-btn" data-route="progreso"><svg class="icon"><use href="#i-chart"/></svg> Progreso</button>
-      <button type="button" class="icon-btn" data-route="biblioteca"><svg class="icon"><use href="#i-book"/></svg> Biblioteca</button>
+      <button type="button" class="icon-btn" data-route="biblioteca"><svg class="icon"><use href="#i-book"/></svg> Planes</button>
       <button type="button" class="icon-btn" data-route="admin" data-admin hidden><svg class="icon"><use href="#i-shield"/></svg> Admin</button>
     </div>
     <button type="button" class="avatar" id="avatar-btn" aria-haspopup="true" aria-expanded="false" aria-controls="user-menu" aria-label="Menú de usuario">?</button>
@@ -904,6 +937,7 @@
   <!-- PLAN DEL MES -->
   <main id="v-plan" class="app" hidden>
     <div class="col col-a">
+      <section class="card run-card" id="run-card" aria-labelledby="run-name" hidden></section>
       <section class="card profile" aria-label="Tu perfil">
         <div class="level-ring" id="level-ring"><b id="level-short" class="num">—</b></div>
         <div style="min-width:0">
@@ -915,7 +949,8 @@
         </div>
       </section>
 
-      <section class="card today" aria-labelledby="today-title">
+      <section class="card no-run" id="no-run" hidden></section>
+      <section class="card today" id="today-card" aria-labelledby="today-title">
         <div class="today-eyebrow" id="today-eyebrow">Hoy</div>
         <h2 id="today-title">—</h2>
         <div id="today-sub" class="small muted"></div>
@@ -923,7 +958,7 @@
         <div id="today-actions"></div>
       </section>
 
-      <section class="card" aria-labelledby="sleep-title">
+      <section class="card" id="sleep-card" aria-labelledby="sleep-title">
         <h2 class="card-title" id="sleep-title"><span><svg class="icon"><use href="#i-moon"/></svg> ¿Cómo has dormido hoy?</span></h2>
         <div class="seg2">
           <button type="button" class="good" id="btn-sleep-ok" aria-pressed="false"><svg class="icon"><use href="#i-sun"/></svg> Bien</button>
@@ -939,7 +974,7 @@
     </div>
 
     <div class="col col-b">
-      <section class="card" aria-labelledby="month-title">
+      <section class="card" id="month-card" aria-labelledby="month-title">
         <div class="month-head">
           <div style="min-width:0">
             <h2 id="month-title">—</h2>
@@ -1005,11 +1040,93 @@
     </section>
   </main>
 
-  <!-- BIBLIOTECA DE OBJETIVOS -->
+  <!-- DISEÑAR PLAN -->
+  <main id="v-design" class="app single" hidden>
+    <div class="seg seg2c" role="group" aria-label="Planes">
+      <button type="button" data-route="disenar" aria-pressed="false"><svg class="icon"><use href="#i-edit"/></svg> Diseñar</button>
+      <button type="button" data-route="biblioteca" aria-pressed="false"><svg class="icon"><use href="#i-book"/></svg> Biblioteca</button>
+    </div>
+    <div class="lib-head"><div><h2 id="dz-h">Diseñar plan</h2><p id="dz-sub">Objetivo, semana tipo y vista previa. Se guarda en la biblioteca.</p></div></div>
+    <form id="dz-form" class="stack" novalidate>
+      <section class="card">
+        <h2 class="card-title"><span><svg class="icon"><use href="#i-target"/></svg> 1 · Objetivo</span></h2>
+        <div class="field" style="margin-bottom:10px">
+          <label for="dz-name">Nombre del plan <span class="counter" id="dz-name-count">0/60</span></label>
+          <input type="text" id="dz-name" maxlength="60" autocomplete="off" enterkeyhint="next" placeholder="Ej. Preparación Ultra Pirineo" />
+          <span class="err" id="err-dz-name"></span>
+        </div>
+        <div class="opts" style="grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:10px">
+          <label class="opt"><input type="radio" name="dz-module" value="trail" /><span>Trail<small>Montaña</small></span></label>
+          <label class="opt"><input type="radio" name="dz-module" value="road" /><span>Asfalto<small>5K a maratón</small></span></label>
+          <label class="opt"><input type="radio" name="dz-module" value="opos" /><span>Oposición<small>Pruebas físicas</small></span></label>
+        </div>
+        <div class="grid2" data-dzmod="trail">
+          <div class="field"><label for="dz-dist">Distancia (km)</label><input type="number" id="dz-dist" inputmode="numeric" min="10" max="170" step="5" /><span class="err" id="err-dz-dist"></span></div>
+          <div class="field"><label for="dz-elev">Desnivel D+ (m)</label><input type="number" id="dz-elev" inputmode="numeric" min="300" max="11000" step="100" /><span class="err" id="err-dz-elev"></span></div>
+        </div>
+        <div class="opts days" style="grid-template-columns:repeat(4,minmax(0,1fr))" data-dzmod="road" hidden>
+          <label class="opt"><input type="radio" name="dz-road" value="5k" /><span>5K</span></label>
+          <label class="opt"><input type="radio" name="dz-road" value="10k" /><span>10K</span></label>
+          <label class="opt"><input type="radio" name="dz-road" value="21k" /><span>21K</span></label>
+          <label class="opt"><input type="radio" name="dz-road" value="42k" /><span>42K</span></label>
+        </div>
+        <div class="opts" style="grid-template-columns:repeat(3,minmax(0,1fr))" data-dzmod="opos" hidden>
+          <label class="opt"><input type="radio" name="dz-opos" value="cnp" /><span>CNP</span></label>
+          <label class="opt"><input type="radio" name="dz-opos" value="local" /><span>P. Local</span></label>
+          <label class="opt"><input type="radio" name="dz-opos" value="bomberos" /><span>Bomberos</span></label>
+        </div>
+        <div class="grid2" style="margin-top:10px">
+          <div class="field"><label for="dz-race">Carrera / examen</label><input type="text" id="dz-race" maxlength="60" autocomplete="off" placeholder="Opcional" /></div>
+          <div class="field"><label for="dz-date">Fecha</label><input type="date" id="dz-date" /><span class="err" id="err-dz-date"></span></div>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2 class="card-title"><span><svg class="icon"><use href="#i-calendar"/></svg> 2 · Semana tipo</span><span class="tiny" id="dz-count" style="text-transform:none;letter-spacing:0;font-weight:700"></span></h2>
+        <p class="hint" style="margin-top:0">Elige cuántos días entrenas para partir de una semana recomendada y cambia la sesión de cada día si lo necesitas.</p>
+        <div class="opts days" role="group" aria-label="Días de entrenamiento">
+          <label class="opt"><input type="radio" name="dz-days" value="3" /><span>3</span></label>
+          <label class="opt"><input type="radio" name="dz-days" value="4" /><span>4</span></label>
+          <label class="opt"><input type="radio" name="dz-days" value="5" /><span>5</span></label>
+          <label class="opt"><input type="radio" name="dz-days" value="6" /><span>6</span></label>
+          <label class="opt"><input type="radio" name="dz-days" value="7" /><span>7</span></label>
+        </div>
+        <div class="dz-week" id="dz-week"></div>
+        <span class="err" id="err-dz-week"></span>
+        <ul class="dz-warn" id="dz-warn" aria-live="polite"></ul>
+      </section>
+
+      <section class="card">
+        <h2 class="card-title"><span><svg class="icon"><use href="#i-eye"/></svg> 3 · Vista previa</span><span id="dz-summary" class="tiny" style="text-transform:none;letter-spacing:0;font-weight:600"></span></h2>
+        <p class="hint" style="margin-top:0">Primer mes con tu nivel actual. Cada mes se ajusta solo según lo que hagas y cómo te sientas.</p>
+        <div class="pd-week" id="dz-preview"></div>
+      </section>
+
+      <section class="card">
+        <div class="field">
+          <label for="dz-notes">Notas <span class="counter" id="dz-notes-count">0/500</span></label>
+          <textarea id="dz-notes" maxlength="500" placeholder="Material, avituallamientos, bases de la convocatoria…"></textarea>
+        </div>
+      </section>
+
+      <p class="form-error" id="dz-error" hidden>Revisa los campos marcados en rojo.</p>
+      <div class="btn-row dz-actions">
+        <button type="button" class="btn" id="dz-cancel">Descartar</button>
+        <button type="submit" class="btn" id="dz-save"><svg class="icon"><use href="#i-book"/></svg> Guardar</button>
+        <button type="button" class="btn primary" id="dz-start"><svg class="icon"><use href="#i-check"/></svg> Guardar y empezar</button>
+      </div>
+    </form>
+  </main>
+
+  <!-- BIBLIOTECA DE PLANES -->
   <main id="v-lib" class="app lib" hidden>
+    <div class="seg seg2c" role="group" aria-label="Planes">
+      <button type="button" data-route="disenar" aria-pressed="false"><svg class="icon"><use href="#i-edit"/></svg> Diseñar</button>
+      <button type="button" data-route="biblioteca" aria-pressed="false"><svg class="icon"><use href="#i-book"/></svg> Biblioteca</button>
+    </div>
     <div class="lib-head">
       <div>
-        <h2>Biblioteca</h2>
+        <h2>Biblioteca de planes</h2>
         <p id="lib-count"></p>
       </div>
       <button type="button" class="btn primary" id="lib-new"><svg class="icon"><use href="#i-plus"/></svg> Nueva</button>
@@ -1018,6 +1135,10 @@
       <svg class="icon"><use href="#i-search"/></svg>
       <input type="search" id="lib-search" placeholder="Buscar por nombre, carrera o notas" aria-label="Buscar planificaciones" enterkeyhint="search" />
     </label>
+    <div class="sort" role="group" aria-label="Mostrar">
+      <button type="button" class="chip" data-show="active" aria-pressed="true">Activos</button>
+      <button type="button" class="chip" data-show="archived" aria-pressed="false">Archivados <span id="lib-arch-n"></span></button>
+    </div>
     <div class="sort" role="group" aria-label="Ordenar">
       <button type="button" class="chip" data-sort="date" aria-pressed="true">Próximas carreras</button>
       <button type="button" class="chip" data-sort="updated" aria-pressed="false">Editadas recientemente</button>
@@ -1025,7 +1146,7 @@
     </div>
     <div id="lib-list" class="lib-list"></div>
     <div id="lib-empty" class="empty" hidden></div>
-    <p class="tiny" style="color:var(--dim);text-align:center;margin:0">Usar una planificación cambia tu objetivo a partir del mes que viene; el mes en curso sigue congelado salvo que elijas aplicarla ya.</p>
+    <p class="tiny" style="color:var(--dim);text-align:center;margin:0">Al empezar un plan se programan los entrenos desde la fecha que elijas. Lo ya hecho de planes anteriores se conserva en el calendario.</p>
   </main>
 
   <!-- ADMINISTRACIÓN -->
@@ -1081,10 +1202,10 @@
   </main>
 
   <nav class="tabbar" aria-label="Navegación">
-    <button type="button" data-route="plan"><svg class="icon"><use href="#i-calendar"/></svg>Plan</button>
+    <button type="button" data-route="plan"><svg class="icon"><use href="#i-calendar"/></svg>En curso</button>
     <button type="button" data-route="calendario"><svg class="icon"><use href="#i-grid"/></svg>Calendario</button>
     <button type="button" data-route="progreso"><svg class="icon"><use href="#i-chart"/></svg>Progreso</button>
-    <button type="button" data-route="biblioteca"><svg class="icon"><use href="#i-book"/></svg>Biblioteca</button>
+    <button type="button" data-route="biblioteca"><svg class="icon"><use href="#i-book"/></svg>Planes</button>
     <button type="button" data-route="admin" data-admin hidden><svg class="icon"><use href="#i-shield"/></svg>Admin</button>
   </nav>
   </div>
@@ -1273,82 +1394,34 @@
         <div class="pd-week" id="pd-week"></div>
       </div>
       <div class="sheet-foot">
-        <button type="button" class="btn primary block" id="pd-apply"><svg class="icon"><use href="#i-check"/></svg> Usar esta planificación</button>
-        <div class="btn-row">
+        <button type="button" class="btn primary block" id="pd-apply"><svg class="icon"><use href="#i-check"/></svg> Empezar este plan</button>
+        <div class="btn-row pd-row4">
           <button type="button" class="btn" id="pd-edit"><svg class="icon"><use href="#i-edit"/></svg> Editar</button>
           <button type="button" class="btn" id="pd-dup"><svg class="icon"><use href="#i-copy"/></svg> Duplicar</button>
+          <button type="button" class="btn" id="pd-arch"><svg class="icon"><use href="#i-archive"/></svg> Archivar</button>
           <button type="button" class="btn danger" id="pd-del"><svg class="icon"><use href="#i-trash"/></svg> Borrar</button>
         </div>
       </div>
     </div>
   </dialog>
 
-  <!-- CREAR / EDITAR PLANIFICACIÓN -->
-  <dialog id="planform-dialog" class="sheet" aria-labelledby="pf-h">
-    <form id="plan-form" class="sheet-panel" novalidate>
+  <!-- EMPEZAR PLAN -->
+  <dialog id="start-dialog" class="sheet" aria-labelledby="st-h">
+    <form id="start-form" class="sheet-panel" novalidate>
       <div class="sheet-head">
-        <div><h3 id="pf-h">Nueva planificación</h3><p>Objetivo guardado para usarlo cuando quieras.</p></div>
+        <div style="min-width:0"><h3 id="st-h" style="overflow-wrap:anywhere">Empezar plan</h3><p id="st-sub">Elige cuándo empieza.</p></div>
         <button type="button" class="icon-btn" data-close aria-label="Cerrar"><svg class="icon"><use href="#i-x"/></svg></button>
       </div>
       <div class="sheet-body">
-        <fieldset>
-          <div class="field" style="margin-bottom:10px">
-            <label for="pf-name">Nombre <span class="counter" id="pf-name-count">0/60</span></label>
-            <input type="text" id="pf-name" maxlength="60" autocomplete="off" enterkeyhint="next" placeholder="Ej. Preparación Ultra Pirineo" />
-            <span class="err" id="err-pf-name"></span>
-          </div>
-          <div class="grid2">
-            <div class="field"><label for="pf-race">Carrera / examen</label><input type="text" id="pf-race" maxlength="60" autocomplete="off" placeholder="Opcional" /></div>
-            <div class="field"><label for="pf-date">Fecha</label><input type="date" id="pf-date" /><span class="err" id="err-pf-date"></span></div>
-          </div>
-        </fieldset>
-        <fieldset>
-          <legend>Módulo</legend>
-          <div class="opts" style="grid-template-columns:repeat(3,minmax(0,1fr))">
-            <label class="opt"><input type="radio" name="pf-module" value="trail" /><span>Trail</span></label>
-            <label class="opt"><input type="radio" name="pf-module" value="road" /><span>Asfalto</span></label>
-            <label class="opt"><input type="radio" name="pf-module" value="opos" /><span>Oposición</span></label>
-          </div>
-        </fieldset>
-        <fieldset data-pfmod="trail">
-          <div class="grid2">
-            <div class="field"><label for="pf-dist">Distancia (km)</label><input type="number" id="pf-dist" inputmode="numeric" min="10" max="170" step="5" /><span class="err" id="err-pf-dist"></span></div>
-            <div class="field"><label for="pf-elev">Desnivel D+ (m)</label><input type="number" id="pf-elev" inputmode="numeric" min="300" max="11000" step="100" /><span class="err" id="err-pf-elev"></span></div>
-          </div>
-        </fieldset>
-        <fieldset data-pfmod="road" hidden>
-          <div class="opts days" style="grid-template-columns:repeat(4,minmax(0,1fr))">
-            <label class="opt"><input type="radio" name="pf-road" value="5k" /><span>5K</span></label>
-            <label class="opt"><input type="radio" name="pf-road" value="10k" /><span>10K</span></label>
-            <label class="opt"><input type="radio" name="pf-road" value="21k" /><span>21K</span></label>
-            <label class="opt"><input type="radio" name="pf-road" value="42k" /><span>42K</span></label>
-          </div>
-        </fieldset>
-        <fieldset data-pfmod="opos" hidden>
-          <div class="opts" style="grid-template-columns:repeat(3,minmax(0,1fr))">
-            <label class="opt"><input type="radio" name="pf-opos" value="cnp" /><span>CNP</span></label>
-            <label class="opt"><input type="radio" name="pf-opos" value="local" /><span>P. Local</span></label>
-            <label class="opt"><input type="radio" name="pf-opos" value="bomberos" /><span>Bomberos</span></label>
-          </div>
-        </fieldset>
-        <fieldset>
-          <legend>Días de entrenamiento por semana</legend>
-          <div class="opts days">
-            <label class="opt"><input type="radio" name="pf-days" value="3" /><span>3</span></label>
-            <label class="opt"><input type="radio" name="pf-days" value="4" /><span>4</span></label>
-            <label class="opt"><input type="radio" name="pf-days" value="5" /><span>5</span></label>
-            <label class="opt"><input type="radio" name="pf-days" value="6" /><span>6</span></label>
-            <label class="opt"><input type="radio" name="pf-days" value="7" /><span>7</span></label>
-          </div>
-        </fieldset>
-        <fieldset style="margin-bottom:4px">
-          <div class="field">
-            <label for="pf-notes">Notas <span class="counter" id="pf-notes-count">0/500</span></label>
-            <textarea id="pf-notes" maxlength="500" placeholder="Material, avituallamientos, bases de la convocatoria…"></textarea>
-          </div>
-        </fieldset>
+        <div class="field">
+          <label for="st-date">Fecha de inicio</label>
+          <input type="date" id="st-date" />
+          <span class="err" id="err-st-date"></span>
+        </div>
+        <p class="note warn" id="st-replace" hidden></p>
+        <p class="hint" id="st-info"></p>
       </div>
-      <div class="sheet-foot"><button type="submit" class="btn-primary" id="pf-submit">Guardar</button></div>
+      <div class="sheet-foot"><button type="submit" class="btn-primary" id="st-submit">Empezar</button></div>
     </form>
   </dialog>
 
@@ -1472,10 +1545,19 @@
        Configuración del servidor (Supabase). La clave es la PÚBLICA
        (anon / publishable): solo permite llamar a las funciones de la app.
        ===================================================================== */
-    const CONFIG = {
-      url: 'https://obyvvrgilyxduldhcvob.supabase.co',
-      key: 'sb_publishable_u9Ao1KmgGAwZ0LFILCWEmA_4lbcfjbM'
+    // Producción y pruebas comparten el código; cambia el entorno según la dirección.
+    // Pruebas usa su propio esquema en Supabase (datos aparte) y sus propias claves locales.
+    const SUPA = { url: 'https://obyvvrgilyxduldhcvob.supabase.co', key: 'sb_publishable_u9Ao1KmgGAwZ0LFILCWEmA_4lbcfjbM' };
+    const ENVS = {
+      prod: { ...SUPA, schema: 'public', tag: '' },
+      test: { ...SUPA, schema: 'pruebas', tag: 'test' }
     };
+    const ENV = /\/runner-guason-pruebas\//.test(location.pathname) ? 'test' : 'prod';
+    const CONFIG = window.__GUASON_CONFIG__ || ENVS[ENV];
+    // Claves del almacenamiento local: producción conserva las de siempre.
+    const LS = name => (CONFIG.tag ? `guason-${CONFIG.tag}-${name}` : `guason-${name}`);
+    // Formato de los datos. Si el servidor tiene datos de un formato más nuevo, esta app está desfasada.
+    const DATA_V = 4;
 
     /* ================= Utilidades ================= */
     const $ = id => document.getElementById(id);
@@ -1562,6 +1644,7 @@
       if (!configured()) throw new ApiError('not_configured');
       const headers = { 'Content-Type': 'application/json', apikey: CONFIG.key };
       if (/^eyJ/.test(CONFIG.key)) headers.Authorization = `Bearer ${CONFIG.key}`;
+      if (CONFIG.schema && CONFIG.schema !== 'public') headers['Content-Profile'] = CONFIG.schema;
       let res;
       try {
         res = await fetch(`${CONFIG.url.replace(/\/$/, '')}/rest/v1/rpc/${fn}`, { method: 'POST', headers, body: JSON.stringify(args), cache: 'no-store', keepalive });
@@ -1579,7 +1662,7 @@
     const UA = () => navigator.userAgent.slice(0, 300);
 
     /* ================= Sesión ================= */
-    const AUTH_KEY = 'guason-auth';
+    const AUTH_KEY = LS('auth');
     let AUTH = null; // { token, user: {id, username, name, role}, exp, remember }
     function readAuth() {
       try {
@@ -1595,7 +1678,7 @@
     }
     function clearAuth() {
       localStorage.removeItem(AUTH_KEY); sessionStorage.removeItem(AUTH_KEY);
-      localStorage.removeItem('guason-session'); sessionStorage.removeItem('guason-session'); // login antiguo
+      if (!CONFIG.tag) { localStorage.removeItem('guason-session'); sessionStorage.removeItem('guason-session'); } // login antiguo
     }
     const isAdmin = () => AUTH && AUTH.user.role === 'admin';
 
@@ -1603,7 +1686,7 @@
        Se guarda siempre primero en el dispositivo (funciona sin conexión) y
        se sube a Supabase poco después. Si otro dispositivo guardó antes,
        se mezclan los cambios sesión a sesión. */
-    const cacheKey = () => `guason-cache:${AUTH.user.id}`;
+    const cacheKey = () => `${LS('cache')}:${AUTH.user.id}`;
     const SYNC = { version: 0, dirty: false, inflight: false, timer: null, lastOk: null, offline: false, conflict: 0 };
     let D = null; // datos del corredor
 
@@ -1630,6 +1713,8 @@
         SYNC.offline = false;
         if (r && r.ok) {
           SYNC.version = r.version; SYNC.dirty = false; SYNC.lastOk = new Date().toISOString(); SYNC.conflict = 0;
+        } else if (r && r.outdated) {
+          appOutdated();
         } else if (r && r.conflict) {
           D = mergeData(D, normalizeData(r.data));
           SYNC.version = r.version;
@@ -1648,6 +1733,7 @@
       try {
         const r = await rpc('state_get', { p_token: AUTH.token });
         SYNC.offline = false;
+        if (r.data && Number(r.data.v) > DATA_V) { appOutdated(); return false; }
         if (r.data && r.version !== SYNC.version) {
           const remote = normalizeData(r.data);
           D = SYNC.dirty ? mergeData(D, remote) : remote;
@@ -1665,6 +1751,15 @@
         return false;
       } finally { renderSync(); }
     }
+    // Otro dispositivo ya usa una versión más nueva: recargar para no perder nada.
+    let outdatedShown = false;
+    function appOutdated() {
+      SYNC.outdated = true;
+      if (outdatedShown) return;
+      outdatedShown = true;
+      if (navigator.serviceWorker) navigator.serviceWorker.getRegistration().then(r => r && r.update()).catch(() => {});
+      showToast('Hay una versión nueva de la app', 'Actualizar', () => location.reload(), true);
+    }
     window.addEventListener('online', () => { SYNC.offline = false; if (AUTH) { push(); flushEvents(); } });
 
     function renderSync() {
@@ -1678,7 +1773,7 @@
     }
 
     /* ================= Registro de uso ================= */
-    const evqKey = () => `guason-evq:${AUTH.user.id}`;
+    const evqKey = () => `${LS('evq')}:${AUTH.user.id}`;
     let evTimer = null;
     function logEvent(type, detail = {}) {
       if (!AUTH) return;
@@ -1768,16 +1863,40 @@
       }
     };
     const QUALITY = new Set(['hills', 'threshold', 'intervals', 'tempo', 'series', 'speed', 'mock']);
+    // Sesiones que se pueden elegir en el diseñador de la semana tipo, por módulo.
+    const TYPE_NAMES = {
+      rest: 'Descanso', easy: 'Rodaje', long: 'Tirada larga', recovery: 'Regenerativo', hills: 'Cuestas', threshold: 'Umbral',
+      intervals: 'Series', tempo: 'Tempo', strength: 'Fuerza', strength2: 'Fuerza suave / excéntrica', technique: 'Técnica y movilidad',
+      fartlek: 'Fartlek suave', series: 'Series (1000 m)', speed: 'Velocidad / agilidad', aerobic: 'Rodaje aeróbico',
+      circuit: 'Técnica específica', ostrength: 'Fuerza de la oposición', fondo: 'Fondo aeróbico'
+    };
+    const MODULE_TYPES = {
+      trail: ['rest', 'easy', 'long', 'hills', 'threshold', 'recovery', 'fartlek', 'strength', 'strength2', 'technique'],
+      road: ['rest', 'easy', 'long', 'intervals', 'tempo', 'recovery', 'fartlek', 'strength', 'strength2', 'technique'],
+      opos: ['rest', 'aerobic', 'fondo', 'series', 'speed', 'circuit', 'ostrength', 'strength2', 'fartlek', 'technique']
+    };
+    // Semana tipo personalizada (7 días, lunes primero) o null si no es válida.
+    function validLayout(l, module) {
+      if (!Array.isArray(l) || l.length !== 7 || !MODULE_TYPES[module]) return null;
+      if (!l.every(t => MODULE_TYPES[module].includes(t))) return null;
+      const n = l.filter(t => t !== 'rest').length;
+      return n >= 3 && n <= 7 ? l.slice() : null;
+    }
+    const layoutFor = p => validLayout(p.layout, p.module) || LAYOUTS[p.module][p.days];
+    const layoutDays = l => l.filter(t => t !== 'rest').length;
 
     /* ================= Datos del corredor ================= */
     const DEFAULT_PROFILE = {
       onboarded: false, age: 38, height: 176, weight: 72, hrMax: null, days: 4, zoneMethod: 'hr',
       prs: { k1: '', k5: '', k10: '', k21: '', k42: '' },
       module: 'trail', category: 'gran_ultra', dist: 105, elev: 5800, roadDist: '10k', oposType: 'cnp',
-      raceName: '', raceDate: '', updatedAt: 0
+      raceName: '', raceDate: '', layout: null, updatedAt: 0
     };
+    // Plan en curso: activo, en pausa, finalizado o ninguno.
+    const RUN_STATUS = ['active', 'paused', 'finished', 'none'];
+    const defaultRun = () => ({ id: null, planId: null, name: '', status: 'none', startedAt: null, pausedAt: null, finishedAt: null, pauses: [], fresh: false, updatedAt: 0 });
     const defaultData = () => ({
-      v: 3, profile: clone(DEFAULT_PROFILE), months: {}, marks: [], library: [], deleted: {},
+      v: DATA_V, profile: clone(DEFAULT_PROFILE), months: {}, marks: [], library: [], deleted: {}, run: defaultRun(), runs: [],
       sleep: { date: null, bad: false }, warned: {}, seen: {}, updatedAt: 0
     });
 
@@ -1799,8 +1918,11 @@
         oposType: OPOS[p.oposType] ? p.oposType : d.oposType,
         raceName: typeof p.raceName === 'string' ? p.raceName.slice(0, 60) : '',
         raceDate: isDateKey(p.raceDate) ? p.raceDate : '',
+        layout: null,
         updatedAt: Number(p.updatedAt) || 0
       };
+      out.layout = validLayout(p.layout, out.module);
+      if (out.layout) out.days = layoutDays(out.layout);
       out.prs = {};
       Object.keys(MARKS).forEach(k => { out.prs[k] = typeof (p.prs || {})[k] === 'string' ? p.prs[k].slice(0, 8) : ''; });
       return out;
@@ -1826,9 +1948,28 @@
         module: MODULES[m.module] ? m.module : 'trail', goal: String(m.goal || ''), days: Number(m.days) || 4,
         sessions: (Array.isArray(m.sessions) ? m.sessions : []).map(normalizeSession).filter(Boolean).sort((a, b) => a.date.localeCompare(b.date)),
         closed: Boolean(m.closed), closedAt: m.closedAt || null, evaluation: m.evaluation || null, basedOn: m.basedOn || null,
-        redoneAt: m.redoneAt || null
+        redoneAt: m.redoneAt || null, planName: typeof m.planName === 'string' ? m.planName.slice(0, 60) : ''
       };
     }
+    function normalizeRun(r, profile, library, months) {
+      const d = defaultRun();
+      if (!r || typeof r !== 'object') {
+        // Datos de antes de existir «plan en curso»: si ya había plan, está activo.
+        if (!profile.onboarded) return d;
+        const pl = library.find(p => p.id === raw_seen_active && p.module === profile.module && p.days === profile.days);
+        const firsts = Object.values(months).map(m => m.from).sort();
+        return { ...d, id: 'run-inicial', planId: pl ? pl.id : null, name: pl ? pl.name : '', status: 'active', startedAt: firsts[0] || null };
+      }
+      const dk = v => (isDateKey(v) ? v : null);
+      return {
+        id: typeof r.id === 'string' ? r.id.slice(0, 40) : 'run-inicial', planId: typeof r.planId === 'string' ? r.planId.slice(0, 40) : null,
+        name: typeof r.name === 'string' ? r.name.slice(0, 60) : '', status: RUN_STATUS.includes(r.status) ? r.status : 'none',
+        startedAt: dk(r.startedAt), pausedAt: dk(r.pausedAt), finishedAt: dk(r.finishedAt),
+        pauses: (Array.isArray(r.pauses) ? r.pauses : []).filter(x => x && dk(x.from) && dk(x.to)).map(x => ({ from: x.from, to: x.to })).slice(-50),
+        fresh: Boolean(r.fresh), updatedAt: Number(r.updatedAt) || 0
+      };
+    }
+    let raw_seen_active = null;
     function normalizeData(raw) {
       const d = defaultData();
       if (!raw || typeof raw !== 'object') return d;
@@ -1840,7 +1981,16 @@
       d.marks = (Array.isArray(raw.marks) ? raw.marks : []).filter(m => m && MARKS[m.key] && isDateKey(m.date) && parseTimeToSec(m.time) > 0)
         .map(m => ({ id: String(m.id || newId()), key: m.key, date: m.date, time: String(m.time), sec: parseTimeToSec(m.time) }));
       d.library = (Array.isArray(raw.library) ? raw.library : []).map(sanitizePlan).filter(Boolean);
-      d.deleted = raw.deleted && typeof raw.deleted === 'object' ? raw.deleted : {};
+      d.deleted = {};
+      // Las marcas de borrado se guardan 120 días (bastan para mezclar dispositivos).
+      const old = Date.now() - 120 * 864e5;
+      Object.entries(raw.deleted && typeof raw.deleted === 'object' ? raw.deleted : {}).forEach(([k, v]) => { if (Number(v) > old) d.deleted[k] = Number(v); });
+      raw_seen_active = raw.seen && typeof raw.seen.activePlan === 'string' ? raw.seen.activePlan : null;
+      d.run = normalizeRun(raw.run, d.profile, d.library, d.months);
+      d.runs = (Array.isArray(raw.runs) ? raw.runs : []).filter(x => x && typeof x === 'object' && isDateKey(x.from || '') && isDateKey(x.to || ''))
+        .map(x => ({ id: String(x.id || newId()).slice(0, 40), planId: typeof x.planId === 'string' ? x.planId : null, name: String(x.name || '').slice(0, 60),
+          from: x.from, to: x.to, reason: x.reason === 'replaced' ? 'replaced' : 'finished', done: Number(x.done) || 0, due: Number(x.due) || 0,
+          compliance: x.compliance == null ? null : Number(x.compliance), pausedDays: Number(x.pausedDays) || 0 })).slice(-100);
       d.sleep = raw.sleep && typeof raw.sleep === 'object' ? { date: raw.sleep.date || null, bad: Boolean(raw.sleep.bad) } : d.sleep;
       d.warned = raw.warned && typeof raw.warned === 'object' ? raw.warned : {};
       d.seen = raw.seen && typeof raw.seen === 'object' ? raw.seen : {};
@@ -1855,6 +2005,7 @@
       Object.entries(d.profile.prs).forEach(([k, t]) => {
         if (parseTimeToSec(t) > 0) d.marks.push({ id: newId(), key: k, date: todayKey(), time: t, sec: parseTimeToSec(t) });
       });
+      d.run = normalizeRun(null, d.profile, d.library, d.months);
       return d;
     }
 
@@ -2101,7 +2252,7 @@
 
     function planTypeFor(dateKey, p, phase, firstWd, mk, hardIdx) {
       const wd = weekdayIdx(dateKey);
-      let type = LAYOUTS[p.module][p.days][wd];
+      let type = layoutFor(p)[wd];
       if (isDateKey(p.raceDate)) {
         const until = diffDays(dateKey, p.raceDate);
         if (until === 0) return 'race';
@@ -2110,7 +2261,6 @@
       }
       if (type === 'rest') return type;
       if (phase === 'reload' && QUALITY.has(type)) return hardIdx % 2 === 0 ? 'fartlek' : 'technique';
-      if (p.module === 'opos' && type === 'aerobic' && p.days === 7) return 'aerobic';
       return type;
     }
 
@@ -2125,7 +2275,7 @@
         if (fromKey && k < fromKey) continue;
         const wi = Math.floor((firstWd + d - 1) / 7);
         let type = planTypeFor(k, p, phase, firstWd, mk, hardIdx);
-        if (QUALITY.has(LAYOUTS[p.module][p.days][weekdayIdx(k)])) hardIdx++;
+        if (QUALITY.has(layoutFor(p)[weekdayIdx(k)])) hardIdx++;
         if (type === 'rest') continue;
         // Simulacro de oposición en la 3.ª semana de los meses normales.
         if (p.module === 'opos' && type === 'speed' && wi === 2 && weeks >= 4 && (phase === 'build' || phase === 'consolidate')) type = 'mock';
@@ -2138,21 +2288,26 @@
       return out;
     }
 
-    function createMonth(mk, prog, fromKey) {
+    // Con «test escalonado», el primer entreno del primer mes es el test.
+    function addStepTest(sessions, prog) {
       const p = D.profile;
+      if (prog.phase !== 'start' || p.zoneMethod !== 'test' || !sessions.length || prog.noTest) return;
+      const first = sessions.find(s => s.kind !== 'strength') || sessions[0];
+      const c = ctxFor(p);
+      Object.assign(first, makeSession('steptest', c), { dur: '≈ 40′' });
+      first.fuel = fuelFor(first, c);
+    }
+    function createMonth(mk, prog, fromKey) {
+      const p = D.profile, run = D.run;
+      if (run && run.startedAt && monthOf(run.startedAt) === mk && run.startedAt > (fromKey || `${mk}-01`)) fromKey = run.startedAt;
+      if (run && run.startedAt && mk >= monthOf(run.startedAt)) run.fresh = false;
       const sessions = generateSessions(mk, p, prog.phase, prog.step, fromKey);
-      // Con «test escalonado», el primer entreno del primer mes es el test.
-      if (prog.phase === 'start' && p.zoneMethod === 'test' && sessions.length) {
-        const first = sessions.find(s => s.kind !== 'strength') || sessions[0];
-        const c = ctxFor(p);
-        Object.assign(first, makeSession('steptest', c), { dur: '≈ 40′' });
-        first.fuel = fuelFor(first, c);
-      }
+      addStepTest(sessions, prog);
       D.months[mk] = {
         key: mk, createdAt: Date.now(), from: fromKey || `${mk}-01`, phase: prog.phase, step: prog.step,
         factor: +(stepFactor(prog.step) * (prog.phase === 'reload' ? 0.75 : 1)).toFixed(2),
         module: p.module, goal: goalLabel(p), days: p.days, sessions,
-        closed: false, closedAt: null, evaluation: null, basedOn: prog.basedOn || null, redoneAt: null
+        closed: false, closedAt: null, evaluation: null, basedOn: prog.basedOn || null, redoneAt: null, planName: runName()
       };
       logEvent('month_new', { month: mk, phase: prog.phase, sessions: sessions.length });
       return D.months[mk];
@@ -2165,6 +2320,7 @@
       const from = addDays(todayKey(), 1);
       const fresh = generateSessions(mk, D.profile, m.phase, m.step, from > `${mk}-01` ? from : `${mk}-01`);
       const keep = m.sessions.filter(s => s.date < from || s.done);
+      m.sessions.forEach(s => { if (!keep.includes(s)) D.deleted[s.id] = Date.now(); });
       const taken = new Set(keep.map(s => s.date));
       m.sessions = [...keep, ...fresh.filter(s => !taken.has(s.date))].sort((a, b) => a.date.localeCompare(b.date));
       m.module = D.profile.module; m.goal = goalLabel(); m.days = D.profile.days; m.redoneAt = Date.now();
@@ -2229,6 +2385,10 @@
     }
     function nextProg(m, gap) {
       const ev = m.evaluation;
+      const stats = { compliance: ev.compliance, done: ev.done, due: ev.due, avgFeel: ev.avgFeel, late: ev.late };
+      if (D.run.fresh) return { phase: 'start', step: startStep(D.profile), basedOn: { key: m.key, decision: 'start', title: `Inicio de «${runName()}»`, reasons: [`Empieza el plan «${runName()}»: fase de inicio según tu nivel por marcas y tus días disponibles.`], stats: null } };
+      if (m.phase === 'start' && D.run.startedAt && diffDays(D.run.startedAt, ev.upTo) < 10 && ev.decision !== 'reload')
+        return { phase: 'start', step: m.step, basedOn: { key: m.key, decision: 'start', reasons: ['El plan empezó hace pocos días: se mantiene la fase de inicio un mes más antes de evaluar.'], stats } };
       let phase = ev.decision, step = m.step;
       const reasons = [...ev.reasons];
       if (gap > 0) {
@@ -2238,13 +2398,14 @@
       if (phase === 'build') step = Math.min(6, step + 1);
       if (phase === 'reload') step = Math.max(0, step - 1);
       if (m.module !== D.profile.module) { step = startStep(D.profile); reasons.push(`Cambio a ${MODULES[D.profile.module]}: se parte de tu nivel inicial en este módulo.`); }
-      return { phase, step, basedOn: { key: m.key, decision: phase, reasons, stats: { compliance: ev.compliance, done: ev.done, due: ev.due, avgFeel: ev.avgFeel, late: ev.late } } };
+      return { phase, step, basedOn: { key: m.key, decision: phase, reasons, stats } };
     }
 
     // Se llama al abrir la app: crea el mes en curso o cierra el que vence.
     function ensureMonths() {
-      if (!D.profile.onboarded) return false;
+      if (!D.profile.onboarded || D.run.status !== 'active') return false;
       const T = todayKey(), K = monthOf(T);
+      if (D.run.startedAt && monthOf(D.run.startedAt) > K) return false; // el plan empieza el mes que viene
       const keys = Object.keys(D.months).sort();
       let changed = false, summary = null;
       if (!keys.length) {
@@ -2288,20 +2449,151 @@
       return D.months[nk].phase !== before ? D.months[nk].phase : null;
     }
 
+    /* ================= Plan en curso: empezar, pausar, retomar, finalizar ================= */
+    const runName = () => (D.run && D.run.name) || goalLabel();
+    const runOpen = () => D.run.status === 'active' || D.run.status === 'paused';
+    const minKey = (a, b) => (a < b ? a : b);
+    // Quita lo pendiente desde «from» (lo hecho o con sensación se conserva siempre).
+    function clearPendingFrom(from) {
+      let removed = 0;
+      Object.keys(D.months).sort().forEach(k => {
+        if (k < monthOf(from)) return;
+        const m = D.months[k];
+        const keep = m.sessions.filter(s => s.date < from || s.done || s.feel);
+        m.sessions.forEach(s => { if (!keep.includes(s)) { D.deleted[s.id] = Date.now(); removed++; } });
+        m.sessions = keep;
+        if (k > monthOf(from) && !keep.length) { D.deleted[`month:${k}`] = Date.now(); delete D.months[k]; }
+      });
+      return removed;
+    }
+    // Rehace el mes desde «from» con otra fase o nivel; lo anterior y lo hecho no se tocan.
+    function regenMonth(m, prog, from) {
+      const fresh = generateSessions(m.key, D.profile, prog.phase, prog.step, from);
+      addStepTest(fresh, prog);
+      const keep = m.sessions.filter(s => s.date < from || s.done || s.feel);
+      m.sessions.forEach(s => { if (!keep.includes(s)) D.deleted[s.id] = Date.now(); });
+      const taken = new Set(keep.map(s => s.date));
+      m.sessions = [...keep, ...fresh.filter(s => !taken.has(s.date))].sort((a, b) => a.date.localeCompare(b.date));
+      Object.assign(m, {
+        phase: prog.phase, step: prog.step, factor: +(stepFactor(prog.step) * (prog.phase === 'reload' ? 0.75 : 1)).toFixed(2),
+        module: D.profile.module, goal: goalLabel(), days: D.profile.days, closed: false, closedAt: null, evaluation: null,
+        redoneAt: Date.now(), planName: runName()
+      });
+      if (prog.basedOn) m.basedOn = prog.basedOn;
+      delete D.seen[`ok:${m.key}`];
+      return fresh.length;
+    }
+    // Sesiones del plan en curso (o de uno ya terminado) hasta «upTo».
+    function runStats(run, upTo = todayKey()) {
+      const from = run.startedAt || '0000-00-00', to = run.finishedAt || '9999-12-31';
+      const list = Object.values(D.months).flatMap(m => m.sessions).filter(s => s.date >= from && s.date <= to);
+      const due = list.filter(s => s.date < upTo || (s.date === upTo && s.done));
+      const done = list.filter(s => s.done).length;
+      const pausedDays = run.pauses.reduce((a, p) => a + diffDays(p.from, p.to) + 1, 0) + (run.status === 'paused' && run.pausedAt ? diffDays(run.pausedAt, upTo) : 0);
+      return { total: list.length, due: due.length, done, compliance: due.length ? Math.min(1, done / due.length) : null, pausedDays };
+    }
+    // Copia el objetivo y la semana tipo de una planificación al perfil.
+    function applyGoal(pl) {
+      Object.assign(D.profile, {
+        module: pl.module, category: pl.category, dist: pl.dist, elev: pl.elev, roadDist: pl.roadDist, oposType: pl.oposType,
+        days: pl.days, layout: validLayout(pl.layout, pl.module), raceName: pl.race, raceDate: pl.date, updatedAt: Date.now()
+      });
+    }
+    function finishRun(reason = 'finished') {
+      const T = todayKey(), r = D.run;
+      if (!runOpen()) return null;
+      if (r.status === 'paused' && r.pausedAt && r.pausedAt < T) r.pauses.push({ from: r.pausedAt, to: addDays(T, -1) });
+      clearPendingFrom(T);
+      const m = D.months[monthOf(T)];
+      if (m && !m.closed) closeMonth(m, T);
+      Object.assign(r, { status: 'finished', finishedAt: T, pausedAt: null, fresh: false, updatedAt: Date.now() });
+      const st = runStats(r, addDays(T, 1));
+      const entry = { id: r.id || newId(), planId: r.planId, name: runName(), from: r.startedAt || T, to: T, reason, done: st.done, due: st.due, compliance: st.compliance, pausedDays: st.pausedDays };
+      D.runs = D.runs.filter(x => x.id !== entry.id).concat(entry);
+      logEvent('plan_finish', { name: entry.name, reason, done: st.done, due: st.due });
+      return entry;
+    }
+    // Empieza una planificación de la biblioteca (o el objetivo del perfil si pl es null).
+    function startRun(pl, startKey) {
+      const T = todayKey();
+      if (!isDateKey(startKey) || startKey < T) startKey = T;
+      if (runOpen()) finishRun('replaced');
+      if (pl) applyGoal(pl);
+      clearPendingFrom(T);
+      D.run = { ...defaultRun(), id: newId(), planId: pl ? pl.id : null, name: pl ? pl.name : '', status: 'active', startedAt: startKey, fresh: true, updatedAt: Date.now() };
+      D.seen.activePlan = pl ? pl.id : null;
+      const K = monthOf(T);
+      if (monthOf(startKey) === K) {
+        const prog = { phase: 'start', step: startStep(D.profile) };
+        if (D.months[K]) regenMonth(D.months[K], prog, startKey); else createMonth(K, prog, startKey);
+        D.run.fresh = false;
+      }
+      ensureMonths();
+      logEvent('plan_start', { name: D.run.name, start: startKey });
+    }
+    function pauseRun() {
+      const T = todayKey();
+      if (D.run.status !== 'active') return 0;
+      const n = clearPendingFrom(T);
+      Object.assign(D.run, { status: 'paused', pausedAt: T, updatedAt: Date.now() });
+      logEvent('plan_pause', { name: runName() });
+      return n;
+    }
+    // Al retomar: pausas cortas siguen igual; desde 14 días, reenganche (−25 % de volumen).
+    function resumeRun() {
+      const T = todayKey(), r = D.run;
+      if (r.status !== 'paused') return null;
+      const from = r.pausedAt || T, len = Math.max(0, diffDays(from, T));
+      if (len > 0) r.pauses.push({ from, to: addDays(T, -1) });
+      Object.assign(r, { status: 'active', pausedAt: null, updatedAt: Date.now() });
+      const long = len >= 14;
+      const why = `Vuelves tras ${len} días de pausa: reenganche con un 25 % menos de volumen, más base en Z1–Z2 y técnica en lugar de series.`;
+      const K = monthOf(T), keys = Object.keys(D.months).sort(), last = keys[keys.length - 1];
+      if (r.startedAt && r.startedAt > T) { /* aún no había empezado */ }
+      else if (!last) createMonth(K, { phase: long ? 'reload' : 'start', step: startStep(D.profile) }, T);
+      else if (last < K) {
+        const lm = D.months[last];
+        if (!lm.closed) closeMonth(lm, minKey(addDays(lastDayKey(last), 1), from));
+        let gap = 0;
+        for (let mk = nextMonth(last); mk < K; mk = nextMonth(mk)) gap++;
+        const prog = nextProg(lm, gap);
+        if (long && prog.phase !== 'reload') { prog.phase = 'reload'; prog.step = Math.max(0, lm.step - 1); }
+        if (long) prog.basedOn.reasons.push(why);
+        createMonth(K, prog, T);
+      } else {
+        const m = D.months[K];
+        regenMonth(m, long ? { phase: 'reload', step: Math.max(0, m.step - 1), basedOn: { key: prevMonth(K), decision: 'reload', title: 'Vuelta de la pausa', reasons: [why], stats: null } }
+          : { phase: m.phase, step: m.step, noTest: true }, T);
+      }
+      ensureMonths();
+      logEvent('plan_resume', { name: runName(), days: len });
+      return { days: len, reload: long };
+    }
+
     /* ================= Mezcla entre dispositivos ================= */
-    function mergeData(local, remote) {
+    // localOld: los datos locales vienen de una versión anterior de la app (sin semana
+    // a medida ni archivado): esos campos se toman del servidor.
+    function mergeData(local, remote, localOld = false) {
       const out = clone(remote);
-      if ((local.profile.updatedAt || 0) > (remote.profile.updatedAt || 0)) out.profile = clone(local.profile);
+      if ((local.profile.updatedAt || 0) > (remote.profile.updatedAt || 0)) {
+        out.profile = clone(local.profile);
+        const rp = remote.profile;
+        if (!out.profile.layout && rp.layout && out.profile.module === rp.module && out.profile.days === rp.days) out.profile.layout = rp.layout;
+      }
       out.deleted = { ...remote.deleted };
       Object.entries(local.deleted || {}).forEach(([k, v]) => { out.deleted[k] = Math.max(out.deleted[k] || 0, v); });
       const marks = new Map(remote.marks.map(m => [m.id, m]));
       local.marks.forEach(m => { if (!marks.has(m.id)) marks.set(m.id, m); });
       out.marks = [...marks.values()].filter(m => !out.deleted[m.id]);
       const lib = new Map(remote.library.map(p => [p.id, p]));
-      local.library.forEach(p => { const r = lib.get(p.id); if (!r || p.updatedAt > r.updatedAt) lib.set(p.id, p); });
+      local.library.forEach(p => {
+        const r = lib.get(p.id);
+        if (!r || p.updatedAt > r.updatedAt) lib.set(p.id, localOld && r ? { ...p, archived: r.archived, layout: p.module === r.module && p.days === r.days ? r.layout : null } : p);
+      });
       out.library = [...lib.values()].filter(p => !(out.deleted[p.id] >= p.updatedAt));
       new Set([...Object.keys(local.months), ...Object.keys(remote.months)]).forEach(k => {
-        const a = remote.months[k], b = local.months[k];
+        const strip = m => m && { ...m, sessions: m.sessions.filter(s => !out.deleted[s.id]) };
+        const a = strip(remote.months[k]), b = strip(local.months[k]);
         if (!a) { out.months[k] = clone(b); return; }
         if (!b) return;
         const base = clone(a.createdAt <= b.createdAt ? a : b), other = a.createdAt <= b.createdAt ? b : a;
@@ -2320,6 +2612,14 @@
         base.closedAt = base.closedAt || other.closedAt;
         out.months[k] = base;
       });
+      Object.keys(out.months).forEach(k => {
+        if ((out.deleted[`month:${k}`] || 0) >= (out.months[k].createdAt || 0)) { delete out.months[k]; return; }
+        out.months[k].sessions = out.months[k].sessions.filter(s => !out.deleted[s.id]);
+      });
+      if ((local.run.updatedAt || 0) > (remote.run.updatedAt || 0)) out.run = clone(local.run);
+      const runs = new Map(remote.runs.map(x => [x.id, x]));
+      local.runs.forEach(x => { if (!runs.has(x.id)) runs.set(x.id, x); });
+      out.runs = [...runs.values()].sort((a, b) => a.to.localeCompare(b.to));
       if ((local.sleep.date || '') > (remote.sleep.date || '')) out.sleep = clone(local.sleep);
       out.warned = { ...remote.warned, ...local.warned };
       out.seen = { ...remote.seen, ...local.seen };
@@ -2338,7 +2638,8 @@
         return { key: k, phase: m.phase, done: st.done, due: st.due, compliance: st.compliance, avgFeel: st.avgFeel, late: st.late };
       });
       const cur = months.find(m => m.key === monthOf(T)) || null;
-      return { module: D.profile.module, goal: goalLabel(), onboarded: D.profile.onboarded, days: D.profile.days, current: cur, months, marks: D.marks.length };
+      return { module: D.profile.module, goal: goalLabel(), onboarded: D.profile.onboarded, days: D.profile.days, current: cur, months, marks: D.marks.length,
+        run: { status: D.run.status, name: runName(), startedAt: D.run.startedAt, pausedAt: D.run.pausedAt } };
     }
 
     /* ================= Consultas ================= */
@@ -2436,9 +2737,62 @@
         </details>`;
     }
 
+    /* ================= Plan en curso ================= */
+    function pausedOn(k) {
+      const r = D.run;
+      return r.pauses.some(p => k >= p.from && k <= p.to) || (r.status === 'paused' && r.pausedAt && k >= r.pausedAt);
+    }
+    function renderRun() {
+      const r = D.run, T = todayKey(), open = runOpen();
+      const card = $('run-card'), none = $('no-run');
+      card.hidden = !open; none.hidden = open;
+      ['today-card', 'sleep-card', 'month-card', 'weeks'].forEach(id => { $(id).hidden = !open; });
+      $('sleep-card').hidden = !open || r.status === 'paused';
+      $('today-card').hidden = !open || r.status === 'paused';
+      if (!open) {
+        $('test-banner').hidden = true; $('next-banner').hidden = true;
+        const last = D.runs[D.runs.length - 1];
+        const hist = D.runs.slice(-5).reverse();
+        none.innerHTML = `
+          <div class="empty" style="padding:8px 0 4px">${icon('flag')}<h3>No hay ningún plan en curso</h3>
+            <p>${last ? `El último, «${esc(last.name)}», terminó el ${esc(fmtDate(last.to))}.` : 'Diseña un plan o elige uno de la biblioteca para empezar.'}</p></div>
+          <div class="btn-row"><a class="btn primary" href="#disenar">${icon('edit')} Diseñar</a><a class="btn" href="#biblioteca">${icon('book')} Biblioteca</a></div>
+          ${hist.length ? `<p class="section-t" style="margin-top:16px">Planes anteriores</p><ul class="run-hist">${hist.map(h => `<li><b>${esc(h.name)}</b>
+            <span>${esc(fmtDate(h.from))} – ${esc(fmtDate(h.to))} · ${h.done}/${h.due} sesiones${h.compliance == null ? '' : ` (${pct(h.compliance)})`}${h.reason === 'replaced' ? ' · sustituido' : ''}</span></li>`).join('')}</ul>` : ''}`;
+        return false;
+      }
+      const st = runStats(r, T), pl = r.planId ? findPlan(r.planId) : null, paused = r.status === 'paused';
+      const future = r.startedAt && r.startedAt > T;
+      const cd = countdown(D.profile.raceDate);
+      const dayN = r.startedAt && !future ? diffDays(r.startedAt, T) + 1 : 0;
+      card.innerHTML = `
+        <div class="run-head">
+          <div style="min-width:0">
+            <div class="today-eyebrow">${paused ? 'Plan en pausa' : future ? 'Plan programado' : 'Plan en curso'}</div>
+            <h2 id="run-name">${esc(runName())}</h2>
+            <p class="small muted" style="margin:2px 0 0">${runName() === goalLabel() ? MODULES[D.profile.module] : esc(goalLabel())}${r.startedAt ? ` · ${future ? 'empieza' : 'desde'} el ${esc(fmtDate(r.startedAt))}` : ''}${dayN ? ` · día ${dayN}` : ''}</p>
+          </div>
+          ${cd && !cd.past ? `<div class="countdown"><b class="num">${cd.big}</b><span>${cd.small}</span></div>` : ''}
+        </div>
+        ${paused ? `<p class="note warn">${icon('pause')}<span>En pausa ${r.pausedAt === T ? 'desde hoy' : `desde el ${esc(fmtDate(r.pausedAt))} (${diffDays(r.pausedAt, T)} ${diffDays(r.pausedAt, T) === 1 ? 'día' : 'días'})`}. No se programan entrenos y no cuentan como no realizados.${diffDays(r.pausedAt, T) >= 14 ? ' Al retomar empezarás con un reenganche más suave.' : ''}</span></p>` : ''}
+        ${future ? `<p class="note">${icon('info')}<span>Hasta el ${esc(fmtDate(r.startedAt))} no hay entrenos programados.</span></p>` : ''}
+        <div class="kpis">
+          <div class="kpi"><b>${st.done}/${st.due}</b><span>sesiones hechas</span></div>
+          <div class="kpi"><b>${st.compliance == null ? '—' : pct(st.compliance)}</b><span>cumplimiento</span></div>
+          <div class="kpi"><b>${st.pausedDays}</b><span>días en pausa</span></div>
+        </div>
+        <div class="btn-row" style="margin-top:12px">
+          ${paused ? `<button type="button" class="btn primary" data-run="resume">${icon('play')} Retomar</button>` : `<button type="button" class="btn" data-run="pause"${future ? ' disabled' : ''}>${icon('pause')} Pausar</button>`}
+          <button type="button" class="btn danger" data-run="finish">${icon('stop')} Finalizar</button>
+          ${pl ? `<button type="button" class="btn" data-run="edit">${icon('edit')} Editar</button>` : ''}
+        </div>`;
+      return true;
+    }
+
     /* ================= Vista: plan del mes ================= */
     function renderPlan() {
       const p = D.profile, T = todayKey(), m = curMonth();
+      if (!renderRun()) return;
       const idx = computeLevelIndex();
       $('badge-level').textContent = LEVEL_LABEL[levelKey(idx)];
       $('badge-goal').textContent = goalLabel();
@@ -2452,8 +2806,10 @@
       const todayS = sessionOn(T);
       const shown = displaySession(todayS);
       $('today-eyebrow').textContent = `Hoy · ${parseKey(T).toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'short' })}`;
-      $('today-title').textContent = shown ? shown.title : 'Descanso';
-      $('today-sub').textContent = shown ? `${shown.label}${shown.dur ? ' · ' + shown.dur : ''}` : 'Día libre. Recupera, hidrátate y duerme bien.';
+      const pausedToday = !todayS && pausedOn(T), notYet = !todayS && D.run.startedAt && T < D.run.startedAt;
+      $('today-title').textContent = shown ? shown.title : pausedToday ? 'Plan en pausa' : notYet ? 'Aún no ha empezado' : 'Descanso';
+      $('today-sub').textContent = shown ? `${shown.label}${shown.dur ? ' · ' + shown.dur : ''}`
+        : pausedToday ? 'Cuando quieras volver, pulsa «Retomar».' : notYet ? `Tu plan empieza el ${fmtDate(D.run.startedAt)}.` : 'Día libre. Recupera, hidrátate y duerme bien.';
       const zones = shown && shown.steps ? [...new Set(shown.steps.flatMap(([, v]) => v.match(/Z[1-5]/g) || []))].sort() : [];
       $('today-meta').innerHTML = zones.map(zonePill).join('') + (shown && shown.adapted ? '<span class="badge warn">Ajustada por descanso</span>' : '');
       $('today-actions').innerHTML = todayS ? `
@@ -2480,11 +2836,13 @@
           : 'Sin marcas previas: NO hagas un 5 km a tope de entrada. El primer entreno del plan es un test escalonado; con él ajustamos tus zonas.';
       }
 
-      if (!m) { $('weeks').innerHTML = ''; return; }
+      $('month-card').hidden = !m;
+      if (!m) { $('weeks').innerHTML = ''; $('next-banner').hidden = true; return; }
       // Cabecera del mes
       const st = monthStats(m);
       $('month-title').textContent = cap(fmtMonth(m.key));
       $('month-sub').textContent = `${m.goal} · ${m.days} días/semana · escalón ${m.step + 1} de 7`;
+      $('month-card').querySelector('.month-head .badge').hidden = D.run.status === 'paused';
       const ph = PHASES[m.phase];
       $('month-badges').innerHTML = `<span class="badge phase ${m.phase}">${icon(ph.icon)} ${ph.name}</span>
         <span class="badge num">Volumen ×${m.factor.toLocaleString('es-ES')}</span>
@@ -2515,7 +2873,7 @@
           <summary>Semana ${i + 1} <span>${range} · ${done}/${list.length} hechas ${icon('chev', 'chev')}</span></summary>
           <div class="week-body">${list.map(s => sessionCard(s, { open: s.date === T })).join('')}</div>
         </details>`;
-      }).join('') || '<div class="empty"><h3>Sin sesiones</h3><p>Este mes no tiene entrenos programados.</p></div>';
+      }).join('') || `<div class="empty"><h3>Sin sesiones</h3><p>${D.run.status === 'paused' ? 'Plan en pausa: los entrenos se vuelven a programar al retomar.' : 'Este mes no tiene entrenos programados.'}</p></div>`;
     }
 
     /* ================= Vista: calendario ================= */
@@ -2549,6 +2907,7 @@
           if (st === 'missed') { cls.push('s-missed'); mk = icon('x', 'mk'); }
           label += `: ${s.title}, ${ST_LABEL[st].toLowerCase()}${s.feel ? `, sensación ${FEEL[s.feel]}` : ''}`;
         }
+        if (!s && pausedOn(k)) { cls.push('paused'); label += ': plan en pausa'; }
         if (k === T) cls.push('is-today');
         if (k === calSel) cls.push('sel');
         html += `<button type="button" class="${cls.join(' ')}" data-day="${k}" aria-label="${esc(label)}" aria-pressed="${k === calSel}">
@@ -2583,7 +2942,7 @@
       if (!calSel) { day.innerHTML = ''; return; }
       const s = m ? m.sessions.find(x => x.date === calSel) : null;
       day.innerHTML = s ? sessionCard(s, { open: true })
-        : `<div class="card"><h3>${esc(cap(fmtDay(calSel)))}</h3><p class="hint" style="margin:6px 0 0">${!m ? 'Sin plan.' : calSel < m.from ? 'Antes del inicio del plan.' : 'Descanso.'}</p></div>`;
+        : `<div class="card"><h3>${esc(cap(fmtDay(calSel)))}</h3><p class="hint" style="margin:6px 0 0">${pausedOn(calSel) ? 'Plan en pausa.' : !m ? 'Sin plan.' : calSel < m.from ? 'Antes del inicio del plan.' : !runOpen() && calSel >= (D.run.finishedAt || '9999') ? 'Sin plan en curso.' : 'Descanso.'}</p></div>`;
     }
 
     /* ================= Vista: progreso ================= */
@@ -2698,7 +3057,7 @@
       const b = m.basedOn;
       const ph = PHASES[m.phase];
       $('sum-h').textContent = `${cap(fmtMonth(mk))} · ${ph.name}`;
-      $('sum-sub').textContent = b ? `Ajustado según ${fmtMonth(b.key)}` : 'Primer mes de tu plan';
+      $('sum-sub').textContent = b ? (b.title || `Ajustado según ${fmtMonth(b.key)}`) : 'Primer mes de tu plan';
       const st = b ? b.stats : null;
       const prev = b ? D.months[b.key] : null;
       const change = prev ? Math.round((m.factor / prev.factor - 1) * 100) : 0;
@@ -2889,7 +3248,7 @@
       $('profile-close').hidden = !p.onboarded;
       $('profile-h').textContent = p.onboarded ? 'Tu perfil y objetivo' : 'Diagnóstico inicial';
       $('profile-submit').textContent = p.onboarded ? 'Guardar' : 'Generar mi plan del mes';
-      $('redo-wrap').hidden = !(p.onboarded && curMonth());
+      $('redo-wrap').hidden = !(p.onboarded && curMonth() && D.run.status === 'active');
       $('redo-now').checked = false;
     }
     function openProfile() { fillProfile(); $('profile-dialog').showModal(); $('profile-dialog').querySelector('.sheet-body').scrollTop = 0; }
@@ -2926,6 +3285,9 @@
       if (!ok) { const f = document.querySelector('#profile-form [aria-invalid="true"]'); if (f) f.focus(); return; }
 
       const p = D.profile, first = !p.onboarded;
+      const newDays = Number(radio('days')) || p.days;
+      // Cambiar el módulo o los días vuelve a la semana tipo recomendada.
+      if (module !== p.module || newDays !== p.days) p.layout = null;
       // Las marcas nuevas o cambiadas pasan al historial de evolución.
       PR_INPUTS.forEach(id => {
         const k = $(id).dataset.pr, v = $(id).value.trim();
@@ -2937,7 +3299,7 @@
       });
       Object.assign(p, {
         age: Math.round(age.v), height: Math.round(height.v), weight: Math.round(weight.v * 2) / 2, hrMax: hr,
-        days: Number(radio('days')) || p.days, zoneMethod: radio('zoneMethod') || p.zoneMethod, module,
+        days: newDays, zoneMethod: radio('zoneMethod') || p.zoneMethod, module,
         category: module === 'trail' ? categoryForDist(dist) : p.category, dist, elev,
         roadDist: radio('roadDist') || p.roadDist, oposType: radio('oposType') || p.oposType,
         raceName: $('race-name').value.trim().slice(0, 60), raceDate,
@@ -2945,8 +3307,10 @@
       });
       logEvent('profile_save', { module: p.module, days: p.days, first });
       let redone = 0;
-      if (first) ensureMonths();
-      else if ($('redo-now').checked && curMonth()) redone = redoFromTomorrow(monthOf(todayKey()));
+      if (first) {
+        D.run = { ...defaultRun(), id: newId(), name: '', status: 'active', startedAt: todayKey(), updatedAt: Date.now() };
+        ensureMonths();
+      } else if ($('redo-now').checked && curMonth() && D.run.status === 'active') redone = redoFromTomorrow(monthOf(todayKey()));
       save();
       $('profile-dialog').close();
       rerender();
@@ -2985,7 +3349,7 @@
       showToast('Marca borrada', 'Deshacer', () => { D.marks.splice(i, 0, m); delete D.deleted[id]; save(); rerender(); });
     }
 
-    /* ================= Biblioteca (CRUD) ================= */
+    /* ================= Biblioteca de planes (CRUD) ================= */
     function sanitizePlan(o) {
       if (!o || typeof o !== 'object') return null;
       const str = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
@@ -2993,7 +3357,8 @@
       const module = MODULES[o.module] ? o.module : 'trail';
       const dist = Math.round(Number(o.dist ?? 20) / 5) * 5;
       const elev = Math.round(Number(o.elev ?? 1100) / 100) * 100;
-      const days = Number(o.days);
+      const layout = validLayout(o.layout, module);
+      const days = layout ? layoutDays(layout) : Number(o.days);
       if (!name || !LAYOUTS.trail[days]) return null;
       if (module === 'trail' && (!(dist >= 10 && dist <= 170) || !(elev >= 300 && elev <= 11000))) return null;
       const now = Date.now();
@@ -3002,14 +3367,14 @@
         name, race: str(o.race, 60), date: isDateKey(o.date) ? o.date : '', module,
         dist: clamp(dist, 10, 170), elev: clamp(elev, 300, 11000), category: categoryForDist(clamp(dist, 10, 170)),
         roadDist: ROAD[o.roadDist] ? o.roadDist : '10k', oposType: OPOS[o.oposType] ? o.oposType : 'cnp',
-        days, notes: str(o.notes, 500), createdAt: Number(o.createdAt) || now, updatedAt: Number(o.updatedAt) || now
+        days, layout, archived: Boolean(o.archived), notes: str(o.notes, 500),
+        createdAt: Number(o.createdAt) || now, updatedAt: Number(o.updatedAt) || now
       };
     }
-    const planGoal = pl => ({ ...D.profile, module: pl.module, category: pl.category, dist: pl.dist, elev: pl.elev, roadDist: pl.roadDist, oposType: pl.oposType, days: pl.days, raceName: pl.race, raceDate: pl.date });
+    const planGoal = pl => ({ ...D.profile, module: pl.module, category: pl.category, dist: pl.dist, elev: pl.elev, roadDist: pl.roadDist, oposType: pl.oposType, days: pl.days, layout: pl.layout || null, raceName: pl.race, raceDate: pl.date });
     const planLabel = pl => goalLabel(planGoal(pl));
-    const sameGoal = pl => { const p = D.profile; return p.module === pl.module && p.days === pl.days && (pl.module === 'trail' ? p.dist === pl.dist && p.elev === pl.elev : pl.module === 'road' ? p.roadDist === pl.roadDist : p.oposType === pl.oposType); };
-    function activePlan() { const pl = D.library.find(x => x.id === D.seen.activePlan); return pl && sameGoal(pl) ? pl : null; }
     const findPlan = id => D.library.find(p => p.id === id);
+    const inUse = pl => Boolean(pl && runOpen() && D.run.planId === pl.id);
     function daysUntil(date) { return date ? diffDays(todayKey(), date) : null; }
     function countdown(date) {
       const n = daysUntil(date);
@@ -3019,7 +3384,7 @@
       if (n < 21) return { big: n, small: n === 1 ? 'día' : 'días' };
       return { big: Math.floor(n / 7), small: 'semanas' };
     }
-    let libSort = 'date', libQuery = '';
+    let libSort = 'date', libQuery = '', libShow = 'active';
     function sortedPlans(list) {
       const arr = [...list];
       if (libSort === 'name') return arr.sort((a, b) => a.name.localeCompare(b.name, 'es'));
@@ -3027,30 +3392,51 @@
       const rank = p => { const n = daysUntil(p.date); return n === null ? 1 : n < 0 ? 2 : 0; };
       return arr.sort((a, b) => rank(a) - rank(b) || (rank(a) === 0 ? a.date.localeCompare(b.date) : rank(a) === 2 ? b.date.localeCompare(a.date) : b.updatedAt - a.updatedAt));
     }
+    function runBadge(pl) {
+      if (!inUse(pl)) return '';
+      return D.run.status === 'paused' ? '<span class="badge warn">En pausa</span>' : '<span class="badge brand">En curso</span>';
+    }
     function renderLibrary() {
-      const total = D.library.length, q = normText(libQuery.trim());
-      const items = sortedPlans(D.library.filter(p => !q || normText(`${p.name} ${p.race} ${p.notes} ${planLabel(p)}`).includes(q)));
-      $('lib-count').textContent = total === 0 ? 'Guarda aquí tus objetivos y carreras'
-        : `${total} ${total === 1 ? 'planificación' : 'planificaciones'}${q ? ` · ${items.length} con «${libQuery.trim()}»` : ''}`;
+      const q = normText(libQuery.trim());
+      const shelf = D.library.filter(p => (libShow === 'archived') === p.archived);
+      const items = sortedPlans(shelf.filter(p => !q || normText(`${p.name} ${p.race} ${p.notes} ${planLabel(p)}`).includes(q)));
+      const nArch = D.library.filter(p => p.archived).length;
+      $('lib-arch-n').textContent = nArch ? `(${nArch})` : '';
+      $('lib-count').textContent = !D.library.length ? 'Tus planes guardados para usarlos cuando quieras'
+        : `${shelf.length} ${shelf.length === 1 ? 'plan' : 'planes'} ${libShow === 'archived' ? 'archivado' + (shelf.length === 1 ? '' : 's') : 'activo' + (shelf.length === 1 ? '' : 's')}${q ? ` · ${items.length} con «${libQuery.trim()}»` : ''}`;
       document.querySelectorAll('.sort .chip[data-sort]').forEach(c => c.setAttribute('aria-pressed', String(c.dataset.sort === libSort)));
-      const ap = activePlan();
+      document.querySelectorAll('.sort .chip[data-show]').forEach(c => c.setAttribute('aria-pressed', String(c.dataset.show === libShow)));
       $('lib-list').innerHTML = items.map(p => {
         const cd = countdown(p.date);
         const sub = [p.race, p.date ? fmtDate(p.date) : ''].filter(Boolean).map(esc).join(' · ') || 'Sin carrera ni fecha';
         const meta = p.module === 'trail' ? `<span class="badge num">${p.dist} km</span><span class="badge num">${p.elev.toLocaleString('es-ES')} m+</span>`
           : `<span class="badge">${esc(p.module === 'road' ? ROAD[p.roadDist].name : OPOS[p.oposType].short)}</span>`;
-        return `<button type="button" class="lib-card${ap && ap.id === p.id ? ' is-active' : ''}" data-id="${esc(p.id)}">
+        return `<button type="button" class="lib-card${inUse(p) ? ' is-active' : ''}" data-id="${esc(p.id)}">
             <div class="lc-top"><div style="min-width:0"><div class="lc-name">${esc(p.name)}</div><div class="lc-race">${sub}</div></div>
               ${cd ? `<div class="countdown${cd.past ? ' past' : ''}"><b class="num">${cd.big}</b><span>${cd.small}</span></div>` : ''}</div>
-            <div class="lc-meta">${ap && ap.id === p.id ? '<span class="badge brand">En uso</span>' : ''}
-              <span class="badge">${esc(MODULES[p.module])}</span>${meta}<span class="badge num">${p.days} días</span></div>
+            <div class="lc-meta">${runBadge(p)}${p.archived ? '<span class="badge">Archivado</span>' : ''}
+              <span class="badge">${esc(MODULES[p.module])}</span>${meta}<span class="badge num">${p.days} días</span>${p.layout ? '<span class="badge">Semana a medida</span>' : ''}</div>
           </button>`;
       }).join('');
       const empty = $('lib-empty');
       empty.hidden = items.length > 0;
-      empty.innerHTML = total === 0
-        ? `${icon('book')}<h3>Aún no hay planificaciones</h3><p>Guarda tu objetivo actual o crea uno para cada carrera u oposición.</p><button type="button" class="btn primary" data-empty-new>${icon('plus')} Crear la primera</button>`
-        : `${icon('search')}<h3>Sin resultados</h3><p>Ninguna planificación coincide con la búsqueda.</p>`;
+      empty.innerHTML = q ? `${icon('search')}<h3>Sin resultados</h3><p>Ningún plan coincide con la búsqueda.</p>`
+        : libShow === 'archived' ? `${icon('archive')}<h3>No hay planes archivados</h3><p>Archiva los planes que ya no uses para tener la lista limpia sin borrarlos.</p>`
+        : `${icon('book')}<h3>Aún no hay planes</h3><p>Diseña uno para cada carrera u oposición y empiézalo cuando quieras.</p><button type="button" class="btn primary" data-empty-new>${icon('plus')} Diseñar el primero</button>`;
+    }
+    // Semana tipo de un objetivo, con duraciones según tu nivel.
+    function weekHtml(goal) {
+      const c = ctxFor(goal);
+      return layoutFor(goal).map((t, i) => {
+        if (t === 'rest') return `<div class="day"><div class="rest-row"><span class="day-ico">${icon('bed')}</span><span class="day-main"><span class="day-label">${DAYS[i]}</span><span class="day-title" style="display:block">Descanso</span></span></div></div>`;
+        const s = makeSession(t, c);
+        return `<details class="day"><summary><span class="day-ico k-${s.kind}">${icon(s.icon)}</span><span class="day-main"><span class="day-label">${DAYS[i]}</span><span class="day-title" style="display:block">${esc(s.title)}</span></span><span class="day-dur num">${s.durMin ? (s.kind === 'strength' ? `${s.durMin}′` : '≈ ' + hm(s.durMin)) : ''}</span>${icon('chev', 'chev')}</summary><div class="day-body">${sessionBody(s)}</div></details>`;
+      }).join('');
+    }
+    function weekCounts(goal) {
+      const c = ctxFor(goal), n = { run: 0, strength: 0, rest: 0 };
+      layoutFor(goal).forEach(t => { const k = t === 'rest' ? 'rest' : makeSession(t, c).kind; n[k === 'rest' ? 'rest' : k === 'strength' ? 'strength' : 'run']++; });
+      return `${n.run} carrera · ${n.strength} fuerza/técnica · ${n.rest} descanso`;
     }
     let openPlanId = null;
     function openPlan(id) {
@@ -3064,103 +3450,45 @@
         [cd ? `${cd.big}` : '—', cd ? (cd.past ? 'Carrera pasada' : `${cd.small} para la fecha`) : 'Sin fecha'],
         [MODULES[pl.module], planLabel(pl)],
         pl.module === 'trail' ? [`${pl.elev.toLocaleString('es-ES')} m`, `D+ · ${Math.round(c.ratio)} m/km`] : [LEVEL_LABEL[c.lv], 'según tus marcas'],
-        [`${pl.days} días`, 'por semana']
+        [`${pl.days} días`, pl.layout ? 'semana a medida' : 'por semana']
       ].map(([b, s]) => `<div class="stat"><b class="num">${esc(b)}</b><span>${esc(s)}</span></div>`).join('');
       $('pd-notes').hidden = !pl.notes; $('pd-notes').textContent = pl.notes;
-      const week = LAYOUTS[pl.module][pl.days].map((t, i) => ({ ...makeSession(t, c), i }));
-      const n = { run: 0, strength: 0, rest: 0 };
-      week.forEach(s => { n[s.kind === 'rest' ? 'rest' : s.kind === 'strength' ? 'strength' : 'run']++; });
-      $('pd-summary').textContent = `${n.run} carrera · ${n.strength} fuerza/técnica · ${n.rest} descanso`;
-      $('pd-week').innerHTML = week.map(s => s.kind === 'rest'
-        ? `<div class="day"><div class="rest-row"><span class="day-ico">${icon('bed')}</span><span class="day-main"><span class="day-label">${DAYS[s.i]}</span><span class="day-title" style="display:block">Descanso</span></span></div></div>`
-        : `<details class="day"><summary><span class="day-ico k-${s.kind}">${icon(s.icon)}</span><span class="day-main"><span class="day-label">${DAYS[s.i]}</span><span class="day-title" style="display:block">${esc(s.title)}</span></span><span class="day-dur num">${s.durMin ? '≈ ' + hm(s.durMin) : ''}</span>${icon('chev', 'chev')}</summary><div class="day-body">${sessionBody(s)}</div></details>`).join('');
-      const inUse = activePlan() && activePlan().id === id;
-      $('pd-apply').disabled = inUse;
-      $('pd-apply').innerHTML = inUse ? `${icon('check')} En uso ahora` : `${icon('check')} Usar esta planificación`;
+      $('pd-summary').textContent = weekCounts(g);
+      $('pd-week').innerHTML = weekHtml(g);
+      const busy = inUse(pl);
+      $('pd-apply').disabled = busy;
+      $('pd-apply').innerHTML = busy ? `${icon('check')} ${D.run.status === 'paused' ? 'En pausa ahora' : 'En curso ahora'}` : `${icon('play')} Empezar este plan`;
+      $('pd-arch').innerHTML = pl.archived ? `${icon('archive')} Desarchivar` : `${icon('archive')} Archivar`;
       if (!$('plan-dialog').open) $('plan-dialog').showModal();
       $('plan-dialog').querySelector('.sheet-body').scrollTop = 0;
-    }
-    let editingId = null, linkToCurrent = false;
-    function showPfModule() { const m = radio('pf-module') || 'trail'; document.querySelectorAll('[data-pfmod]').forEach(f => { f.hidden = f.dataset.pfmod !== m; }); }
-    function updateCounters() {
-      $('pf-name-count').textContent = `${$('pf-name').value.length}/60`;
-      $('pf-notes-count').textContent = `${$('pf-notes').value.length}/500`;
-    }
-    function openPlanForm(pl, fromCurrent = false) {
-      editingId = pl ? pl.id : null;
-      linkToCurrent = !pl && fromCurrent;
-      const p = D.profile;
-      const src = pl || { module: p.module, dist: p.dist, elev: p.elev, roadDist: p.roadDist, oposType: p.oposType, days: p.days, race: p.raceName, date: p.raceDate };
-      $('pf-h').textContent = pl ? 'Editar planificación' : 'Nueva planificación';
-      $('pf-submit').textContent = pl ? 'Guardar cambios' : 'Crear planificación';
-      $('pf-name').value = pl ? pl.name : goalLabel();
-      $('pf-race').value = src.race || ''; $('pf-date').value = src.date || '';
-      $('pf-dist').value = src.dist; $('pf-elev').value = src.elev;
-      setRadio('pf-module', src.module); setRadio('pf-road', src.roadDist); setRadio('pf-opos', src.oposType); setRadio('pf-days', src.days);
-      $('pf-notes').value = pl ? pl.notes : '';
-      showPfModule();
-      document.querySelectorAll('#plan-form [aria-invalid]').forEach(el => el.removeAttribute('aria-invalid'));
-      document.querySelectorAll('#plan-form .err').forEach(el => { el.textContent = ''; });
-      updateCounters();
-      $('planform-dialog').showModal();
-      $('planform-dialog').querySelector('.sheet-body').scrollTop = 0;
-    }
-    function submitPlanForm(e) {
-      e.preventDefault();
-      let ok = true;
-      const name = $('pf-name').value.trim();
-      if (!setError($('pf-name'), 'err-pf-name', name ? '' : 'Ponle un nombre')) ok = false;
-      const module = radio('pf-module') || 'trail';
-      const dist = readNumber('pf-dist', 10, 170), elev = readNumber('pf-elev', 300, 11000);
-      if (module === 'trail') {
-        if (!setError($('pf-dist'), 'err-pf-dist', dist.ok ? '' : 'Entre 10 y 170 km')) ok = false;
-        if (!setError($('pf-elev'), 'err-pf-elev', elev.ok ? '' : 'Entre 300 y 11.000 m')) ok = false;
-      }
-      const date = $('pf-date').value;
-      if (!setError($('pf-date'), 'err-pf-date', !date || isDateKey(date) ? '' : 'Fecha no válida')) ok = false;
-      if (!ok) { const f = document.querySelector('#plan-form [aria-invalid="true"]'); if (f) f.focus(); return; }
-      const prev = editingId ? findPlan(editingId) : null;
-      const plan = sanitizePlan({
-        id: prev ? prev.id : newId(), name, race: $('pf-race').value, date, module,
-        dist: dist.ok ? dist.v : D.profile.dist, elev: elev.ok ? elev.v : D.profile.elev,
-        roadDist: radio('pf-road'), oposType: radio('pf-opos'), days: Number(radio('pf-days')) || D.profile.days,
-        notes: $('pf-notes').value, createdAt: prev ? prev.createdAt : Date.now(), updatedAt: Date.now()
-      });
-      if (prev) D.library[D.library.indexOf(prev)] = plan; else D.library.push(plan);
-      if (linkToCurrent && sameGoal(plan)) D.seen.activePlan = plan.id;
-      logEvent('plan_save', { name: plan.name, edit: Boolean(prev) });
-      save();
-      $('planform-dialog').close();
-      renderLibrary();
-      if (prev && $('plan-dialog').open) openPlan(plan.id);
-      showToast(prev ? 'Cambios guardados' : 'Planificación creada');
-    }
-    function applyPlan(pl) {
-      Object.assign(D.profile, { module: pl.module, category: pl.category, dist: pl.dist, elev: pl.elev, roadDist: pl.roadDist, oposType: pl.oposType, days: pl.days, raceName: pl.race, raceDate: pl.date, updatedAt: Date.now() });
-      D.seen.activePlan = pl.id;
-      logEvent('plan_apply', { name: pl.name });
-      save();
-      $('plan-dialog').close();
-      rerender();
-      const nm = fmtMonth(nextMonth(monthOf(todayKey())));
-      showToast(`Objetivo cambiado: se aplicará en ${nm}`, 'Aplicar ya', () => {
-        const n = redoFromTomorrow(monthOf(todayKey()));
-        save(); rerender();
-        showToast(`${n} entrenos rehechos desde mañana`);
-      });
     }
     function duplicatePlan(id) {
       const pl = findPlan(id);
       if (!pl) return;
-      const copy = sanitizePlan({ ...pl, id: newId(), name: `${pl.name.slice(0, 52)} (copia)`, createdAt: Date.now(), updatedAt: Date.now() });
+      const copy = sanitizePlan({ ...clone(pl), id: newId(), name: `${pl.name.slice(0, 52)} (copia)`, archived: false, createdAt: Date.now(), updatedAt: Date.now() });
       D.library.splice(D.library.indexOf(pl) + 1, 0, copy);
-      save(); renderLibrary(); openPlan(copy.id);
-      showToast('Planificación duplicada');
+      logEvent('plan_save', { name: copy.name, copy: true });
+      save();
+      if ($('plan-dialog').open) $('plan-dialog').close();
+      location.hash = `#disenar/${copy.id}`;
+      showToast('Plan duplicado: cámbialo y guarda');
+    }
+    function toggleArchive(id) {
+      const pl = findPlan(id);
+      if (!pl) return;
+      if (!pl.archived && inUse(pl)) { showToast('Es el plan en curso: finalízalo antes de archivarlo', null, null, true); return; }
+      pl.archived = !pl.archived; pl.updatedAt = Date.now();
+      logEvent('plan_save', { name: pl.name, archived: pl.archived });
+      save();
+      $('plan-dialog').close();
+      renderLibrary();
+      showToast(pl.archived ? 'Plan archivado' : 'Plan recuperado', 'Deshacer', () => { pl.archived = !pl.archived; pl.updatedAt = Date.now(); save(); renderLibrary(); });
     }
     async function deletePlan(id) {
       const pl = findPlan(id);
       if (!pl) return;
-      if (!await confirmDialog('¿Borrar planificación?', `Se borrará «${pl.name}».`, 'Borrar')) return;
+      if (inUse(pl)) { showToast('Es el plan en curso: finalízalo antes de borrarlo', null, null, true); return; }
+      if (!await confirmDialog('¿Borrar el plan?', `Se borrará «${pl.name}» de la biblioteca. Lo que ya entrenaste con él sigue en el calendario. Si solo quieres quitarlo de la lista, archívalo.`, 'Borrar')) return;
       const i = D.library.indexOf(pl);
       D.library.splice(i, 1);
       D.deleted[id] = Date.now();
@@ -3168,12 +3496,179 @@
       save();
       $('plan-dialog').close();
       renderLibrary();
-      showToast('Planificación borrada', 'Deshacer', () => {
+      showToast('Plan borrado', 'Deshacer', () => {
         pl.updatedAt = Date.now();
         D.library.splice(Math.min(i, D.library.length), 0, pl);
         delete D.deleted[id];
         save(); renderLibrary();
       });
+    }
+
+    /* ================= Diseñador de planes ================= */
+    let dz = null; // { id, layout, dirty }
+    const dzGoal = () => {
+      const module = radio('dz-module') || 'trail';
+      const dist = Number($('dz-dist').value) || D.profile.dist;
+      return { ...D.profile, module, dist: clamp(Math.round(dist / 5) * 5, 10, 170), category: categoryForDist(clamp(dist, 10, 170)),
+        elev: clamp(Math.round((Number($('dz-elev').value) || D.profile.elev) / 100) * 100, 300, 11000),
+        roadDist: radio('dz-road') || '10k', oposType: radio('dz-opos') || 'cnp',
+        days: layoutDays(dz.layout), layout: dz.layout, raceName: $('dz-race').value.trim(), raceDate: isDateKey($('dz-date').value) ? $('dz-date').value : '' };
+    };
+    function openDesigner(id) {
+      const pl = id ? findPlan(id) : null;
+      if (dz && dz.id === (pl ? pl.id : null) && dz.dirty) { renderDesigner(); return; } // se vuelve a la misma edición
+      const p = D.profile;
+      const src = pl || { name: '', module: p.module, dist: p.dist, elev: p.elev, roadDist: p.roadDist, oposType: p.oposType, days: p.days, layout: null, race: '', date: '', notes: '' };
+      dz = { id: pl ? pl.id : null, layout: (validLayout(src.layout, src.module) || LAYOUTS[src.module][src.days]).slice(), dirty: false };
+      $('dz-h').textContent = pl ? 'Editar plan' : 'Diseñar plan';
+      $('dz-sub').textContent = pl ? `Cambia «${pl.name}» y guarda.${inUse(pl) ? ' Es el plan en curso: podrás aplicar los cambios a lo pendiente.' : ''}` : 'Objetivo, semana tipo y vista previa. Se guarda en la biblioteca.';
+      $('dz-name').value = src.name; $('dz-race').value = src.race || ''; $('dz-date').value = src.date || '';
+      $('dz-dist').value = src.dist; $('dz-elev').value = src.elev; $('dz-notes').value = src.notes || '';
+      setRadio('dz-module', src.module); setRadio('dz-road', src.roadDist); setRadio('dz-opos', src.oposType);
+      document.querySelectorAll('#dz-form [aria-invalid]').forEach(el => el.removeAttribute('aria-invalid'));
+      document.querySelectorAll('#dz-form .err').forEach(el => { el.textContent = ''; });
+      $('dz-error').hidden = true;
+      $('dz-save').innerHTML = `${icon('book')} ${pl ? 'Guardar cambios' : 'Guardar'}`;
+      $('dz-start').hidden = inUse(pl);
+      $('dz-cancel').hidden = !pl;
+      renderDesigner();
+    }
+    // Avisos de la semana tipo: solo consejos, no impiden guardar.
+    function weekWarnings(layout, goal) {
+      const c = ctxFor(goal), load = t => (t === 'rest' ? 'low' : makeSession(t, c).load), w = [];
+      for (let i = 0; i < 7; i++) {
+        const a = layout[i], b = layout[(i + 1) % 7];
+        if (a !== 'rest' && b !== 'rest' && load(a) === 'high' && load(b) === 'high')
+          w.push(`${DAYS[i]} y ${DAYS[(i + 1) % 7].toLowerCase()} son de carga alta seguidos: deja un día suave o de descanso entre medias.`);
+      }
+      const q = layout.filter(t => QUALITY.has(t)).length;
+      if (q > 2) w.push(`${q} sesiones de calidad por semana son demasiadas para la mayoría: con 2 basta.`);
+      if (goal.module !== 'opos' && !layout.includes('long')) w.push('Sin tirada larga: para tu objetivo conviene una por semana.');
+      if (!layout.includes('rest')) w.push('Sin ningún día de descanso: añade al menos uno para asimilar el entreno.');
+      return w;
+    }
+    function renderDesigner() {
+      const module = radio('dz-module') || 'trail';
+      document.querySelectorAll('[data-dzmod]').forEach(f => { f.hidden = f.dataset.dzmod !== module; });
+      if (!validLayoutLoose(dz.layout, module)) dz.layout = LAYOUTS[module][clamp(layoutDays(dz.layout), 3, 7)].slice();
+      const n = layoutDays(dz.layout);
+      setRadio('dz-days', n);
+      const goal = dzGoal(), c = ctxFor(goal);
+      $('dz-count').textContent = `${n} ${n === 1 ? 'día' : 'días'} de entreno`;
+      $('dz-week').innerHTML = dz.layout.map((t, i) => {
+        const ld = t === 'rest' ? '' : makeSession(t, c).load;
+        return `<div class="dz-row"><label for="dz-wd${i}">${DAYS[i]}</label>
+          <select id="dz-wd${i}" data-wd="${i}">${MODULE_TYPES[module].map(x => `<option value="${x}"${x === t ? ' selected' : ''}>${esc(TYPE_NAMES[x])}</option>`).join('')}</select>
+          <span class="dz-load ${ld}">${ld ? { high: 'Alta', mid: 'Media', low: 'Suave' }[ld] : ''}</span></div>`;
+      }).join('');
+      const bad = n < 3;
+      setError($('dz-wd0'), 'err-dz-week', bad ? 'Pon al menos 3 días de entreno.' : '');
+      $('dz-warn').innerHTML = weekWarnings(dz.layout, goal).map(x => `<li>${icon('alert')}<span>${esc(x)}</span></li>`).join('');
+      $('dz-summary').textContent = weekCounts(goal);
+      $('dz-preview').innerHTML = weekHtml(goal);
+      $('dz-name-count').textContent = `${$('dz-name').value.length}/60`;
+      $('dz-notes-count').textContent = `${$('dz-notes').value.length}/500`;
+    }
+    const validLayoutLoose = (l, module) => Array.isArray(l) && l.length === 7 && l.every(t => MODULE_TYPES[module].includes(t));
+    function dzRead() {
+      let ok = true;
+      const name = $('dz-name').value.trim();
+      if (!setError($('dz-name'), 'err-dz-name', name ? '' : 'Ponle un nombre')) ok = false;
+      const module = radio('dz-module') || 'trail';
+      const dist = readNumber('dz-dist', 10, 170), elev = readNumber('dz-elev', 300, 11000);
+      if (module === 'trail') {
+        if (!setError($('dz-dist'), 'err-dz-dist', dist.ok ? '' : 'Entre 10 y 170 km')) ok = false;
+        if (!setError($('dz-elev'), 'err-dz-elev', elev.ok ? '' : 'Entre 300 y 11.000 m')) ok = false;
+      }
+      const date = $('dz-date').value;
+      if (!setError($('dz-date'), 'err-dz-date', !date || isDateKey(date) ? '' : 'Fecha no válida')) ok = false;
+      if (layoutDays(dz.layout) < 3) ok = false;
+      $('dz-error').hidden = ok;
+      if (!ok) { const f = document.querySelector('#dz-form [aria-invalid="true"]'); if (f) f.focus(); return null; }
+      const prev = dz.id ? findPlan(dz.id) : null;
+      // Si la semana es la recomendada, se guarda sin semana a medida.
+      const std = LAYOUTS[module][layoutDays(dz.layout)];
+      const custom = dz.layout.some((t, i) => t !== std[i]);
+      return sanitizePlan({
+        id: prev ? prev.id : newId(), name, race: $('dz-race').value, date, module,
+        dist: dist.ok ? dist.v : D.profile.dist, elev: elev.ok ? elev.v : D.profile.elev,
+        roadDist: radio('dz-road'), oposType: radio('dz-opos'), days: layoutDays(dz.layout), layout: custom ? dz.layout : null,
+        archived: prev ? prev.archived : false, notes: $('dz-notes').value, createdAt: prev ? prev.createdAt : Date.now(), updatedAt: Date.now()
+      });
+    }
+    async function saveDesigner(andStart) {
+      const plan = dzRead();
+      if (!plan) return;
+      const prev = findPlan(plan.id);
+      if (prev) D.library[D.library.indexOf(prev)] = plan; else D.library.push(plan);
+      logEvent('plan_save', { name: plan.name, edit: Boolean(prev) });
+      dz.dirty = false;
+      save();
+      if (inUse(plan)) {
+        D.run.name = plan.name; D.run.updatedAt = Date.now();
+        if (await confirmDialog('¿Aplicar al plan en curso?', 'Se rehacen los entrenos pendientes desde mañana con el objetivo y la semana nueva. Lo ya hecho no cambia.', 'Aplicar', false)) {
+          applyGoal(plan);
+          const n = D.run.status === 'active' ? redoFromTomorrow(monthOf(todayKey())) : 0;
+          save();
+          showToast(D.run.status === 'active' ? `Cambios aplicados · ${n} entrenos rehechos desde mañana` : 'Cambios aplicados: se usarán al retomar');
+        } else { save(); showToast('Plan guardado. El plan en curso sigue igual'); }
+        location.hash = '#plan';
+        return;
+      }
+      if (andStart) { openStart(plan.id); return; }
+      showToast(prev ? 'Cambios guardados' : 'Plan guardado en la biblioteca');
+      location.hash = '#biblioteca';
+    }
+
+    /* ================= Empezar un plan ================= */
+    let startingId = null;
+    function openStart(id) {
+      const pl = findPlan(id);
+      if (!pl) return;
+      startingId = id;
+      const T = todayKey();
+      $('st-h').textContent = `Empezar «${pl.name}»`;
+      $('st-sub').textContent = planLabel(pl);
+      $('st-date').value = T; $('st-date').min = T; $('st-date').max = addDays(T, 60);
+      setError($('st-date'), 'err-st-date', '');
+      const r = D.run;
+      $('st-replace').hidden = !runOpen();
+      if (runOpen()) $('st-replace').innerHTML = `${icon('alert')}<span>Se finalizará «${esc(runName())}»${r.startedAt ? `, en curso desde el ${esc(fmtDate(r.startedAt))}` : ''}. Lo ya hecho queda en el calendario y en el historial.</span>`;
+      $('st-info').textContent = 'Los entrenos se programan desde la fecha de inicio, con una fase de inicio según tu nivel. Cada mes se ajusta según lo que hagas y cómo te sientas.';
+      if ($('plan-dialog').open) $('plan-dialog').close();
+      $('start-dialog').showModal();
+    }
+    function submitStart(e) {
+      e.preventDefault();
+      const pl = findPlan(startingId), T = todayKey(), d = $('st-date').value;
+      if (!pl) return;
+      if (!setError($('st-date'), 'err-st-date', isDateKey(d) && d >= T && d <= addDays(T, 60) ? '' : 'Entre hoy y dentro de 60 días')) return;
+      if (pl.archived) { pl.archived = false; pl.updatedAt = Date.now(); }
+      startRun(pl, d);
+      save();
+      $('start-dialog').close();
+      location.hash = '#plan';
+      rerender();
+      showToast(d === T ? `«${pl.name}» empieza hoy` : `«${pl.name}» empieza el ${fmtDate(d)}`);
+    }
+
+    /* ================= Plan en curso: pausar, retomar, finalizar ================= */
+    async function doPause() {
+      if (!await confirmDialog('¿Pausar el plan?', 'Se quitan los entrenos pendientes desde hoy y los días de pausa no cuentan como no realizados. Al retomar se vuelven a programar; si la pausa dura 14 días o más, empezarás con un reenganche más suave.', 'Pausar', false)) return;
+      pauseRun(); save(); rerender();
+      showToast('Plan en pausa');
+    }
+    function doResume() {
+      const r = resumeRun();
+      if (!r) return;
+      save(); rerender();
+      showToast(r.reload ? `Plan retomado tras ${r.days} días · empiezas con reenganche` : 'Plan retomado: entrenos programados desde hoy');
+    }
+    async function doFinish() {
+      if (!await confirmDialog('¿Finalizar el plan?', `«${runName()}» pasa al historial. Se quitan los entrenos pendientes desde hoy; lo ya hecho se conserva en el calendario y en el progreso.`, 'Finalizar')) return;
+      const e = finishRun();
+      save(); rerender();
+      showToast(e ? `Plan finalizado · ${e.done} de ${e.due} sesiones hechas` : 'Plan finalizado');
     }
 
     /* ================= Copia de seguridad ================= */
@@ -3482,9 +3977,11 @@
     }
 
     /* ================= Navegación ================= */
-    const VIEWS = { plan: 'v-plan', calendario: 'v-cal', progreso: 'v-prog', biblioteca: 'v-lib', admin: 'v-admin' };
+    const VIEWS = { plan: 'v-plan', calendario: 'v-cal', progreso: 'v-prog', disenar: 'v-design', biblioteca: 'v-lib', admin: 'v-admin' };
+    const TAB_OF = { disenar: 'biblioteca' }; // el diseñador está dentro de «Planes»
+    const routeArg = () => decodeURIComponent(location.hash.slice(1).split('/')[1] || '');
     function currentView() {
-      const h = location.hash.slice(1);
+      const h = location.hash.slice(1).split('/')[0];
       if (h === 'admin' && !isAdmin()) return 'plan';
       return VIEWS[h] ? h : 'plan';
     }
@@ -3501,14 +3998,16 @@
       else if (view === 'calendario') withOpenState($('v-cal'), renderCalendar);
       else if (view === 'progreso') renderProgress();
       else if (view === 'biblioteca') renderLibrary();
+      else if (view === 'disenar') openDesigner(routeArg() || null);
     }
     function rerender() { if (D && D.profile.onboarded) renderView(currentView()); }
     function route() {
       const ready = D && D.profile.onboarded;
       const view = currentView();
       Object.entries(VIEWS).forEach(([k, id]) => { $(id).hidden = !ready || k !== view; });
+      document.querySelectorAll('.seg [data-route]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.route === view)));
       document.querySelectorAll('[data-route]').forEach(b => {
-        const on = b.dataset.route === view;
+        const on = b.closest('.seg') ? b.dataset.route === view : b.dataset.route === (TAB_OF[view] || view);
         b.classList.toggle('active', on);
         if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
       });
@@ -3626,7 +4125,7 @@
       const a = AUTH;
       try { await flushEvents(); } catch (e) { /* da igual */ }
       rpc('auth_logout', { p_token: a.token }).catch(() => {});
-      try { localStorage.removeItem(`guason-cache:${a.user.id}`); localStorage.removeItem(`guason-evq:${a.user.id}`); } catch (e) { /* nada */ }
+      try { localStorage.removeItem(`${LS('cache')}:${a.user.id}`); localStorage.removeItem(`${LS('evq')}:${a.user.id}`); } catch (e) { /* nada */ }
       AUTH = null; D = null; Object.assign(SYNC, { version: 0, dirty: false, inflight: false, lastOk: null, offline: false });
       clearAuth();
       history.replaceState(null, '', location.pathname);
@@ -3635,6 +4134,7 @@
 
     /* ================= Arranque ================= */
     function legacyData() {
+      if (CONFIG.tag) return null; // los datos antiguos del dispositivo son de producción
       const keys = [`guason-trail-v1:${AUTH.user.username}`, 'guason-trail-v1'];
       for (const k of keys) {
         try {
@@ -3652,6 +4152,9 @@
       Object.assign(SYNC, { version: 0, dirty: false, inflight: false, lastOk: null, offline: false });
       D = null;
       const cache = readCache();
+      // Caché escrita por una versión anterior de la app: le faltan campos nuevos,
+      // así que siempre se mezcla con lo del servidor en lugar de subirla tal cual.
+      const cacheOld = Boolean(cache && cache.data && !(Number(cache.data.v) >= DATA_V));
       if (cache && cache.data) {
         D = normalizeData(cache.data);
         Object.assign(SYNC, { version: cache.version || 0, dirty: Boolean(cache.dirty), lastOk: cache.lastOk || null });
@@ -3667,7 +4170,7 @@
       }
       if (remote && remote.data) {
         const rd = normalizeData(remote.data);
-        if (!D || remote.version !== SYNC.version) D = D && SYNC.dirty ? mergeData(D, rd) : rd;
+        if (!D || remote.version !== SYNC.version || cacheOld) D = D && SYNC.dirty ? mergeData(D, rd, cacheOld) : rd;
         SYNC.version = remote.version;
         if (!SYNC.dirty) SYNC.lastOk = new Date().toISOString();
       } else if (remote) {
@@ -3683,7 +4186,7 @@
       showShell();
       route();
       renderSync();
-      const openKey = `guason-open:${AUTH.user.id}`;
+      const openKey = `${LS('open')}:${AUTH.user.id}`;
       if (Date.now() - Number(localStorage.getItem(openKey) || 0) > 30 * 60e3) { localStorage.setItem(openKey, String(Date.now())); logEvent('open', {}); }
       flushEvents();
       if (!D.profile.onboarded) openProfile();
@@ -3813,18 +4316,45 @@
     window.addEventListener('resize', () => { clearTimeout(resizeT); resizeT = setTimeout(() => { if (D && currentView() === 'progreso') renderProgress(); }, 200); });
 
     // Biblioteca
+    const newDesign = () => { if (dz && !dz.id) dz.dirty = false; location.hash = '#disenar'; };
     $('lib-list').addEventListener('click', e => { const c = e.target.closest('.lib-card'); if (c) openPlan(c.dataset.id); });
-    $('lib-empty').addEventListener('click', e => { if (e.target.closest('[data-empty-new]')) openPlanForm(null, true); });
-    $('lib-new').addEventListener('click', () => openPlanForm(null, true));
+    $('lib-empty').addEventListener('click', e => { if (e.target.closest('[data-empty-new]')) newDesign(); });
+    $('lib-new').addEventListener('click', newDesign);
     $('lib-search').addEventListener('input', e => { libQuery = e.target.value; renderLibrary(); });
     document.querySelectorAll('.sort .chip[data-sort]').forEach(c => c.addEventListener('click', () => { libSort = c.dataset.sort; renderLibrary(); }));
-    $('pd-apply').addEventListener('click', () => { const p = findPlan(openPlanId); if (p) applyPlan(p); });
-    $('pd-edit').addEventListener('click', () => openPlanForm(findPlan(openPlanId)));
+    document.querySelectorAll('.sort .chip[data-show]').forEach(c => c.addEventListener('click', () => { libShow = c.dataset.show; renderLibrary(); }));
+    $('pd-apply').addEventListener('click', () => openStart(openPlanId));
+    $('pd-edit').addEventListener('click', () => { $('plan-dialog').close(); location.hash = `#disenar/${encodeURIComponent(openPlanId)}`; });
     $('pd-dup').addEventListener('click', () => duplicatePlan(openPlanId));
+    $('pd-arch').addEventListener('click', () => toggleArchive(openPlanId));
     $('pd-del').addEventListener('click', () => deletePlan(openPlanId));
-    $('plan-form').addEventListener('submit', submitPlanForm);
-    document.querySelectorAll('input[name="pf-module"]').forEach(r => r.addEventListener('change', showPfModule));
-    ['pf-name', 'pf-notes'].forEach(id => $(id).addEventListener('input', updateCounters));
+    $('start-form').addEventListener('submit', submitStart);
+
+    // Diseñador
+    $('dz-form').addEventListener('input', e => {
+      if (!dz) return;
+      dz.dirty = true;
+      const t = e.target;
+      if (t.name === 'dz-module') dz.layout = LAYOUTS[t.value][clamp(layoutDays(dz.layout), 3, 7)].slice();
+      else if (t.name === 'dz-days') dz.layout = LAYOUTS[radio('dz-module') || 'trail'][Number(t.value)].slice();
+      else if (t.dataset.wd) dz.layout[Number(t.dataset.wd)] = t.value;
+      else if (t.id === 'dz-name' || t.id === 'dz-notes') { $(`${t.id}-count`).textContent = `${t.value.length}/${t.maxLength}`; return; }
+      renderDesigner();
+      if (t.dataset.wd) $(t.id).focus();
+    });
+    $('dz-form').addEventListener('submit', e => { e.preventDefault(); saveDesigner(false); });
+    $('dz-start').addEventListener('click', () => saveDesigner(true));
+    $('dz-cancel').addEventListener('click', () => { if (dz) dz.dirty = false; location.hash = '#biblioteca'; });
+
+    // Plan en curso
+    $('run-card').addEventListener('click', e => {
+      const b = e.target.closest('[data-run]');
+      if (!b) return;
+      if (b.dataset.run === 'pause') doPause();
+      else if (b.dataset.run === 'resume') doResume();
+      else if (b.dataset.run === 'finish') doFinish();
+      else if (b.dataset.run === 'edit') location.hash = `#disenar/${encodeURIComponent(D.run.planId)}`;
+    });
 
     // Copia de seguridad y contraseña
     $('bk-export').addEventListener('click', exportBackup);
@@ -3857,6 +4387,13 @@
     $('ic-share').addEventListener('click', shareInvite);
 
     /* ================= Inicio ================= */
+    if (CONFIG.tag) {
+      document.documentElement.classList.add('env-test');
+      document.title = `PRUEBAS · ${document.title}`;
+      const tag = document.createElement('div');
+      tag.className = 'env-tag'; tag.textContent = 'Versión de pruebas';
+      document.body.prepend(tag);
+    }
     (function boot() {
       const m = location.hash.match(/^#invitacion=([A-Za-z0-9-]+)/);
       if (m) inviteFromLink = decodeURIComponent(m[1]).toUpperCase();

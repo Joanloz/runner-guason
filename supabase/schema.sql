@@ -326,6 +326,12 @@ begin
   if s.version <> coalesce(p_base, -1) then
     return json_build_object('ok', false, 'conflict', true, 'data', s.data, 'version', s.version);
   end if;
+  -- Una versión antigua de la app no puede pisar datos guardados con un
+  -- formato más nuevo (perdería los campos que no conoce).
+  if (case when jsonb_typeof(s.data->'v') = 'number' then (s.data->>'v')::numeric else 0 end)
+   > (case when jsonb_typeof(p_data->'v') = 'number' then (p_data->>'v')::numeric else 0 end) then
+    return json_build_object('ok', false, 'outdated', true, 'version', s.version);
+  end if;
   update app_private.user_state
      set data = p_data,
          summary = case when jsonb_typeof(p_summary) = 'object' and octet_length(p_summary::text) < 20000 then p_summary else summary end,

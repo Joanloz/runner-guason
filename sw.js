@@ -1,5 +1,9 @@
 // Service worker: red primero y caché como respaldo, para que la app funcione sin cobertura en el monte.
-const CACHE = 'guason-v4';
+// Producción y pruebas comparten dominio (y almacén de cachés): cada una usa
+// y limpia solo las suyas, según la carpeta en la que está instalada.
+const SCOPE = new URL(self.registration.scope).pathname;
+const PREFIX = `guason${SCOPE.replace(/[^a-z0-9]+/gi, '-')}`;
+const CACHE = `${PREFIX}v5`;
 const ASSETS = ['./', './index.html', './manifest.webmanifest', './icon.svg', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', e => {
@@ -9,7 +13,7 @@ self.addEventListener('install', e => {
 self.addEventListener('activate', e => {
   e.waitUntil(
     caches.keys()
-      .then(keys => Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k))))
+      .then(keys => Promise.all(keys.filter(k => k !== CACHE && (k.startsWith(PREFIX) || /^guason-v\d+$/.test(k) && SCOPE === '/runner-guason/')).map(k => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
