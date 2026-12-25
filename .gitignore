@@ -1,0 +1,2 @@
+# Scripts con contraseñas: solo en local, nunca al repositorio
+supabase/*.local.sql

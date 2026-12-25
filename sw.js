@@ -1,6 +1,6 @@
 // Service worker: red primero y caché como respaldo, para que la app funcione sin cobertura en el monte.
-const CACHE = 'guason-v2';
-const ASSETS = ['./', './index.html', './login.html', './manifest.webmanifest', './icon.svg', './icon-192.png', './icon-512.png'];
+const CACHE = 'guason-v4';
+const ASSETS = ['./', './index.html', './manifest.webmanifest', './icon.svg', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting()));
