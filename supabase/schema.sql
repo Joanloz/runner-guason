@@ -83,6 +83,21 @@ create table if not exists app_private.user_state (
   updated_at timestamptz not null default now()
 );
 
+
+-- Conexión con Strava. Solo la lee y escribe la Edge Function «strava»
+-- (rol service_role): la app nunca ve las claves de Strava.
+create table if not exists app_private.strava_links (
+  user_id       uuid primary key references app_private.users(id) on delete cascade,
+  athlete_id    bigint not null,
+  athlete_name  text not null default '',
+  access_token  text not null,
+  refresh_token text not null,
+  expires_at    bigint not null,
+  scope         text not null default '',
+  linked_at     timestamptz not null default now(),
+  last_sync     timestamptz
+);
+
 -- ------------------------------------------------------- utilidades privadas
 create or replace function app_private.norm_username(p text)
 returns text language sql immutable as $$
@@ -352,7 +367,7 @@ begin
     if (e->>'type') in ('open', 'session_done', 'session_undone', 'session_feel', 'session_move', 'session_swap',
                         'month_new', 'month_close', 'profile_save', 'mark_add', 'backup_export', 'backup_import',
                         'plan_save', 'plan_delete', 'plan_apply', 'plan_redo', 'plan_start', 'plan_pause', 'plan_resume',
-                        'plan_finish', 'activity_import', 'activity_delete') then
+                        'plan_finish', 'activity_import', 'activity_delete', 'strava_sync') then
       insert into app_private.events(user_id, username, type, detail, user_agent, ip, created_at)
       values (u.id, u.username, e->>'type',
               case when jsonb_typeof(e->'detail') = 'object' and octet_length((e->'detail')::text) < 2000 then e->'detail' else '{}'::jsonb end,
@@ -542,6 +557,70 @@ begin
   return json_build_object('ok', found);
 end $$;
 
+
+-- ---------------------------------------------------------------- Strava
+-- Estado visible para la app (sin claves).
+create or replace function public.strava_status(p_token text)
+returns json language plpgsql security definer set search_path = '' as $$
+declare u app_private.users; l app_private.strava_links;
+begin
+  u := app_private.auth(p_token);
+  select * into l from app_private.strava_links where user_id = u.id;
+  if not found then return json_build_object('linked', false); end if;
+  return json_build_object('linked', true, 'athlete', l.athlete_name, 'linked_at', l.linked_at, 'last_sync', l.last_sync);
+end $$;
+
+-- Solo para la Edge Function (service_role). Comprueban la sesión del usuario.
+create or replace function public.strava_srv_get(p_token text)
+returns json language plpgsql security definer set search_path = '' as $$
+declare u app_private.users; l app_private.strava_links;
+begin
+  u := app_private.auth(p_token);
+  select * into l from app_private.strava_links where user_id = u.id;
+  if not found then return null; end if;
+  return json_build_object('athlete_id', l.athlete_id, 'access_token', l.access_token, 'refresh_token', l.refresh_token,
+                           'expires_at', l.expires_at, 'last_sync', l.last_sync);
+end $$;
+
+create or replace function public.strava_srv_save(p_token text, p_link jsonb)
+returns json language plpgsql security definer set search_path = '' as $$
+declare u app_private.users; v_new boolean;
+begin
+  u := app_private.auth(p_token);
+  if jsonb_typeof(p_link) <> 'object' then raise exception 'bad_data'; end if;
+  v_new := p_link ? 'athlete_id';
+  if v_new then
+    insert into app_private.strava_links(user_id, athlete_id, athlete_name, access_token, refresh_token, expires_at, scope)
+    values (u.id, (p_link->>'athlete_id')::bigint, left(coalesce(p_link->>'athlete_name', ''), 80), p_link->>'access_token',
+            p_link->>'refresh_token', (p_link->>'expires_at')::bigint, left(coalesce(p_link->>'scope', ''), 200))
+    on conflict (user_id) do update
+       set athlete_id = excluded.athlete_id, athlete_name = excluded.athlete_name, access_token = excluded.access_token,
+           refresh_token = excluded.refresh_token, expires_at = excluded.expires_at, scope = excluded.scope,
+           linked_at = now(), last_sync = null;
+    perform app_private.log(u.id, u.username, 'strava_link', json_build_object('athlete', p_link->>'athlete_id')::jsonb, null);
+  else
+    update app_private.strava_links
+       set access_token = coalesce(p_link->>'access_token', access_token),
+           refresh_token = coalesce(p_link->>'refresh_token', refresh_token),
+           expires_at = coalesce((p_link->>'expires_at')::bigint, expires_at),
+           last_sync = case when p_link ? 'last_sync' then now() else last_sync end
+     where user_id = u.id;
+  end if;
+  return json_build_object('ok', true);
+end $$;
+
+create or replace function public.strava_srv_delete(p_token text, p_reason text default 'user')
+returns json language plpgsql security definer set search_path = '' as $$
+declare u app_private.users;
+begin
+  u := app_private.auth(p_token);
+  delete from app_private.strava_links where user_id = u.id;
+  if found then
+    perform app_private.log(u.id, u.username, 'strava_unlink', json_build_object('reason', left(p_reason, 20))::jsonb, null);
+  end if;
+  return json_build_object('ok', found);
+end $$;
+
 -- -------------------------------------------------------------- permisos
 -- Nadie toca las tablas directamente; solo estas funciones.
 revoke all on all tables in schema app_private from public;
@@ -555,7 +634,8 @@ begin
     'state_get(text)', 'state_put(text,jsonb,jsonb,integer)', 'log_events(text,jsonb,text)',
     'admin_users(text)', 'admin_user_save(text,uuid,text,text,text,boolean,text)', 'admin_user_delete(text,uuid)',
     'admin_user_logout(text,uuid)', 'admin_user_state(text,uuid)', 'admin_events(text,uuid,text,bigint,integer)',
-    'admin_invite_create(text,text,text,integer,integer)', 'admin_invites(text)', 'admin_invite_revoke(text,uuid)'
+    'admin_invite_create(text,text,text,integer,integer)', 'admin_invites(text)', 'admin_invite_revoke(text,uuid)',
+    'strava_status(text)'
   ] loop
     execute format('revoke all on function public.%s from public', f);
     if exists (select 1 from pg_roles where rolname = 'anon') then
@@ -563,7 +643,21 @@ begin
     end if;
   end loop;
 end $$;
+-- Las de la Edge Function: solo service_role.
+do $$
+declare f text;
+begin
+  foreach f in array array['strava_srv_get(text)', 'strava_srv_save(text,jsonb)', 'strava_srv_delete(text,text)'] loop
+    execute format('revoke all on function public.%s from public', f);
+    if exists (select 1 from pg_roles where rolname = 'service_role') then
+      execute format('grant execute on function public.%s to service_role', f);
+    end if;
+  end loop;
+end $$;
 do $$ begin
+  if exists (select 1 from pg_roles where rolname = 'service_role') then
+    grant usage on schema public to service_role;
+  end if;
   if exists (select 1 from pg_roles where rolname = 'anon') then
     grant usage on schema public to anon, authenticated;
   end if;

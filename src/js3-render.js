@@ -331,7 +331,8 @@
       $('act-list').innerHTML = acts.map(a => {
         const f = a.sessionId && findSession(a.sessionId);
         return `<li><div style="min-width:0"><b>${esc(cap(fmtDayShort(a.date)))} · ${esc(SPORTS[a.sport])}</b><span class="num">${esc(actSummary(a))}</span>
-          <span class="tiny ${f ? 'ok-t' : 'muted'}">${f ? `${icon('check')} ${esc(f.s.title)}` : 'Sin sesión vinculada'}</span></div>
+          <span class="tiny ${f ? 'ok-t' : 'muted'}">${f ? `${icon('check')} ${esc(f.s.title)}` : 'Sin sesión vinculada'}</span>
+          ${a.ext ? `<a class="strava-link tiny" href="https://www.strava.com/activities/${esc(a.ext)}" target="_blank" rel="noopener">Ver en Strava</a>` : ''}</div>
           <button type="button" class="link-btn" data-act-del="${esc(a.id)}" aria-label="Quitar actividad">${icon('trash')}</button></li>`;
       }).join('') || '<li class="muted small">Aún no has importado ninguna actividad.</li>';
 

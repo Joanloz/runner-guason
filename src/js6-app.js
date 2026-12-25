@@ -212,6 +212,7 @@
       const openKey = `${LS('open')}:${AUTH.user.id}`;
       if (Date.now() - Number(localStorage.getItem(openKey) || 0) > 30 * 60e3) { localStorage.setItem(openKey, String(Date.now())); logEvent('open', {}); }
       flushEvents();
+      stravaAfterStart();
       if (/^#importar/.test(location.hash)) {
         history.replaceState(null, '', location.pathname + '#progreso'); route();
         takeSharedFiles().then(f => { if (f.length) openImport(f); else showToast('No ha llegado ningún archivo'); }).catch(() => showToast('No se pudo leer el archivo compartido'));
@@ -387,6 +388,11 @@
     // Actividades del reloj
     $('act-add').addEventListener('click', () => $('act-file').click());
     $('act-file').addEventListener('change', e => { const f = [...e.target.files]; e.target.value = ''; if (f.length) openImport(f); });
+    $('strava-box').addEventListener('click', e => {
+      const b = e.target.closest('[data-strava]');
+      if (!b) return;
+      ({ connect: stravaConnect, sync: () => syncStrava(true), disconnect: stravaDisconnect })[b.dataset.strava]();
+    });
     $('act-list').addEventListener('click', e => { const b = e.target.closest('[data-act-del]'); if (b) deleteActivity(b.dataset.actDel); });
     $('import-form').addEventListener('submit', submitImport);
 
@@ -429,6 +435,7 @@
       document.body.prepend(tag);
     }
     (function boot() {
+      captureStravaReturn();
       const m = location.hash.match(/^#invitacion=([A-Za-z0-9-]+)/);
       if (m) inviteFromLink = decodeURIComponent(m[1]).toUpperCase();
       AUTH = readAuth();

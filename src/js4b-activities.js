@@ -205,7 +205,8 @@
       const n = (v, max) => (Number.isFinite(Number(v)) && Number(v) >= 0 && Number(v) <= max ? Math.round(Number(v)) : 0);
       const start = new Date(a.start).toISOString();
       return {
-        id: String(a.id || newId()).slice(0, 40), src: ['fit', 'gpx', 'tcx'].includes(a.src) ? a.src : 'fit', file: String(a.file || '').slice(0, 80),
+        id: String(a.id || newId()).slice(0, 40), src: ['fit', 'gpx', 'tcx', 'strava'].includes(a.src) ? a.src : 'fit', file: String(a.file || '').slice(0, 80),
+        ext: /^\d{1,20}$/.test(String(a.ext || '')) ? String(a.ext) : null,
         start, date: isDateKey(a.date) ? a.date : dkey(new Date(start)), durSec: n(a.durSec, 7 * 86400), distM: n(a.distM, 1e6), ascM: n(a.ascM, 30000),
         avgHr: n(a.avgHr, 250) || null, maxHr: n(a.maxHr, 250) || null, sport: SPORTS[a.sport] ? a.sport : 'other',
         zones: Array.isArray(a.zones) && a.zones.length === 5 ? a.zones.map(z => n(z, 7 * 86400)) : null,
@@ -213,7 +214,8 @@
       };
     }
     const findActivity = id => D.activities.find(a => a.id === id);
-    const isDuplicate = a => D.activities.find(x => x.sport === a.sport && Math.abs(Date.parse(x.start) - Date.parse(a.start)) < 120e3);
+    // Misma salida si empieza a menos de 2 minutos (el deporte puede venir distinto según la fuente).
+    const isDuplicate = a => D.activities.find(x => Math.abs(Date.parse(x.start) - Date.parse(a.start)) < 120e3);
     function actSummary(a) {
       return [a.durSec ? hm(Math.round(a.durSec / 60)) : null, a.distM ? `${(a.distM / 1000).toLocaleString('es-ES', { maximumFractionDigits: 1 })} km` : null,
         a.ascM ? `+${a.ascM.toLocaleString('es-ES')} m` : null, a.avgHr ? `${a.avgHr} lpm` : null].filter(Boolean).join(' · ');
@@ -334,3 +336,134 @@
       return files;
     }
 
+    /* ---------- Strava (cada usuario conecta su propia cuenta) ----------
+       Las claves de Strava solo las ve la Edge Function «strava» de Supabase. */
+    let STRAVA = null; // { linked, athlete, last_sync } · null = aún no se sabe
+    let stravaBusy = false;
+    async function stravaCall(action, extra = {}) {
+      let res;
+      try {
+        res = await fetch(`${CONFIG.url.replace(/\/$/, '')}/functions/v1/strava`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json', apikey: CONFIG.key },
+          body: JSON.stringify({ action, token: AUTH && AUTH.token, schema: CONFIG.schema || 'public', ...extra }), cache: 'no-store'
+        });
+      } catch (e) { throw new ApiError('offline'); }
+      const b = await res.json().catch(() => ({}));
+      if (!res.ok) throw new ApiError(b.error || `http_${res.status}`, res.status);
+      return b;
+    }
+    const STRAVA_ERR = {
+      offline: 'Sin conexión con Strava.', not_configured: 'La conexión con Strava aún no está activada en el servidor.',
+      revoked: 'Strava ha retirado el permiso. Vuelve a conectar la cuenta.', rate_limit: 'Strava está limitando las peticiones. Prueba en 15 minutos.',
+      scope: 'Hace falta permitir el acceso a tus actividades para sincronizar.', strava_denied: 'Strava no ha aceptado la conexión. Inténtalo otra vez.',
+      not_linked: 'No hay ninguna cuenta de Strava conectada.'
+    };
+    const stravaMsg = e => STRAVA_ERR[e.code] || 'No se ha podido hablar con Strava.';
+    async function loadStravaStatus() {
+      try { STRAVA = await rpc('strava_status', { p_token: AUTH.token }); } catch (e) { STRAVA = null; }
+      renderStrava();
+      return STRAVA;
+    }
+    function renderStrava() {
+      const box = $('strava-box');
+      if (!box) return;
+      if (!STRAVA) { box.innerHTML = ''; return; }
+      if (!STRAVA.linked) {
+        box.innerHTML = `<button type="button" class="btn strava-btn" data-strava="connect">Conectar con Strava</button>
+          <span class="tiny muted">Las actividades nuevas de Strava llegan solas cada vez que abres la app. Sirve para COROS, Garmin, Suunto… si tu reloj ya las sube a Strava.</span>`;
+        return;
+      }
+      const when = STRAVA.last_sync ? `última sincronización ${ago(STRAVA.last_sync)}` : 'aún sin sincronizar';
+      box.innerHTML = `<div class="strava-row"><div style="min-width:0"><b class="strava-t">Strava conectado</b><span class="tiny muted">${esc(STRAVA.athlete || 'Tu cuenta')} · ${esc(when)}</span></div>
+        <button type="button" class="btn" data-strava="sync"${stravaBusy ? ' disabled' : ''}>${stravaBusy ? '<span class="spinner"></span>' : icon('refresh')} Sincronizar</button></div>
+        <button type="button" class="link-btn tiny" data-strava="disconnect">Desconectar Strava</button>`;
+    }
+    function ago(iso) {
+      const m = Math.round((Date.now() - Date.parse(iso)) / 60e3);
+      return m < 1 ? 'ahora mismo' : m < 60 ? `hace ${m} min` : m < 1440 ? `hace ${Math.round(m / 60)} h` : `hace ${Math.round(m / 1440)} días`;
+    }
+    async function stravaConnect() {
+      try {
+        const { client_id } = await stravaCall('config');
+        const state = newId();
+        sessionStorage.setItem(LS('strava-state'), state);
+        const mobile = /Android|iPhone|iPad/i.test(navigator.userAgent);
+        const q = new URLSearchParams({ client_id, redirect_uri: `${location.origin}${location.pathname}?strava=1`, response_type: 'code', approval_prompt: 'auto', scope: 'read,activity:read_all', state });
+        goTo(`https://www.strava.com/oauth/${mobile ? 'mobile/' : ''}authorize?${q}`);
+      } catch (e) { showToast(stravaMsg(e)); }
+    }
+    const goTo = url => (window.__goTo || (u => location.assign(u)))(url); // __goTo: solo en las pruebas
+    // Vuelta desde Strava: ?strava=1&state=…&code=…&scope=… (o &error=access_denied).
+    function captureStravaReturn() {
+      const q = new URLSearchParams(location.search);
+      if (!q.has('strava')) return;
+      sessionStorage.setItem(LS('strava-cb'), JSON.stringify({ code: q.get('code'), state: q.get('state'), scope: q.get('scope'), error: q.get('error') }));
+      history.replaceState(null, '', location.pathname + '#progreso');
+    }
+    async function stravaAfterStart() {
+      const raw = sessionStorage.getItem(LS('strava-cb'));
+      if (raw) {
+        sessionStorage.removeItem(LS('strava-cb'));
+        const cb = JSON.parse(raw), expected = sessionStorage.getItem(LS('strava-state'));
+        sessionStorage.removeItem(LS('strava-state'));
+        if (cb.error) showToast('Has cancelado la conexión con Strava');
+        else if (!cb.code || !expected || cb.state !== expected) showToast('La conexión con Strava no es válida. Inténtalo otra vez.');
+        else {
+          try {
+            const r = await stravaCall('connect', { code: cb.code, scope: cb.scope || '' });
+            showToast(`Strava conectado${r.athlete ? `: ${r.athlete}` : ''}`);
+            await loadStravaStatus();
+            return syncStrava(true);
+          } catch (e) { showToast(stravaMsg(e)); }
+        }
+      }
+      const st = await loadStravaStatus();
+      if (st && st.linked && (!st.last_sync || Date.now() - Date.parse(st.last_sync) > 30 * 60e3)) syncStrava(false);
+    }
+    // Trae las actividades nuevas y marca como hechas las sesiones que encajan.
+    async function syncStrava(manual) {
+      if (stravaBusy) return;
+      stravaBusy = true; renderStrava();
+      let n = 0, linked = 0;
+      const months = new Set();
+      try {
+        for (let round = 0; round < 4; round++) {
+          // Desde 3 días antes de la última conocida: el reloj puede subir tarde una salida anterior.
+          const mine = D.activities.filter(a => a.ext).map(a => Date.parse(a.start));
+          const after = Math.floor((mine.length ? Math.max(...mine) - 3 * 86400e3 : Date.now() - 30 * 86400e3) / 1000);
+          const skip = [...D.activities.filter(a => a.ext).map(a => a.ext), ...Object.keys(D.deleted).filter(k => /^st\d+$/.test(k)).map(k => k.slice(2))];
+          const r = await stravaCall('sync', { after, skip });
+          for (const raw of r.activities || []) {
+            if (D.deleted[raw.id] || findActivity(raw.id)) continue;
+            const t0 = Date.parse(raw.start);
+            const recs = (raw.hr || []).map(([s, hr]) => ({ t: t0 + s * 1000, hr }));
+            const a = normalizeActivity({ ...raw, zones: recs.length ? zoneTimes(recs) : null, importedAt: Date.now() });
+            if (!a) continue;
+            const dup = isDuplicate(a);
+            if (dup) { if (!dup.ext) dup.ext = a.ext; continue; } // ya importada desde el archivo
+            D.activities.push(a);
+            n++;
+            const best = candidateSessions(a).find(o => o.score >= 15 && !o.s.act);
+            const f = best ? linkActivity(a, best.s.id) : null;
+            if (f) { linked++; months.add(f.m.key); }
+          }
+          if (!r.more) break;
+        }
+        if (n) {
+          logEvent('strava_sync', { n, linked });
+          months.forEach(k => reevaluateIfPending(k));
+          save(); rerender();
+        }
+        if (n || manual) showToast(n ? `Strava: ${n} actividad${n === 1 ? '' : 'es'} nueva${n === 1 ? '' : 's'}${linked ? ` · ${linked} sesión${linked === 1 ? '' : 'es'} marcada${linked === 1 ? '' : 's'} como hecha${linked === 1 ? '' : 's'}` : ''}` : 'Strava: no hay actividades nuevas');
+      } catch (e) {
+        if (manual || e.code === 'revoked') showToast(stravaMsg(e));
+      } finally {
+        stravaBusy = false;
+        await loadStravaStatus();
+      }
+    }
+    async function stravaDisconnect() {
+      if (!await confirmDialog('¿Desconectar Strava?', 'Dejarán de llegar actividades nuevas. Las que ya tienes en la app se quedan.', 'Desconectar')) return;
+      try { await stravaCall('disconnect'); showToast('Strava desconectado'); } catch (e) { showToast(stravaMsg(e)); }
+      loadStravaStatus();
+    }

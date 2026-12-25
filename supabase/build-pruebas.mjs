@@ -9,7 +9,8 @@ let sql = fs.readFileSync(new URL('schema.sql', here), 'utf8');
 sql = sql
   .replace(/app_private/g, 'app_test')
   .replace(/public\.(\w+|%s)/g, 'pruebas.$1')
-  .replace(/grant usage on schema public to anon, authenticated;/, 'grant usage on schema pruebas to anon, authenticated;');
+  .replace(/grant usage on schema public to anon, authenticated;/, 'grant usage on schema pruebas to anon, authenticated;')
+  .replace(/grant usage on schema public to service_role;/, 'grant usage on schema pruebas to service_role;');
 const head = `-- GENERADO por build-pruebas.mjs a partir de schema.sql. No editar a mano.
 create schema if not exists pruebas;
 `;

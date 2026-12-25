@@ -801,6 +801,14 @@
     .im-row.dup { opacity: .7; }
     .im-link { display: grid; gap: 4px; margin-top: 6px; font-size: 12px; font-weight: 700; color: var(--muted); }
     .im-link select { min-height: 44px; width: 100%; padding: 8px 10px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); color: var(--text); font: inherit; font-size: 14px; }
+    .strava-box { display: grid; gap: 8px; margin-bottom: 12px; }
+    .strava-box:empty { display: none; }
+    .strava-btn { background: #fc4c02; border-color: #fc4c02; color: #fff; text-transform: none; letter-spacing: 0; justify-self: start; }
+    .strava-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; border-radius: 12px; background: rgba(252, 76, 2, .08); border: 1px solid rgba(252, 76, 2, .35); }
+    .strava-row > div { display: grid; gap: 2px; } .strava-t { color: #fc4c02; font-size: 14px; }
+    .strava-row .btn { min-height: 38px; text-transform: none; letter-spacing: 0; }
+    .strava-box .link-btn { justify-self: start; padding: 2px 0; }
+    .strava-link { color: #fc4c02; font-weight: 700; text-decoration: none; }
   </style>
 </head>
 <body>
@@ -1048,6 +1056,7 @@
     <section class="card">
       <h2 class="card-title"><span><svg class="icon"><use href="#i-activity"/></svg> Actividades del reloj</span><button type="button" class="btn" id="act-add" style="min-height:38px;text-transform:none;letter-spacing:0"><svg class="icon"><use href="#i-upload"/></svg> Importar</button></h2>
       <p class="hint" style="margin-top:0" id="act-help">En la app de tu reloj (COROS, Garmin…), abre la actividad, expórtala como archivo .fit y elígelo aquí. En Android, con la app instalada, también puedes compartirla directamente con Guasón. Admite .fit, .gpx y .tcx de cualquier marca.</p>
+      <div class="strava-box" id="strava-box"></div>
       <ul class="act-list" id="act-list"></ul>
       <input type="file" id="act-file" accept=".fit,.gpx,.tcx,application/octet-stream,application/gpx+xml,application/vnd.garmin.tcx+xml" multiple hidden />
     </section>
@@ -3022,7 +3031,8 @@
       $('act-list').innerHTML = acts.map(a => {
         const f = a.sessionId && findSession(a.sessionId);
         return `<li><div style="min-width:0"><b>${esc(cap(fmtDayShort(a.date)))} · ${esc(SPORTS[a.sport])}</b><span class="num">${esc(actSummary(a))}</span>
-          <span class="tiny ${f ? 'ok-t' : 'muted'}">${f ? `${icon('check')} ${esc(f.s.title)}` : 'Sin sesión vinculada'}</span></div>
+          <span class="tiny ${f ? 'ok-t' : 'muted'}">${f ? `${icon('check')} ${esc(f.s.title)}` : 'Sin sesión vinculada'}</span>
+          ${a.ext ? `<a class="strava-link tiny" href="https://www.strava.com/activities/${esc(a.ext)}" target="_blank" rel="noopener">Ver en Strava</a>` : ''}</div>
           <button type="button" class="link-btn" data-act-del="${esc(a.id)}" aria-label="Quitar actividad">${icon('trash')}</button></li>`;
       }).join('') || '<li class="muted small">Aún no has importado ninguna actividad.</li>';
 
@@ -3998,7 +4008,8 @@
       const n = (v, max) => (Number.isFinite(Number(v)) && Number(v) >= 0 && Number(v) <= max ? Math.round(Number(v)) : 0);
       const start = new Date(a.start).toISOString();
       return {
-        id: String(a.id || newId()).slice(0, 40), src: ['fit', 'gpx', 'tcx'].includes(a.src) ? a.src : 'fit', file: String(a.file || '').slice(0, 80),
+        id: String(a.id || newId()).slice(0, 40), src: ['fit', 'gpx', 'tcx', 'strava'].includes(a.src) ? a.src : 'fit', file: String(a.file || '').slice(0, 80),
+        ext: /^\d{1,20}$/.test(String(a.ext || '')) ? String(a.ext) : null,
         start, date: isDateKey(a.date) ? a.date : dkey(new Date(start)), durSec: n(a.durSec, 7 * 86400), distM: n(a.distM, 1e6), ascM: n(a.ascM, 30000),
         avgHr: n(a.avgHr, 250) || null, maxHr: n(a.maxHr, 250) || null, sport: SPORTS[a.sport] ? a.sport : 'other',
         zones: Array.isArray(a.zones) && a.zones.length === 5 ? a.zones.map(z => n(z, 7 * 86400)) : null,
@@ -4006,7 +4017,8 @@
       };
     }
     const findActivity = id => D.activities.find(a => a.id === id);
-    const isDuplicate = a => D.activities.find(x => x.sport === a.sport && Math.abs(Date.parse(x.start) - Date.parse(a.start)) < 120e3);
+    // Misma salida si empieza a menos de 2 minutos (el deporte puede venir distinto según la fuente).
+    const isDuplicate = a => D.activities.find(x => Math.abs(Date.parse(x.start) - Date.parse(a.start)) < 120e3);
     function actSummary(a) {
       return [a.durSec ? hm(Math.round(a.durSec / 60)) : null, a.distM ? `${(a.distM / 1000).toLocaleString('es-ES', { maximumFractionDigits: 1 })} km` : null,
         a.ascM ? `+${a.ascM.toLocaleString('es-ES')} m` : null, a.avgHr ? `${a.avgHr} lpm` : null].filter(Boolean).join(' · ');
@@ -4127,6 +4139,137 @@
       return files;
     }
 
+    /* ---------- Strava (cada usuario conecta su propia cuenta) ----------
+       Las claves de Strava solo las ve la Edge Function «strava» de Supabase. */
+    let STRAVA = null; // { linked, athlete, last_sync } · null = aún no se sabe
+    let stravaBusy = false;
+    async function stravaCall(action, extra = {}) {
+      let res;
+      try {
+        res = await fetch(`${CONFIG.url.replace(/\/$/, '')}/functions/v1/strava`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json', apikey: CONFIG.key },
+          body: JSON.stringify({ action, token: AUTH && AUTH.token, schema: CONFIG.schema || 'public', ...extra }), cache: 'no-store'
+        });
+      } catch (e) { throw new ApiError('offline'); }
+      const b = await res.json().catch(() => ({}));
+      if (!res.ok) throw new ApiError(b.error || `http_${res.status}`, res.status);
+      return b;
+    }
+    const STRAVA_ERR = {
+      offline: 'Sin conexión con Strava.', not_configured: 'La conexión con Strava aún no está activada en el servidor.',
+      revoked: 'Strava ha retirado el permiso. Vuelve a conectar la cuenta.', rate_limit: 'Strava está limitando las peticiones. Prueba en 15 minutos.',
+      scope: 'Hace falta permitir el acceso a tus actividades para sincronizar.', strava_denied: 'Strava no ha aceptado la conexión. Inténtalo otra vez.',
+      not_linked: 'No hay ninguna cuenta de Strava conectada.'
+    };
+    const stravaMsg = e => STRAVA_ERR[e.code] || 'No se ha podido hablar con Strava.';
+    async function loadStravaStatus() {
+      try { STRAVA = await rpc('strava_status', { p_token: AUTH.token }); } catch (e) { STRAVA = null; }
+      renderStrava();
+      return STRAVA;
+    }
+    function renderStrava() {
+      const box = $('strava-box');
+      if (!box) return;
+      if (!STRAVA) { box.innerHTML = ''; return; }
+      if (!STRAVA.linked) {
+        box.innerHTML = `<button type="button" class="btn strava-btn" data-strava="connect">Conectar con Strava</button>
+          <span class="tiny muted">Las actividades nuevas de Strava llegan solas cada vez que abres la app. Sirve para COROS, Garmin, Suunto… si tu reloj ya las sube a Strava.</span>`;
+        return;
+      }
+      const when = STRAVA.last_sync ? `última sincronización ${ago(STRAVA.last_sync)}` : 'aún sin sincronizar';
+      box.innerHTML = `<div class="strava-row"><div style="min-width:0"><b class="strava-t">Strava conectado</b><span class="tiny muted">${esc(STRAVA.athlete || 'Tu cuenta')} · ${esc(when)}</span></div>
+        <button type="button" class="btn" data-strava="sync"${stravaBusy ? ' disabled' : ''}>${stravaBusy ? '<span class="spinner"></span>' : icon('refresh')} Sincronizar</button></div>
+        <button type="button" class="link-btn tiny" data-strava="disconnect">Desconectar Strava</button>`;
+    }
+    function ago(iso) {
+      const m = Math.round((Date.now() - Date.parse(iso)) / 60e3);
+      return m < 1 ? 'ahora mismo' : m < 60 ? `hace ${m} min` : m < 1440 ? `hace ${Math.round(m / 60)} h` : `hace ${Math.round(m / 1440)} días`;
+    }
+    async function stravaConnect() {
+      try {
+        const { client_id } = await stravaCall('config');
+        const state = newId();
+        sessionStorage.setItem(LS('strava-state'), state);
+        const mobile = /Android|iPhone|iPad/i.test(navigator.userAgent);
+        const q = new URLSearchParams({ client_id, redirect_uri: `${location.origin}${location.pathname}?strava=1`, response_type: 'code', approval_prompt: 'auto', scope: 'read,activity:read_all', state });
+        goTo(`https://www.strava.com/oauth/${mobile ? 'mobile/' : ''}authorize?${q}`);
+      } catch (e) { showToast(stravaMsg(e)); }
+    }
+    const goTo = url => (window.__goTo || (u => location.assign(u)))(url); // __goTo: solo en las pruebas
+    // Vuelta desde Strava: ?strava=1&state=…&code=…&scope=… (o &error=access_denied).
+    function captureStravaReturn() {
+      const q = new URLSearchParams(location.search);
+      if (!q.has('strava')) return;
+      sessionStorage.setItem(LS('strava-cb'), JSON.stringify({ code: q.get('code'), state: q.get('state'), scope: q.get('scope'), error: q.get('error') }));
+      history.replaceState(null, '', location.pathname + '#progreso');
+    }
+    async function stravaAfterStart() {
+      const raw = sessionStorage.getItem(LS('strava-cb'));
+      if (raw) {
+        sessionStorage.removeItem(LS('strava-cb'));
+        const cb = JSON.parse(raw), expected = sessionStorage.getItem(LS('strava-state'));
+        sessionStorage.removeItem(LS('strava-state'));
+        if (cb.error) showToast('Has cancelado la conexión con Strava');
+        else if (!cb.code || !expected || cb.state !== expected) showToast('La conexión con Strava no es válida. Inténtalo otra vez.');
+        else {
+          try {
+            const r = await stravaCall('connect', { code: cb.code, scope: cb.scope || '' });
+            showToast(`Strava conectado${r.athlete ? `: ${r.athlete}` : ''}`);
+            await loadStravaStatus();
+            return syncStrava(true);
+          } catch (e) { showToast(stravaMsg(e)); }
+        }
+      }
+      const st = await loadStravaStatus();
+      if (st && st.linked && (!st.last_sync || Date.now() - Date.parse(st.last_sync) > 30 * 60e3)) syncStrava(false);
+    }
+    // Trae las actividades nuevas y marca como hechas las sesiones que encajan.
+    async function syncStrava(manual) {
+      if (stravaBusy) return;
+      stravaBusy = true; renderStrava();
+      let n = 0, linked = 0;
+      const months = new Set();
+      try {
+        for (let round = 0; round < 4; round++) {
+          // Desde 3 días antes de la última conocida: el reloj puede subir tarde una salida anterior.
+          const mine = D.activities.filter(a => a.ext).map(a => Date.parse(a.start));
+          const after = Math.floor((mine.length ? Math.max(...mine) - 3 * 86400e3 : Date.now() - 30 * 86400e3) / 1000);
+          const skip = [...D.activities.filter(a => a.ext).map(a => a.ext), ...Object.keys(D.deleted).filter(k => /^st\d+$/.test(k)).map(k => k.slice(2))];
+          const r = await stravaCall('sync', { after, skip });
+          for (const raw of r.activities || []) {
+            if (D.deleted[raw.id] || findActivity(raw.id)) continue;
+            const t0 = Date.parse(raw.start);
+            const recs = (raw.hr || []).map(([s, hr]) => ({ t: t0 + s * 1000, hr }));
+            const a = normalizeActivity({ ...raw, zones: recs.length ? zoneTimes(recs) : null, importedAt: Date.now() });
+            if (!a) continue;
+            const dup = isDuplicate(a);
+            if (dup) { if (!dup.ext) dup.ext = a.ext; continue; } // ya importada desde el archivo
+            D.activities.push(a);
+            n++;
+            const best = candidateSessions(a).find(o => o.score >= 15 && !o.s.act);
+            const f = best ? linkActivity(a, best.s.id) : null;
+            if (f) { linked++; months.add(f.m.key); }
+          }
+          if (!r.more) break;
+        }
+        if (n) {
+          logEvent('strava_sync', { n, linked });
+          months.forEach(k => reevaluateIfPending(k));
+          save(); rerender();
+        }
+        if (n || manual) showToast(n ? `Strava: ${n} actividad${n === 1 ? '' : 'es'} nueva${n === 1 ? '' : 's'}${linked ? ` · ${linked} sesión${linked === 1 ? '' : 'es'} marcada${linked === 1 ? '' : 's'} como hecha${linked === 1 ? '' : 's'}` : ''}` : 'Strava: no hay actividades nuevas');
+      } catch (e) {
+        if (manual || e.code === 'revoked') showToast(stravaMsg(e));
+      } finally {
+        stravaBusy = false;
+        await loadStravaStatus();
+      }
+    }
+    async function stravaDisconnect() {
+      if (!await confirmDialog('¿Desconectar Strava?', 'Dejarán de llegar actividades nuevas. Las que ya tienes en la app se quedan.', 'Desconectar')) return;
+      try { await stravaCall('disconnect'); showToast('Strava desconectado'); } catch (e) { showToast(stravaMsg(e)); }
+      loadStravaStatus();
+    }
 
     /* ================= Administración ================= */
     const ADM = { tab: 'users', users: [], invites: [], events: [], evKind: '', evUser: '', evMore: false, detailId: null, editing: null };
@@ -4140,7 +4283,7 @@
       plan_save: ['Guardó planificación', 'usage', 'book'], plan_delete: ['Borró planificación', 'usage', 'trash'], plan_apply: ['Cambió de objetivo', 'usage', 'target'],
       plan_redo: ['Rehízo entrenos pendientes', 'usage', 'refresh'], plan_start: ['Empezó un plan', 'usage', 'play'],
       plan_pause: ['Pausó el plan', 'usage', 'pause'], plan_resume: ['Retomó el plan', 'usage', 'play'], plan_finish: ['Finalizó el plan', 'usage', 'stop'],
-      activity_import: ['Importó actividades del reloj', 'usage', 'activity'], activity_delete: ['Quitó una actividad', 'usage', 'trash'], password_change: ['Cambió su contraseña', 'access', 'key'],
+      activity_import: ['Importó actividades del reloj', 'usage', 'activity'], activity_delete: ['Quitó una actividad', 'usage', 'trash'], strava_sync: ['Sincronizó Strava', 'usage', 'refresh'], strava_link: ['Conectó Strava', 'usage', 'activity'], strava_unlink: ['Desconectó Strava', 'usage', 'x'], password_change: ['Cambió su contraseña', 'access', 'key'],
       admin_user_create: ['Creó un usuario', 'admin', 'plus'], admin_user_update: ['Editó un usuario', 'admin', 'edit'], admin_user_delete: ['Borró un usuario', 'admin', 'trash'],
       admin_user_logout: ['Cerró sesiones de un usuario', 'admin', 'logout'], admin_invite_create: ['Creó una invitación', 'admin', 'ticket'], admin_invite_revoke: ['Anuló una invitación', 'admin', 'x']
     };
@@ -4590,6 +4733,7 @@
       const openKey = `${LS('open')}:${AUTH.user.id}`;
       if (Date.now() - Number(localStorage.getItem(openKey) || 0) > 30 * 60e3) { localStorage.setItem(openKey, String(Date.now())); logEvent('open', {}); }
       flushEvents();
+      stravaAfterStart();
       if (/^#importar/.test(location.hash)) {
         history.replaceState(null, '', location.pathname + '#progreso'); route();
         takeSharedFiles().then(f => { if (f.length) openImport(f); else showToast('No ha llegado ningún archivo'); }).catch(() => showToast('No se pudo leer el archivo compartido'));
@@ -4765,6 +4909,11 @@
     // Actividades del reloj
     $('act-add').addEventListener('click', () => $('act-file').click());
     $('act-file').addEventListener('change', e => { const f = [...e.target.files]; e.target.value = ''; if (f.length) openImport(f); });
+    $('strava-box').addEventListener('click', e => {
+      const b = e.target.closest('[data-strava]');
+      if (!b) return;
+      ({ connect: stravaConnect, sync: () => syncStrava(true), disconnect: stravaDisconnect })[b.dataset.strava]();
+    });
     $('act-list').addEventListener('click', e => { const b = e.target.closest('[data-act-del]'); if (b) deleteActivity(b.dataset.actDel); });
     $('import-form').addEventListener('submit', submitImport);
 
@@ -4807,6 +4956,7 @@
       document.body.prepend(tag);
     }
     (function boot() {
+      captureStravaReturn();
       const m = location.hash.match(/^#invitacion=([A-Za-z0-9-]+)/);
       if (m) inviteFromLink = decodeURIComponent(m[1]).toUpperCase();
       AUTH = readAuth();

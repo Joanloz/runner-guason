@@ -50,5 +50,13 @@
     .im-row.dup { opacity: .7; }
     .im-link { display: grid; gap: 4px; margin-top: 6px; font-size: 12px; font-weight: 700; color: var(--muted); }
     .im-link select { min-height: 44px; width: 100%; padding: 8px 10px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); color: var(--text); font: inherit; font-size: 14px; }
+    .strava-box { display: grid; gap: 8px; margin-bottom: 12px; }
+    .strava-box:empty { display: none; }
+    .strava-btn { background: #fc4c02; border-color: #fc4c02; color: #fff; text-transform: none; letter-spacing: 0; justify-self: start; }
+    .strava-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; border-radius: 12px; background: rgba(252, 76, 2, .08); border: 1px solid rgba(252, 76, 2, .35); }
+    .strava-row > div { display: grid; gap: 2px; } .strava-t { color: #fc4c02; font-size: 14px; }
+    .strava-row .btn { min-height: 38px; text-transform: none; letter-spacing: 0; }
+    .strava-box .link-btn { justify-self: start; padding: 2px 0; }
+    .strava-link { color: #fc4c02; font-weight: 700; text-decoration: none; }
   </style>
 </head>

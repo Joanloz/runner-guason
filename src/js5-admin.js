@@ -11,7 +11,7 @@
       plan_save: ['Guardó planificación', 'usage', 'book'], plan_delete: ['Borró planificación', 'usage', 'trash'], plan_apply: ['Cambió de objetivo', 'usage', 'target'],
       plan_redo: ['Rehízo entrenos pendientes', 'usage', 'refresh'], plan_start: ['Empezó un plan', 'usage', 'play'],
       plan_pause: ['Pausó el plan', 'usage', 'pause'], plan_resume: ['Retomó el plan', 'usage', 'play'], plan_finish: ['Finalizó el plan', 'usage', 'stop'],
-      activity_import: ['Importó actividades del reloj', 'usage', 'activity'], activity_delete: ['Quitó una actividad', 'usage', 'trash'], password_change: ['Cambió su contraseña', 'access', 'key'],
+      activity_import: ['Importó actividades del reloj', 'usage', 'activity'], activity_delete: ['Quitó una actividad', 'usage', 'trash'], strava_sync: ['Sincronizó Strava', 'usage', 'refresh'], strava_link: ['Conectó Strava', 'usage', 'activity'], strava_unlink: ['Desconectó Strava', 'usage', 'x'], password_change: ['Cambió su contraseña', 'access', 'key'],
       admin_user_create: ['Creó un usuario', 'admin', 'plus'], admin_user_update: ['Editó un usuario', 'admin', 'edit'], admin_user_delete: ['Borró un usuario', 'admin', 'trash'],
       admin_user_logout: ['Cerró sesiones de un usuario', 'admin', 'logout'], admin_invite_create: ['Creó una invitación', 'admin', 'ticket'], admin_invite_revoke: ['Anuló una invitación', 'admin', 'x']
     };
