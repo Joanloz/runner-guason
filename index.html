@@ -781,6 +781,26 @@
     .cal-day.paused { background: repeating-linear-gradient(135deg, transparent 0 5px, rgba(251, 191, 36, .14) 5px 7px); }
     .env-tag { position: fixed; top: 0; left: 50%; transform: translateX(-50%); z-index: 99; padding: 2px 12px; border-radius: 0 0 10px 10px;
       background: #f472b6; color: #1f0a17; font-size: 11px; font-weight: 900; letter-spacing: .06em; text-transform: uppercase; pointer-events: none; }
+    /* Actividades del reloj */
+    .act-box { display: flex; gap: 10px; padding: 10px 12px; margin-bottom: 12px; border-radius: 12px; background: rgba(52, 211, 153, .08); border: 1px solid rgba(52, 211, 153, .3); }
+    .act-box > .icon { flex: none; width: 18px; height: 18px; margin-top: 2px; color: var(--ok); }
+    .act-box b { display: block; font-size: 13px; }
+    .act-box span { display: block; font-size: 13px; color: var(--muted); }
+    .act-card .act-box { margin: 0; }
+    .zps { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+    .act-list, .im-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+    .act-list li { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px; border-radius: 12px; background: var(--surface-3); }
+    .act-list li > div { display: grid; gap: 2px; }
+    .act-list b { font-size: 14px; } .act-list span { font-size: 13px; color: var(--muted); }
+    .act-list .ok-t { color: var(--ok); } .act-list .ok-t .icon { width: 12px; height: 12px; vertical-align: -1px; }
+    .im-row { display: flex; gap: 10px; padding: 12px; border-radius: 12px; background: var(--surface-3); }
+    .im-row > .icon { flex: none; width: 20px; height: 20px; margin-top: 2px; color: var(--brand-2); }
+    .im-row > div { display: grid; gap: 3px; flex: 1; }
+    .im-row b { font-size: 14px; } .im-row span { font-size: 13px; color: var(--muted); }
+    .im-row.bad > .icon { color: var(--warn); }
+    .im-row.dup { opacity: .7; }
+    .im-link { display: grid; gap: 4px; margin-top: 6px; font-size: 12px; font-weight: 700; color: var(--muted); }
+    .im-link select { min-height: 44px; width: 100%; padding: 8px 10px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); color: var(--text); font: inherit; font-size: 14px; }
   </style>
 </head>
 <body>
@@ -928,6 +948,7 @@
     <div class="um-name"><b id="um-name">—</b><span id="um-role"></span></div>
     <div class="sync" id="sync-line"><i></i><span>Sincronizado</span></div>
     <button type="button" class="menu-item" role="menuitem" data-open="profile"><svg class="icon"><use href="#i-user"/></svg> Mi perfil y objetivo</button>
+    <button type="button" class="menu-item" role="menuitem" data-open="import"><svg class="icon"><use href="#i-upload"/></svg> Importar del reloj</button>
     <button type="button" class="menu-item" role="menuitem" data-open="password"><svg class="icon"><use href="#i-key"/></svg> Cambiar contraseña</button>
     <button type="button" class="menu-item" role="menuitem" data-open="backup"><svg class="icon"><use href="#i-download"/></svg> Copia de seguridad</button>
     <button type="button" class="menu-item" role="menuitem" data-route="admin" data-admin hidden><svg class="icon"><use href="#i-shield"/></svg> Administración</button>
@@ -1023,6 +1044,12 @@
       <h2 class="card-title"><span><svg class="icon"><use href="#i-chart"/></svg> Cumplimiento por mes</span></h2>
       <div class="chart" id="chart-comp"></div>
       <div class="tbl-wrap" style="margin-top:12px"><table class="tbl" id="tbl-months"></table></div>
+    </section>
+    <section class="card">
+      <h2 class="card-title"><span><svg class="icon"><use href="#i-activity"/></svg> Actividades del reloj</span><button type="button" class="btn" id="act-add" style="min-height:38px;text-transform:none;letter-spacing:0"><svg class="icon"><use href="#i-upload"/></svg> Importar</button></h2>
+      <p class="hint" style="margin-top:0" id="act-help">En la app de tu reloj (COROS, Garmin…), abre la actividad, expórtala como archivo .fit y elígelo aquí. En Android, con la app instalada, también puedes compartirla directamente con Guasón. Admite .fit, .gpx y .tcx de cualquier marca.</p>
+      <ul class="act-list" id="act-list"></ul>
+      <input type="file" id="act-file" accept=".fit,.gpx,.tcx,application/octet-stream,application/gpx+xml,application/vnd.garmin.tcx+xml" multiple hidden />
     </section>
     <section class="card">
       <h2 class="card-title"><span><svg class="icon"><use href="#i-timer"/></svg> Evolución de marcas</span><button type="button" class="btn" id="mark-add" style="min-height:38px;text-transform:none;letter-spacing:0"><svg class="icon"><use href="#i-plus"/></svg> Marca</button></h2>
@@ -1405,6 +1432,21 @@
     </div>
   </dialog>
 
+  <!-- IMPORTAR ACTIVIDADES -->
+  <dialog id="import-dialog" class="sheet" aria-labelledby="im-h">
+    <form id="import-form" class="sheet-panel" novalidate>
+      <div class="sheet-head">
+        <div><h3 id="im-h">Importar actividades</h3><p id="im-sub"></p></div>
+        <button type="button" class="icon-btn" data-close aria-label="Cerrar"><svg class="icon"><use href="#i-x"/></svg></button>
+      </div>
+      <div class="sheet-body">
+        <p class="hint" style="margin-top:0">Al vincular una actividad con su sesión, la sesión queda marcada como hecha (a su hora, no como tardía). Solo se guarda el resumen, nunca el recorrido.</p>
+        <ul class="im-list" id="im-list"></ul>
+      </div>
+      <div class="sheet-foot"><button type="submit" class="btn-primary" id="im-submit">Importar</button></div>
+    </form>
+  </dialog>
+
   <!-- EMPEZAR PLAN -->
   <dialog id="start-dialog" class="sheet" aria-labelledby="st-h">
     <form id="start-form" class="sheet-panel" novalidate>
@@ -1557,7 +1599,7 @@
     // Claves del almacenamiento local: producción conserva las de siempre.
     const LS = name => (CONFIG.tag ? `guason-${CONFIG.tag}-${name}` : `guason-${name}`);
     // Formato de los datos. Si el servidor tiene datos de un formato más nuevo, esta app está desfasada.
-    const DATA_V = 4;
+    const DATA_V = 5; // 4: plan en curso y semana a medida · 5: actividades del reloj
 
     /* ================= Utilidades ================= */
     const $ = id => document.getElementById(id);
@@ -1896,7 +1938,7 @@
     const RUN_STATUS = ['active', 'paused', 'finished', 'none'];
     const defaultRun = () => ({ id: null, planId: null, name: '', status: 'none', startedAt: null, pausedAt: null, finishedAt: null, pauses: [], fresh: false, updatedAt: 0 });
     const defaultData = () => ({
-      v: DATA_V, profile: clone(DEFAULT_PROFILE), months: {}, marks: [], library: [], deleted: {}, run: defaultRun(), runs: [],
+      v: DATA_V, profile: clone(DEFAULT_PROFILE), months: {}, marks: [], library: [], deleted: {}, run: defaultRun(), runs: [], activities: [],
       sleep: { date: null, bad: false }, warned: {}, seen: {}, updatedAt: 0
     });
 
@@ -1937,6 +1979,7 @@
         note: typeof s.note === 'string' ? s.note : '', fuel: Array.isArray(s.fuel) ? s.fuel : null,
         done: Boolean(s.done), doneAt: s.doneAt || null, late: Boolean(s.late),
         feel: [1, 2, 3, 4, 5].includes(s.feel) ? s.feel : null, feelAt: s.feelAt || null, feelLate: Boolean(s.feelLate),
+        act: typeof s.act === 'string' ? s.act.slice(0, 40) : null, doneBy: s.doneBy === 'act' ? 'act' : null,
         mt: Number(s.mt) || 0
       };
     }
@@ -1987,6 +2030,8 @@
       Object.entries(raw.deleted && typeof raw.deleted === 'object' ? raw.deleted : {}).forEach(([k, v]) => { if (Number(v) > old) d.deleted[k] = Number(v); });
       raw_seen_active = raw.seen && typeof raw.seen.activePlan === 'string' ? raw.seen.activePlan : null;
       d.run = normalizeRun(raw.run, d.profile, d.library, d.months);
+      d.activities = (Array.isArray(raw.activities) ? raw.activities : []).map(normalizeActivity).filter(Boolean)
+        .filter(a => !d.deleted[a.id]).sort((a, b) => a.start.localeCompare(b.start)).slice(-1500);
       d.runs = (Array.isArray(raw.runs) ? raw.runs : []).filter(x => x && typeof x === 'object' && isDateKey(x.from || '') && isDateKey(x.to || ''))
         .map(x => ({ id: String(x.id || newId()).slice(0, 40), planId: typeof x.planId === 'string' ? x.planId : null, name: String(x.name || '').slice(0, 60),
           from: x.from, to: x.to, reason: x.reason === 'replaced' ? 'replaced' : 'finished', done: Number(x.done) || 0, due: Number(x.due) || 0,
@@ -2617,6 +2662,9 @@
         out.months[k].sessions = out.months[k].sessions.filter(s => !out.deleted[s.id]);
       });
       if ((local.run.updatedAt || 0) > (remote.run.updatedAt || 0)) out.run = clone(local.run);
+      const acts = new Map(remote.activities.map(a => [a.id, a]));
+      local.activities.forEach(a => { const r = acts.get(a.id); if (!r || (!r.sessionId && a.sessionId)) acts.set(a.id, a); });
+      out.activities = [...acts.values()].filter(a => !out.deleted[a.id]);
       const runs = new Map(remote.runs.map(x => [x.id, x]));
       local.runs.forEach(x => { if (!runs.has(x.id)) runs.set(x.id, x); });
       out.runs = [...runs.values()].sort((a, b) => a.to.localeCompare(b.to));
@@ -2694,7 +2742,10 @@
       const note = s.note ? `<p class="note${s.adapted ? ' warn' : ''}">${icon(s.adapted ? 'alert' : 'info')}<span>${esc(s.note)}</span></p>` : '';
       const fuel = s.fuel && s.fuel.length
         ? `<div class="fuel">${icon('fuel')}<div><b>${s.type === 'race' ? 'Nutrición del día de carrera' : 'Come ≈1 h antes'}</b><ul>${s.fuel.map(f => `<li>${esc(f)}</li>`).join('')}</ul></div></div>` : '';
-      return body + note + fuel;
+      const a = s.act && D.activities ? findActivity(s.act) : null;
+      const act = a ? `<div class="act-box">${icon('activity')}<div><b>Registrado en el reloj · ${esc(SPORTS[a.sport])} a las ${esc(fmtTime(a.start))}</b>
+        <span class="num">${esc(actSummary(a))}</span>${a.zones ? `<div class="zps">${zoneLine(a)}</div>` : ''}</div></div>` : '';
+      return act + body + note + fuel;
     }
     function controls(s) {
       const T = todayKey(), future = s.date > T;
@@ -2941,8 +2992,11 @@
       const day = $('cal-day');
       if (!calSel) { day.innerHTML = ''; return; }
       const s = m ? m.sessions.find(x => x.date === calSel) : null;
-      day.innerHTML = s ? sessionCard(s, { open: true })
-        : `<div class="card"><h3>${esc(cap(fmtDay(calSel)))}</h3><p class="hint" style="margin:6px 0 0">${pausedOn(calSel) ? 'Plan en pausa.' : !m ? 'Sin plan.' : calSel < m.from ? 'Antes del inicio del plan.' : !runOpen() && calSel >= (D.run.finishedAt || '9999') ? 'Sin plan en curso.' : 'Descanso.'}</p></div>`;
+      const loose = D.activities.filter(a => a.date === calSel && !(s && s.act === a.id));
+      const looseHtml = loose.map(a => `<div class="card act-card"><div class="act-box">${icon('activity')}<div><b>Actividad del reloj · ${esc(SPORTS[a.sport])} a las ${esc(fmtTime(a.start))}</b>
+        <span class="num">${esc(actSummary(a))}</span>${a.zones ? `<div class="zps">${zoneLine(a)}</div>` : ''}<span class="tiny muted">Sin sesión del plan vinculada</span></div></div></div>`).join('');
+      day.innerHTML = (s ? sessionCard(s, { open: true })
+        : `<div class="card"><h3>${esc(cap(fmtDay(calSel)))}</h3><p class="hint" style="margin:6px 0 0">${loose.length ? 'Sin sesión del plan.' : pausedOn(calSel) ? 'Plan en pausa.' : !m ? 'Sin plan.' : calSel < m.from ? 'Antes del inicio del plan.' : !runOpen() && calSel >= (D.run.finishedAt || '9999') ? 'Sin plan en curso.' : 'Descanso.'}</p></div>`) + looseHtml;
     }
 
     /* ================= Vista: progreso ================= */
@@ -2962,6 +3016,15 @@
           <td class="r">${r.st.compliance == null ? '—' : pct(r.st.compliance)}</td>
           <td class="r">${r.st.avgFeel == null ? '—' : dec1(r.st.avgFeel)}</td>
           <td class="r">${r.st.late}</td></tr>`).join('')}</tbody>` : '<tbody><tr><td class="muted">Aún no hay meses.</td></tr></tbody>';
+
+      // Actividades del reloj
+      const acts = D.activities.slice().sort((a, b) => b.start.localeCompare(a.start)).slice(0, 15);
+      $('act-list').innerHTML = acts.map(a => {
+        const f = a.sessionId && findSession(a.sessionId);
+        return `<li><div style="min-width:0"><b>${esc(cap(fmtDayShort(a.date)))} · ${esc(SPORTS[a.sport])}</b><span class="num">${esc(actSummary(a))}</span>
+          <span class="tiny ${f ? 'ok-t' : 'muted'}">${f ? `${icon('check')} ${esc(f.s.title)}` : 'Sin sesión vinculada'}</span></div>
+          <button type="button" class="link-btn" data-act-del="${esc(a.id)}" aria-label="Quitar actividad">${icon('trash')}</button></li>`;
+      }).join('') || '<li class="muted small">Aún no has importado ninguna actividad.</li>';
 
       // Marcas
       const byKey = {};
@@ -3729,6 +3792,342 @@
       } finally { $('pw-submit').disabled = false; }
     }
 
+    /* ================= Actividades del reloj (FIT, GPX, TCX) =================
+       Se leen en el propio móvil: solo se guarda el resumen (fecha, duración,
+       distancia, desnivel, pulso y tiempo en zonas), nunca el recorrido. */
+    const SPORTS = { run: 'Carrera', trail: 'Trail', bike: 'Ciclismo', swim: 'Natación', gym: 'Fuerza / gimnasio', walk: 'Caminata', hike: 'Senderismo', other: 'Actividad' };
+    const RUN_SPORTS = new Set(['run', 'trail', 'walk', 'hike']);
+
+    // FIT: formato binario de Garmin que usan COROS, Garmin, Suunto, Polar, Wahoo…
+    function parseFit(buf) {
+      const dv = new DataView(buf), out = { sessions: [], records: [], fileType: null };
+      const FIT_EPOCH = 631065600; // 1989-12-31 en segundos Unix
+      let pos = 0;
+      while (pos + 12 <= dv.byteLength) {
+        const hs = dv.getUint8(pos);
+        if ((hs !== 12 && hs !== 14) || String.fromCharCode(dv.getUint8(pos + 8), dv.getUint8(pos + 9), dv.getUint8(pos + 10), dv.getUint8(pos + 11)) !== '.FIT') {
+          if (!out.sessions.length && !out.records.length) throw new Error('not_fit');
+          break;
+        }
+        const end = Math.min(dv.byteLength, pos + hs + dv.getUint32(pos + 4, true));
+        pos += hs;
+        const defs = {};
+        let lastTs = null;
+        while (pos < end) {
+          const h = dv.getUint8(pos++);
+          let local, def, ts = null;
+          if (h & 0x80) { // cabecera con marca de tiempo comprimida
+            local = (h >> 5) & 3;
+            const off = h & 0x1f;
+            if (lastTs != null) { ts = (lastTs & ~0x1f) + off; if (off < (lastTs & 0x1f)) ts += 0x20; lastTs = ts; }
+          } else if (h & 0x40) { // definición
+            local = h & 0x0f;
+            const le = dv.getUint8(pos + 1) === 0;
+            const gnum = dv.getUint16(pos + 2, le), n = dv.getUint8(pos + 4);
+            pos += 5;
+            const fields = [];
+            for (let i = 0; i < n; i++) { fields.push([dv.getUint8(pos), dv.getUint8(pos + 1), dv.getUint8(pos + 2)]); pos += 3; }
+            let dev = 0;
+            if (h & 0x20) { const nd = dv.getUint8(pos++); for (let i = 0; i < nd; i++) { dev += dv.getUint8(pos + 1); pos += 3; } }
+            defs[local] = { le, gnum, fields, dev };
+            continue;
+          } else local = h & 0x0f;
+          def = defs[local];
+          if (!def) throw new Error('bad_fit');
+          const v = {};
+          for (const [num, size, bt] of def.fields) {
+            if (pos + size > dv.byteLength) throw new Error('bad_fit');
+            v[num] = fitValue(dv, pos, size, bt & 0x1f, def.le);
+            pos += size;
+          }
+          pos += def.dev;
+          if (v[253] != null) { lastTs = v[253]; ts = v[253]; }
+          if (def.gnum === 0 && v[0] != null) out.fileType = v[0];
+          else if (def.gnum === 18) out.sessions.push({ start: v[2], ts, elapsed: v[7], timer: v[8], dist: v[9], asc: v[22], avgHr: v[16], maxHr: v[17], sport: v[5], sub: v[6] });
+          else if (def.gnum === 20 && ts != null) out.records.push({ ts, hr: v[3], dist: v[5], alt: v[78] != null ? v[78] : v[2] });
+        }
+        pos = end + 2; // CRC
+      }
+      if (out.fileType != null && out.fileType !== 4) throw new Error('not_activity');
+      const toIso = t => new Date((t + FIT_EPOCH) * 1000).toISOString();
+      const recs = out.records.map(r => ({ t: (r.ts + FIT_EPOCH) * 1000, hr: r.hr || null, alt: r.alt != null ? r.alt / 5 - 500 : null, dist: r.dist != null ? r.dist / 100 : null }));
+      const s = out.sessions;
+      if (s.length) {
+        const first = s[0], sum = k => s.reduce((a, x) => a + (x[k] || 0), 0);
+        const timer = sum('timer') || sum('elapsed');
+        const hrs = s.filter(x => x.avgHr && x.timer);
+        return {
+          start: toIso(first.start != null ? first.start : first.ts), durSec: Math.round(timer / 1000), distM: Math.round(sum('dist') / 100), ascM: Math.round(sum('asc')) || ascentOf(recs),
+          avgHr: hrs.length ? Math.round(hrs.reduce((a, x) => a + x.avgHr * x.timer, 0) / hrs.reduce((a, x) => a + x.timer, 0)) : avgOf(recs.map(r => r.hr)),
+          maxHr: Math.max(0, ...s.map(x => x.maxHr || 0)) || null, sport: fitSport(first.sport, first.sub), recs
+        };
+      }
+      if (!recs.length) throw new Error('empty');
+      return { start: new Date(recs[0].t).toISOString(), durSec: movingSec(recs), distM: Math.round(recs[recs.length - 1].dist || 0), ascM: ascentOf(recs), avgHr: avgOf(recs.map(r => r.hr)), maxHr: Math.max(0, ...recs.map(r => r.hr || 0)) || null, sport: 'run', recs };
+    }
+    function fitValue(dv, p, size, t, le) {
+      const SZ = { 0: 1, 1: 1, 2: 1, 3: 2, 4: 2, 5: 4, 6: 4, 8: 4, 9: 8, 10: 1, 11: 2, 12: 4, 13: 1 };
+      if (!SZ[t] || size < SZ[t]) return null; // texto, 64 bits o tamaño raro: no se necesitan
+      let v;
+      switch (t) {
+        case 0: case 2: case 10: case 13: v = dv.getUint8(p); return v === (t === 10 ? 0 : 0xff) ? null : v;
+        case 1: v = dv.getInt8(p); return v === 0x7f ? null : v;
+        case 3: v = dv.getInt16(p, le); return v === 0x7fff ? null : v;
+        case 4: case 11: v = dv.getUint16(p, le); return v === (t === 11 ? 0 : 0xffff) ? null : v;
+        case 5: v = dv.getInt32(p, le); return v === 0x7fffffff ? null : v;
+        case 6: case 12: v = dv.getUint32(p, le); return v === (t === 12 ? 0 : 0xffffffff) ? null : v;
+        case 8: v = dv.getFloat32(p, le); return Number.isFinite(v) ? v : null;
+        case 9: v = dv.getFloat64(p, le); return Number.isFinite(v) ? v : null;
+      }
+      return null;
+    }
+    function fitSport(sp, sub) {
+      if (sp === 1) return sub === 3 ? 'trail' : 'run';
+      return { 2: 'bike', 5: 'swim', 4: 'gym', 10: 'gym', 11: 'walk', 17: 'hike', 20: 'gym' }[sp] || 'other';
+    }
+    const avgOf = arr => { const v = arr.filter(x => x > 0); return v.length ? Math.round(v.reduce((a, b) => a + b, 0) / v.length) : null; };
+    // Desnivel positivo con un umbral de 4 m para no sumar el ruido del altímetro.
+    function ascentOf(recs) {
+      let ref = null, up = 0;
+      recs.forEach(r => {
+        if (r.alt == null) return;
+        if (ref == null) ref = r.alt;
+        else if (r.alt > ref + 4) { up += r.alt - ref; ref = r.alt; } else if (r.alt < ref) ref = r.alt;
+      });
+      return Math.round(up);
+    }
+    // Tiempo en movimiento: no cuenta huecos de más de 60 s entre puntos (paradas, pausa del reloj).
+    function movingSec(recs) {
+      let s = 0;
+      for (let i = 1; i < recs.length; i++) { const d = (recs[i].t - recs[i - 1].t) / 1000; if (d > 0 && d <= 60) s += d; }
+      return Math.round(s);
+    }
+    const haversine = (a, b) => {
+      const R = 6371000, r = x => x * Math.PI / 180;
+      const dLat = r(b.lat - a.lat), dLon = r(b.lon - a.lon);
+      const h = Math.sin(dLat / 2) ** 2 + Math.cos(r(a.lat)) * Math.cos(r(b.lat)) * Math.sin(dLon / 2) ** 2;
+      return 2 * R * Math.asin(Math.sqrt(h));
+    };
+    const xmlKids = (el, name) => [...el.getElementsByTagNameNS('*', name)];
+    const xmlText = (el, name) => { const x = el && el.getElementsByTagNameNS('*', name)[0]; return x ? x.textContent.trim() : null; };
+    function xmlDoc(text) {
+      const doc = new DOMParser().parseFromString(text, 'application/xml');
+      if (doc.getElementsByTagName('parsererror').length) throw new Error('bad_xml');
+      return doc;
+    }
+    function gpxSport(t) {
+      t = normText(t || '');
+      if (/trail|montan/.test(t)) return 'trail';
+      if (/run|carrera|correr/.test(t)) return 'run';
+      if (/bik|cycl|cicl|bici/.test(t)) return 'bike';
+      if (/swim|nata/.test(t)) return 'swim';
+      if (/hik|sender/.test(t)) return 'hike';
+      if (/walk|camin/.test(t)) return 'walk';
+      if (/strength|gym|fuerza|training/.test(t)) return 'gym';
+      return 'run';
+    }
+    function parseGpx(text) {
+      const doc = xmlDoc(text);
+      const pts = xmlKids(doc, 'trkpt').map(p => ({
+        lat: Number(p.getAttribute('lat')), lon: Number(p.getAttribute('lon')),
+        alt: xmlText(p, 'ele') != null ? Number(xmlText(p, 'ele')) : null,
+        t: Date.parse(xmlText(p, 'time') || ''), hr: Number(xmlText(p, 'hr')) || null
+      })).filter(p => Number.isFinite(p.t));
+      if (pts.length < 2) throw new Error('empty');
+      let dist = 0;
+      for (let i = 1; i < pts.length; i++) if (Number.isFinite(pts[i].lat) && Number.isFinite(pts[i - 1].lat)) dist += haversine(pts[i - 1], pts[i]);
+      return {
+        start: new Date(pts[0].t).toISOString(), durSec: movingSec(pts), distM: Math.round(dist), ascM: ascentOf(pts),
+        avgHr: avgOf(pts.map(p => p.hr)), maxHr: Math.max(0, ...pts.map(p => p.hr || 0)) || null,
+        sport: gpxSport(xmlText(doc.getElementsByTagNameNS('*', 'trk')[0], 'type') || xmlText(doc, 'name')), recs: pts
+      };
+    }
+    function parseTcx(text) {
+      const doc = xmlDoc(text);
+      const act = doc.getElementsByTagNameNS('*', 'Activity')[0];
+      if (!act) throw new Error('empty');
+      const laps = xmlKids(act, 'Lap');
+      const pts = xmlKids(act, 'Trackpoint').map(p => ({
+        t: Date.parse(xmlText(p, 'Time') || ''), alt: xmlText(p, 'AltitudeMeters') != null ? Number(xmlText(p, 'AltitudeMeters')) : null,
+        hr: Number(xmlText(p.getElementsByTagNameNS('*', 'HeartRateBpm')[0], 'Value')) || null
+      })).filter(p => Number.isFinite(p.t));
+      const lapNum = (l, n) => Number(xmlText(l, n)) || 0;
+      const time = laps.reduce((a, l) => a + lapNum(l, 'TotalTimeSeconds'), 0);
+      const avg = laps.map(l => [Number(xmlText(l.getElementsByTagNameNS('*', 'AverageHeartRateBpm')[0], 'Value')) || 0, lapNum(l, 'TotalTimeSeconds')]).filter(x => x[0] && x[1]);
+      const start = Date.parse(laps[0] ? laps[0].getAttribute('StartTime') : '') || (pts[0] && pts[0].t);
+      if (!start) throw new Error('empty');
+      return {
+        start: new Date(start).toISOString(), durSec: Math.round(time) || movingSec(pts), distM: Math.round(laps.reduce((a, l) => a + Number(l.getElementsByTagNameNS('*', 'DistanceMeters')[0] ? l.getElementsByTagNameNS('*', 'DistanceMeters')[0].textContent : 0), 0)),
+        ascM: ascentOf(pts), avgHr: avg.length ? Math.round(avg.reduce((a, x) => a + x[0] * x[1], 0) / avg.reduce((a, x) => a + x[1], 0)) : avgOf(pts.map(p => p.hr)),
+        maxHr: Math.max(0, ...laps.map(l => Number(xmlText(l.getElementsByTagNameNS('*', 'MaximumHeartRateBpm')[0], 'Value')) || 0), ...pts.map(p => p.hr || 0)) || null,
+        sport: gpxSport(act.getAttribute('Sport')), recs: pts
+      };
+    }
+    // Tiempo (s) en cada zona de FC del perfil, a partir de los puntos con pulso.
+    function zoneTimes(recs) {
+      const max = D.profile.hrMax || estimatedHrMax();
+      const z = [0, 0, 0, 0, 0];
+      let any = false;
+      for (let i = 1; i < recs.length; i++) {
+        const hr = recs[i].hr, dt = (recs[i].t - recs[i - 1].t) / 1000;
+        if (!hr || dt <= 0 || dt > 60) continue;
+        any = true;
+        let k = ZONE_BOUNDS.filter(b => hr >= b * max).length - 1;
+        z[clamp(k, 0, 4)] += dt;
+      }
+      return any ? z.map(Math.round) : null;
+    }
+    async function readActivityFile(file) {
+      const name = String(file.name || 'actividad').slice(0, 80), ext = (name.match(/\.(\w+)$/) || [])[1];
+      const kind = (ext || '').toLowerCase();
+      if (file.size > 25e6) throw new Error('too_big');
+      let a;
+      if (kind === 'gpx') a = parseGpx(await file.text());
+      else if (kind === 'tcx') a = parseTcx(await file.text());
+      else {
+        const buf = await file.arrayBuffer();
+        const head = new TextDecoder().decode(new Uint8Array(buf.slice(0, 200)));
+        a = /<gpx/i.test(head) ? parseGpx(new TextDecoder().decode(buf)) : /TrainingCenterDatabase/.test(head) ? parseTcx(new TextDecoder().decode(buf)) : parseFit(buf);
+      }
+      if (!a.start || isNaN(Date.parse(a.start))) throw new Error('empty');
+      const zones = zoneTimes(a.recs || []);
+      return normalizeActivity({ id: newId(), src: kind || 'fit', file: name, start: a.start, durSec: a.durSec, distM: a.distM, ascM: a.ascM, avgHr: a.avgHr, maxHr: a.maxHr, sport: a.sport, zones, importedAt: Date.now() });
+    }
+    function normalizeActivity(a) {
+      if (!a || typeof a !== 'object' || !a.start || isNaN(Date.parse(a.start))) return null;
+      const n = (v, max) => (Number.isFinite(Number(v)) && Number(v) >= 0 && Number(v) <= max ? Math.round(Number(v)) : 0);
+      const start = new Date(a.start).toISOString();
+      return {
+        id: String(a.id || newId()).slice(0, 40), src: ['fit', 'gpx', 'tcx'].includes(a.src) ? a.src : 'fit', file: String(a.file || '').slice(0, 80),
+        start, date: isDateKey(a.date) ? a.date : dkey(new Date(start)), durSec: n(a.durSec, 7 * 86400), distM: n(a.distM, 1e6), ascM: n(a.ascM, 30000),
+        avgHr: n(a.avgHr, 250) || null, maxHr: n(a.maxHr, 250) || null, sport: SPORTS[a.sport] ? a.sport : 'other',
+        zones: Array.isArray(a.zones) && a.zones.length === 5 ? a.zones.map(z => n(z, 7 * 86400)) : null,
+        sessionId: typeof a.sessionId === 'string' ? a.sessionId.slice(0, 40) : null, importedAt: Number(a.importedAt) || 0
+      };
+    }
+    const findActivity = id => D.activities.find(a => a.id === id);
+    const isDuplicate = a => D.activities.find(x => x.sport === a.sport && Math.abs(Date.parse(x.start) - Date.parse(a.start)) < 120e3);
+    function actSummary(a) {
+      return [a.durSec ? hm(Math.round(a.durSec / 60)) : null, a.distM ? `${(a.distM / 1000).toLocaleString('es-ES', { maximumFractionDigits: 1 })} km` : null,
+        a.ascM ? `+${a.ascM.toLocaleString('es-ES')} m` : null, a.avgHr ? `${a.avgHr} lpm` : null].filter(Boolean).join(' · ');
+    }
+    const zoneLine = a => (a.zones ? a.zones.map((s, i) => (s >= 60 ? `<span class="zp zc${i + 1}">Z${i + 1} ${Math.round(s / 60)}′</span>` : '')).join('') : '');
+    // Sesiones que puede cubrir una actividad: hasta 2 días antes o después y nunca futuras.
+    function candidateSessions(a) {
+      const T = todayKey(), out = [];
+      for (let d = -2; d <= 2; d++) {
+        const k = addDays(a.date, d);
+        if (k > T) continue;
+        const s = sessionOn(k);
+        if (!s) continue;
+        const run = s.kind === 'run' || s.kind === 'long' || s.kind === 'hard' || s.kind === 'race';
+        const fits = RUN_SPORTS.has(a.sport) ? run : a.sport === 'gym' ? s.kind === 'strength' : true;
+        out.push({ s, score: (d === 0 ? 10 : 4 - Math.abs(d)) + (fits ? 5 : 0) + (s.act ? -20 : s.done ? 0 : 2) });
+      }
+      return out.sort((x, y) => y.score - x.score);
+    }
+    function linkActivity(a, sessionId) {
+      const prev = a.sessionId && findSession(a.sessionId);
+      if (prev && prev.s.act === a.id) unlinkSession(prev.s);
+      a.sessionId = null;
+      const f = sessionId && findSession(sessionId);
+      if (!f) return null;
+      const s = f.s;
+      if (s.act && s.act !== a.id) { const o = findActivity(s.act); if (o) o.sessionId = null; }
+      const wasDone = s.done;
+      Object.assign(s, { act: a.id, mt: Date.now() });
+      if (!wasDone) Object.assign(s, { done: true, doneAt: a.start, late: false, doneBy: 'act' });
+      a.sessionId = s.id;
+      return f;
+    }
+    function unlinkSession(s) {
+      if (s.doneBy === 'act') Object.assign(s, { done: false, doneAt: null, late: false, doneBy: null });
+      Object.assign(s, { act: null, mt: Date.now() });
+    }
+
+    /* ---------- Importar ---------- */
+    let importing = [];
+    async function openImport(files) {
+      files = [...files].slice(0, 30);
+      if (!files.length) return;
+      importing = [];
+      for (const f of files) {
+        try {
+          const a = await readActivityFile(f);
+          importing.push({ a, dup: isDuplicate(a), err: null });
+        } catch (e) {
+          importing.push({ a: null, name: f.name, err: { not_fit: 'No es un archivo de actividad (.fit, .gpx o .tcx).', not_activity: 'Es un archivo FIT, pero no de una actividad (quizá un entreno o una ruta).', too_big: 'Archivo demasiado grande.', empty: 'El archivo no tiene datos de la actividad.' }[e.message] || 'No se ha podido leer el archivo.' });
+        }
+      }
+      importing.sort((x, y) => (x.a ? x.a.start : '').localeCompare(y.a ? y.a.start : ''));
+      renderImport();
+      if (!$('import-dialog').open) $('import-dialog').showModal();
+    }
+    function renderImport() {
+      const okN = importing.filter(x => x.a && !x.dup).length;
+      $('im-sub').textContent = `${importing.length} archivo${importing.length === 1 ? '' : 's'} · ${okN} para importar`;
+      $('im-list').innerHTML = importing.map((x, i) => {
+        if (!x.a) return `<li class="im-row bad">${icon('alert')}<div><b>${esc(x.name)}</b><span>${esc(x.err)}</span></div></li>`;
+        const a = x.a, c = candidateSessions(a);
+        const best = c.find(o => o.score >= 15 && !o.s.act);
+        const opts = c.map(o => `<option value="${esc(o.s.id)}"${best && best.s.id === o.s.id ? ' selected' : ''}>${esc(cap(fmtDayShort(o.s.date)))} · ${esc(o.s.title)}${o.s.act ? ' (ya tiene actividad)' : o.s.done ? ' (ya marcada)' : ''}</option>`).join('');
+        return `<li class="im-row${x.dup ? ' dup' : ''}">${icon(RUN_SPORTS.has(a.sport) ? 'run' : a.sport === 'gym' ? 'dumbbell' : 'activity')}
+          <div style="min-width:0"><b>${esc(cap(fmtDayShort(a.date)))} · ${esc(fmtTime(a.start))} · ${esc(SPORTS[a.sport])}</b><span class="num">${esc(actSummary(a)) || 'Sin datos'}</span>
+            ${x.dup ? '<span class="warn-line">Ya estaba importada: se omite.</span>' : `<label class="im-link">Sesión del plan
+              <select data-im="${i}"><option value="">Sin vincular a ninguna sesión</option>${opts}</select></label>`}</div></li>`;
+      }).join('');
+      $('im-submit').disabled = !okN;
+      $('im-submit').textContent = okN ? `Importar ${okN} actividad${okN === 1 ? '' : 'es'}` : 'Nada que importar';
+    }
+    function submitImport(e) {
+      e.preventDefault();
+      let n = 0, linked = 0;
+      const months = new Set();
+      importing.forEach((x, i) => {
+        if (!x.a || x.dup) return;
+        const sel = document.querySelector(`[data-im="${i}"]`);
+        D.activities.push(x.a);
+        const f = sel && sel.value ? linkActivity(x.a, sel.value) : null;
+        if (f) { linked++; months.add(f.m.key); }
+        n++;
+      });
+      if (!n) return;
+      logEvent('activity_import', { n, linked });
+      let changed = null;
+      months.forEach(k => { changed = reevaluateIfPending(k) || changed; });
+      save(); rerender();
+      $('import-dialog').close();
+      showToast(`${n} actividad${n === 1 ? '' : 'es'} importada${n === 1 ? '' : 's'}${linked ? ` · ${linked} sesión${linked === 1 ? '' : 'es'} marcada${linked === 1 ? '' : 's'} como hecha${linked === 1 ? '' : 's'}` : ''}`);
+    }
+    async function deleteActivity(id) {
+      const a = findActivity(id);
+      if (!a) return;
+      const f = a.sessionId && findSession(a.sessionId);
+      const auto = f && f.s.act === id && f.s.doneBy === 'act';
+      if (!await confirmDialog('¿Quitar la actividad?', `Se quita el registro del ${fmtDate(a.date)}.${auto ? ' La sesión que marcó como hecha volverá a quedar sin hacer.' : ''}`, 'Quitar')) return;
+      if (f && f.s.act === id) unlinkSession(f.s);
+      D.activities.splice(D.activities.indexOf(a), 1);
+      D.deleted[id] = Date.now();
+      logEvent('activity_delete', { date: a.date });
+      if (f) reevaluateIfPending(f.m.key);
+      save(); rerender();
+      showToast('Actividad quitada');
+    }
+    // Archivos compartidos con la app desde otra app (Android): los guarda el service worker.
+    async function takeSharedFiles() {
+      if (!('caches' in window)) return [];
+      const scope = location.pathname.replace(/[^/]*$/, '');
+      const c = await caches.open(`guason${scope.replace(/[^a-z0-9]+/gi, '-')}share`);
+      const files = [];
+      for (const k of await c.keys()) {
+        const r = await c.match(k);
+        if (r) files.push(new File([await r.blob()], decodeURIComponent(r.headers.get('X-Name') || 'actividad.fit')));
+        await c.delete(k);
+      }
+      return files;
+    }
+
+
     /* ================= Administración ================= */
     const ADM = { tab: 'users', users: [], invites: [], events: [], evKind: '', evUser: '', evMore: false, detailId: null, editing: null };
     const EVENTS = {
@@ -3739,7 +4138,9 @@
       month_new: ['Mes generado', 'usage', 'calendar'], month_close: ['Mes evaluado', 'usage', 'chart'], profile_save: ['Guardó su perfil', 'usage', 'user'],
       mark_add: ['Nueva marca', 'usage', 'timer'], backup_export: ['Descargó copia', 'usage', 'download'], backup_import: ['Restauró copia', 'usage', 'upload'],
       plan_save: ['Guardó planificación', 'usage', 'book'], plan_delete: ['Borró planificación', 'usage', 'trash'], plan_apply: ['Cambió de objetivo', 'usage', 'target'],
-      plan_redo: ['Rehízo entrenos pendientes', 'usage', 'refresh'], password_change: ['Cambió su contraseña', 'access', 'key'],
+      plan_redo: ['Rehízo entrenos pendientes', 'usage', 'refresh'], plan_start: ['Empezó un plan', 'usage', 'play'],
+      plan_pause: ['Pausó el plan', 'usage', 'pause'], plan_resume: ['Retomó el plan', 'usage', 'play'], plan_finish: ['Finalizó el plan', 'usage', 'stop'],
+      activity_import: ['Importó actividades del reloj', 'usage', 'activity'], activity_delete: ['Quitó una actividad', 'usage', 'trash'], password_change: ['Cambió su contraseña', 'access', 'key'],
       admin_user_create: ['Creó un usuario', 'admin', 'plus'], admin_user_update: ['Editó un usuario', 'admin', 'edit'], admin_user_delete: ['Borró un usuario', 'admin', 'trash'],
       admin_user_logout: ['Cerró sesiones de un usuario', 'admin', 'logout'], admin_invite_create: ['Creó una invitación', 'admin', 'ticket'], admin_invite_revoke: ['Anuló una invitación', 'admin', 'x']
     };
@@ -4189,6 +4590,10 @@
       const openKey = `${LS('open')}:${AUTH.user.id}`;
       if (Date.now() - Number(localStorage.getItem(openKey) || 0) > 30 * 60e3) { localStorage.setItem(openKey, String(Date.now())); logEvent('open', {}); }
       flushEvents();
+      if (/^#importar/.test(location.hash)) {
+        history.replaceState(null, '', location.pathname + '#progreso'); route();
+        takeSharedFiles().then(f => { if (f.length) openImport(f); else showToast('No ha llegado ningún archivo'); }).catch(() => showToast('No se pudo leer el archivo compartido'));
+      }
       if (!D.profile.onboarded) openProfile();
       else if (D.seen.pendingSummary && !D.seen[`ok:${D.seen.pendingSummary}`] && D.months[D.seen.pendingSummary]) openSummary(D.seen.pendingSummary);
     }
@@ -4234,6 +4639,7 @@
         closeUserMenu();
         const what = o.dataset.open;
         if (what === 'profile') openProfile();
+        else if (what === 'import') $('act-file').click();
         else if (what === 'password') { ['pw-old', 'pw-new', 'pw-new2'].forEach(id => { $(id).value = ''; }); $('pw-error').hidden = true; $('password-dialog').showModal(); }
         else if (what === 'backup') $('backup-dialog').showModal();
         return;
@@ -4355,6 +4761,12 @@
       else if (b.dataset.run === 'finish') doFinish();
       else if (b.dataset.run === 'edit') location.hash = `#disenar/${encodeURIComponent(D.run.planId)}`;
     });
+
+    // Actividades del reloj
+    $('act-add').addEventListener('click', () => $('act-file').click());
+    $('act-file').addEventListener('change', e => { const f = [...e.target.files]; e.target.value = ''; if (f.length) openImport(f); });
+    $('act-list').addEventListener('click', e => { const b = e.target.closest('[data-act-del]'); if (b) deleteActivity(b.dataset.actDel); });
+    $('import-form').addEventListener('submit', submitImport);
 
     // Copia de seguridad y contraseña
     $('bk-export').addEventListener('click', exportBackup);

@@ -40,24 +40,24 @@ export default async function (api) {
   /* ---------- 2. Se abre la versión nueva en el mismo móvil ---------- */
   await at(BASE + '?now=2026-12-10T10:00:00');
   ok(await ev(`AUTH && AUTH.user.username === 'jose'`), 'sigue con la sesión iniciada');
-  ok(await ev(`D.v === 4 && D.run.status === 'active' && D.run.startedAt === '2026-12-10'`), 'migrado: plan en curso activo');
+  ok(await ev(`D.v === DATA_V && D.run.status === 'active' && D.run.startedAt === '2026-12-10'`), 'migrado: plan en curso activo');
   ok(await ev(`findSession(${JSON.stringify(doneId)}) && findSession(${JSON.stringify(doneId)}).s.done`), 'conserva el entreno hecho');
   ok(await ev(`D.library.length === 1 && D.library[0].name === 'Plan viejo' && D.library[0].archived === false`), 'conserva la biblioteca');
   ok(await ev(`!document.getElementById('run-card').hidden && document.getElementById('run-card').textContent.includes('Plan en curso')`), 'tarjeta del plan en curso');
   await ev(`save()`); await synced();
   sd = await serverData();
-  ok(sd.v === 4 && sd.run && sd.run.status === 'active' && sd.months['2026-12'].sessions.some(s => s.id === doneId && s.done), 'servidor en formato 4 sin perder datos');
+  ok(sd.v === 5 && sd.run && sd.run.status === 'active' && sd.months['2026-12'].sessions.some(s => s.id === doneId && s.done), 'servidor en formato 4 sin perder datos');
 
   /* ---------- 3. Un móvil con la versión vieja no puede pisar los datos nuevos ---------- */
   await at(BASE + 'old/?now=2026-12-10T11:00:00');
   await ev(`(() => { D.profile.weight = 80; D.profile.updatedAt = Date.now(); save(); })()`);
   await api.sleep(2500);
   sd = await serverData();
-  ok(sd.v === 4 && sd.run && sd.run.status === 'active' && sd.profile.weight !== 80, 'versión vieja rechazada (outdated)');
+  ok(sd.v === 5 && sd.run && sd.run.status === 'active' && sd.profile.weight !== 80, 'versión vieja rechazada (outdated)');
   // Volver a la nueva: la caché local la dejó la vieja (formato 3), pero el servidor manda
   await ev(`localStorage.removeItem('guason-cache:' + AUTH.user.id)`);
   await at(BASE + '?now=2026-12-10T12:00:00');
-  ok(await ev(`D.v === 4 && D.run.status === 'active'`), 'nueva recupera formato 4 del servidor');
+  ok(await ev(`D.v === DATA_V && D.run.status === 'active'`), 'nueva recupera formato 4 del servidor');
 
   /* ---------- 4. Diseñador ---------- */
   await ev(`location.hash = '#disenar'`);
@@ -198,12 +198,12 @@ export default async function (api) {
   await api.sleep(2500);
   ok((await serverData()).profile.weight !== 81, 'la vieja sigue sin poder escribir');
   await at(BASE + '?now=2027-01-03T11:00:00#plan');
-  ok(await ev(`D.v === 4 && D.run.status === 'active' && D.run.startedAt === '2027-01-05' && D.runs.length === 2`), 'tras la vieja: plan en curso e historial intactos');
+  ok(await ev(`D.v === DATA_V && D.run.status === 'active' && D.run.startedAt === '2027-01-05' && D.runs.length === 2`), 'tras la vieja: plan en curso e historial intactos');
   ok(await ev(`D.profile.weight === 81`), 'tras la vieja: su cambio se conserva');
   ok(await ev(`(() => { const p = findPlan(${JSON.stringify(pid)}); return p.archived === true && p.layout && p.layout[2] === 'rest' && p.notes === 'cambio desde la vieja'; })()`), 'tras la vieja: archivado y semana a medida intactos');
   await synced();
   const fin = await serverData();
-  ok(fin.v === 4 && fin.run.startedAt === '2027-01-05' && fin.profile.weight === 81 && fin.library.find(p => p.id === pid).archived === true, 'servidor correcto tras mezclar');
+  ok(fin.v === 5 && fin.run.startedAt === '2027-01-05' && fin.profile.weight === 81 && fin.library.find(p => p.id === pid).archived === true, 'servidor correcto tras mezclar');
 
   /* ---------- 13. Entorno de pruebas: claves locales aparte ---------- */
   await synced();

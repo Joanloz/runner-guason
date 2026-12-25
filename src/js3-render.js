@@ -51,7 +51,10 @@
       const note = s.note ? `<p class="note${s.adapted ? ' warn' : ''}">${icon(s.adapted ? 'alert' : 'info')}<span>${esc(s.note)}</span></p>` : '';
       const fuel = s.fuel && s.fuel.length
         ? `<div class="fuel">${icon('fuel')}<div><b>${s.type === 'race' ? 'Nutrición del día de carrera' : 'Come ≈1 h antes'}</b><ul>${s.fuel.map(f => `<li>${esc(f)}</li>`).join('')}</ul></div></div>` : '';
-      return body + note + fuel;
+      const a = s.act && D.activities ? findActivity(s.act) : null;
+      const act = a ? `<div class="act-box">${icon('activity')}<div><b>Registrado en el reloj · ${esc(SPORTS[a.sport])} a las ${esc(fmtTime(a.start))}</b>
+        <span class="num">${esc(actSummary(a))}</span>${a.zones ? `<div class="zps">${zoneLine(a)}</div>` : ''}</div></div>` : '';
+      return act + body + note + fuel;
     }
     function controls(s) {
       const T = todayKey(), future = s.date > T;
@@ -298,8 +301,11 @@
       const day = $('cal-day');
       if (!calSel) { day.innerHTML = ''; return; }
       const s = m ? m.sessions.find(x => x.date === calSel) : null;
-      day.innerHTML = s ? sessionCard(s, { open: true })
-        : `<div class="card"><h3>${esc(cap(fmtDay(calSel)))}</h3><p class="hint" style="margin:6px 0 0">${pausedOn(calSel) ? 'Plan en pausa.' : !m ? 'Sin plan.' : calSel < m.from ? 'Antes del inicio del plan.' : !runOpen() && calSel >= (D.run.finishedAt || '9999') ? 'Sin plan en curso.' : 'Descanso.'}</p></div>`;
+      const loose = D.activities.filter(a => a.date === calSel && !(s && s.act === a.id));
+      const looseHtml = loose.map(a => `<div class="card act-card"><div class="act-box">${icon('activity')}<div><b>Actividad del reloj · ${esc(SPORTS[a.sport])} a las ${esc(fmtTime(a.start))}</b>
+        <span class="num">${esc(actSummary(a))}</span>${a.zones ? `<div class="zps">${zoneLine(a)}</div>` : ''}<span class="tiny muted">Sin sesión del plan vinculada</span></div></div></div>`).join('');
+      day.innerHTML = (s ? sessionCard(s, { open: true })
+        : `<div class="card"><h3>${esc(cap(fmtDay(calSel)))}</h3><p class="hint" style="margin:6px 0 0">${loose.length ? 'Sin sesión del plan.' : pausedOn(calSel) ? 'Plan en pausa.' : !m ? 'Sin plan.' : calSel < m.from ? 'Antes del inicio del plan.' : !runOpen() && calSel >= (D.run.finishedAt || '9999') ? 'Sin plan en curso.' : 'Descanso.'}</p></div>`) + looseHtml;
     }
 
     /* ================= Vista: progreso ================= */
@@ -319,6 +325,15 @@
           <td class="r">${r.st.compliance == null ? '—' : pct(r.st.compliance)}</td>
           <td class="r">${r.st.avgFeel == null ? '—' : dec1(r.st.avgFeel)}</td>
           <td class="r">${r.st.late}</td></tr>`).join('')}</tbody>` : '<tbody><tr><td class="muted">Aún no hay meses.</td></tr></tbody>';
+
+      // Actividades del reloj
+      const acts = D.activities.slice().sort((a, b) => b.start.localeCompare(a.start)).slice(0, 15);
+      $('act-list').innerHTML = acts.map(a => {
+        const f = a.sessionId && findSession(a.sessionId);
+        return `<li><div style="min-width:0"><b>${esc(cap(fmtDayShort(a.date)))} · ${esc(SPORTS[a.sport])}</b><span class="num">${esc(actSummary(a))}</span>
+          <span class="tiny ${f ? 'ok-t' : 'muted'}">${f ? `${icon('check')} ${esc(f.s.title)}` : 'Sin sesión vinculada'}</span></div>
+          <button type="button" class="link-btn" data-act-del="${esc(a.id)}" aria-label="Quitar actividad">${icon('trash')}</button></li>`;
+      }).join('') || '<li class="muted small">Aún no has importado ninguna actividad.</li>';
 
       // Marcas
       const byKey = {};

@@ -12,5 +12,8 @@
   "type": "module",
   "dependencies": {
     "@electric-sql/pglite": "^0.6.4"
+  },
+  "devDependencies": {
+    "@garmin/fitsdk": "^21.223.0"
   }
 }

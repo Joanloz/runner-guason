@@ -16,7 +16,7 @@
     // Claves del almacenamiento local: producción conserva las de siempre.
     const LS = name => (CONFIG.tag ? `guason-${CONFIG.tag}-${name}` : `guason-${name}`);
     // Formato de los datos. Si el servidor tiene datos de un formato más nuevo, esta app está desfasada.
-    const DATA_V = 4;
+    const DATA_V = 5; // 4: plan en curso y semana a medida · 5: actividades del reloj
 
     /* ================= Utilidades ================= */
     const $ = id => document.getElementById(id);

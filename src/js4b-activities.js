@@ -1,0 +1,336 @@
+
+    /* ================= Actividades del reloj (FIT, GPX, TCX) =================
+       Se leen en el propio móvil: solo se guarda el resumen (fecha, duración,
+       distancia, desnivel, pulso y tiempo en zonas), nunca el recorrido. */
+    const SPORTS = { run: 'Carrera', trail: 'Trail', bike: 'Ciclismo', swim: 'Natación', gym: 'Fuerza / gimnasio', walk: 'Caminata', hike: 'Senderismo', other: 'Actividad' };
+    const RUN_SPORTS = new Set(['run', 'trail', 'walk', 'hike']);
+
+    // FIT: formato binario de Garmin que usan COROS, Garmin, Suunto, Polar, Wahoo…
+    function parseFit(buf) {
+      const dv = new DataView(buf), out = { sessions: [], records: [], fileType: null };
+      const FIT_EPOCH = 631065600; // 1989-12-31 en segundos Unix
+      let pos = 0;
+      while (pos + 12 <= dv.byteLength) {
+        const hs = dv.getUint8(pos);
+        if ((hs !== 12 && hs !== 14) || String.fromCharCode(dv.getUint8(pos + 8), dv.getUint8(pos + 9), dv.getUint8(pos + 10), dv.getUint8(pos + 11)) !== '.FIT') {
+          if (!out.sessions.length && !out.records.length) throw new Error('not_fit');
+          break;
+        }
+        const end = Math.min(dv.byteLength, pos + hs + dv.getUint32(pos + 4, true));
+        pos += hs;
+        const defs = {};
+        let lastTs = null;
+        while (pos < end) {
+          const h = dv.getUint8(pos++);
+          let local, def, ts = null;
+          if (h & 0x80) { // cabecera con marca de tiempo comprimida
+            local = (h >> 5) & 3;
+            const off = h & 0x1f;
+            if (lastTs != null) { ts = (lastTs & ~0x1f) + off; if (off < (lastTs & 0x1f)) ts += 0x20; lastTs = ts; }
+          } else if (h & 0x40) { // definición
+            local = h & 0x0f;
+            const le = dv.getUint8(pos + 1) === 0;
+            const gnum = dv.getUint16(pos + 2, le), n = dv.getUint8(pos + 4);
+            pos += 5;
+            const fields = [];
+            for (let i = 0; i < n; i++) { fields.push([dv.getUint8(pos), dv.getUint8(pos + 1), dv.getUint8(pos + 2)]); pos += 3; }
+            let dev = 0;
+            if (h & 0x20) { const nd = dv.getUint8(pos++); for (let i = 0; i < nd; i++) { dev += dv.getUint8(pos + 1); pos += 3; } }
+            defs[local] = { le, gnum, fields, dev };
+            continue;
+          } else local = h & 0x0f;
+          def = defs[local];
+          if (!def) throw new Error('bad_fit');
+          const v = {};
+          for (const [num, size, bt] of def.fields) {
+            if (pos + size > dv.byteLength) throw new Error('bad_fit');
+            v[num] = fitValue(dv, pos, size, bt & 0x1f, def.le);
+            pos += size;
+          }
+          pos += def.dev;
+          if (v[253] != null) { lastTs = v[253]; ts = v[253]; }
+          if (def.gnum === 0 && v[0] != null) out.fileType = v[0];
+          else if (def.gnum === 18) out.sessions.push({ start: v[2], ts, elapsed: v[7], timer: v[8], dist: v[9], asc: v[22], avgHr: v[16], maxHr: v[17], sport: v[5], sub: v[6] });
+          else if (def.gnum === 20 && ts != null) out.records.push({ ts, hr: v[3], dist: v[5], alt: v[78] != null ? v[78] : v[2] });
+        }
+        pos = end + 2; // CRC
+      }
+      if (out.fileType != null && out.fileType !== 4) throw new Error('not_activity');
+      const toIso = t => new Date((t + FIT_EPOCH) * 1000).toISOString();
+      const recs = out.records.map(r => ({ t: (r.ts + FIT_EPOCH) * 1000, hr: r.hr || null, alt: r.alt != null ? r.alt / 5 - 500 : null, dist: r.dist != null ? r.dist / 100 : null }));
+      const s = out.sessions;
+      if (s.length) {
+        const first = s[0], sum = k => s.reduce((a, x) => a + (x[k] || 0), 0);
+        const timer = sum('timer') || sum('elapsed');
+        const hrs = s.filter(x => x.avgHr && x.timer);
+        return {
+          start: toIso(first.start != null ? first.start : first.ts), durSec: Math.round(timer / 1000), distM: Math.round(sum('dist') / 100), ascM: Math.round(sum('asc')) || ascentOf(recs),
+          avgHr: hrs.length ? Math.round(hrs.reduce((a, x) => a + x.avgHr * x.timer, 0) / hrs.reduce((a, x) => a + x.timer, 0)) : avgOf(recs.map(r => r.hr)),
+          maxHr: Math.max(0, ...s.map(x => x.maxHr || 0)) || null, sport: fitSport(first.sport, first.sub), recs
+        };
+      }
+      if (!recs.length) throw new Error('empty');
+      return { start: new Date(recs[0].t).toISOString(), durSec: movingSec(recs), distM: Math.round(recs[recs.length - 1].dist || 0), ascM: ascentOf(recs), avgHr: avgOf(recs.map(r => r.hr)), maxHr: Math.max(0, ...recs.map(r => r.hr || 0)) || null, sport: 'run', recs };
+    }
+    function fitValue(dv, p, size, t, le) {
+      const SZ = { 0: 1, 1: 1, 2: 1, 3: 2, 4: 2, 5: 4, 6: 4, 8: 4, 9: 8, 10: 1, 11: 2, 12: 4, 13: 1 };
+      if (!SZ[t] || size < SZ[t]) return null; // texto, 64 bits o tamaño raro: no se necesitan
+      let v;
+      switch (t) {
+        case 0: case 2: case 10: case 13: v = dv.getUint8(p); return v === (t === 10 ? 0 : 0xff) ? null : v;
+        case 1: v = dv.getInt8(p); return v === 0x7f ? null : v;
+        case 3: v = dv.getInt16(p, le); return v === 0x7fff ? null : v;
+        case 4: case 11: v = dv.getUint16(p, le); return v === (t === 11 ? 0 : 0xffff) ? null : v;
+        case 5: v = dv.getInt32(p, le); return v === 0x7fffffff ? null : v;
+        case 6: case 12: v = dv.getUint32(p, le); return v === (t === 12 ? 0 : 0xffffffff) ? null : v;
+        case 8: v = dv.getFloat32(p, le); return Number.isFinite(v) ? v : null;
+        case 9: v = dv.getFloat64(p, le); return Number.isFinite(v) ? v : null;
+      }
+      return null;
+    }
+    function fitSport(sp, sub) {
+      if (sp === 1) return sub === 3 ? 'trail' : 'run';
+      return { 2: 'bike', 5: 'swim', 4: 'gym', 10: 'gym', 11: 'walk', 17: 'hike', 20: 'gym' }[sp] || 'other';
+    }
+    const avgOf = arr => { const v = arr.filter(x => x > 0); return v.length ? Math.round(v.reduce((a, b) => a + b, 0) / v.length) : null; };
+    // Desnivel positivo con un umbral de 4 m para no sumar el ruido del altímetro.
+    function ascentOf(recs) {
+      let ref = null, up = 0;
+      recs.forEach(r => {
+        if (r.alt == null) return;
+        if (ref == null) ref = r.alt;
+        else if (r.alt > ref + 4) { up += r.alt - ref; ref = r.alt; } else if (r.alt < ref) ref = r.alt;
+      });
+      return Math.round(up);
+    }
+    // Tiempo en movimiento: no cuenta huecos de más de 60 s entre puntos (paradas, pausa del reloj).
+    function movingSec(recs) {
+      let s = 0;
+      for (let i = 1; i < recs.length; i++) { const d = (recs[i].t - recs[i - 1].t) / 1000; if (d > 0 && d <= 60) s += d; }
+      return Math.round(s);
+    }
+    const haversine = (a, b) => {
+      const R = 6371000, r = x => x * Math.PI / 180;
+      const dLat = r(b.lat - a.lat), dLon = r(b.lon - a.lon);
+      const h = Math.sin(dLat / 2) ** 2 + Math.cos(r(a.lat)) * Math.cos(r(b.lat)) * Math.sin(dLon / 2) ** 2;
+      return 2 * R * Math.asin(Math.sqrt(h));
+    };
+    const xmlKids = (el, name) => [...el.getElementsByTagNameNS('*', name)];
+    const xmlText = (el, name) => { const x = el && el.getElementsByTagNameNS('*', name)[0]; return x ? x.textContent.trim() : null; };
+    function xmlDoc(text) {
+      const doc = new DOMParser().parseFromString(text, 'application/xml');
+      if (doc.getElementsByTagName('parsererror').length) throw new Error('bad_xml');
+      return doc;
+    }
+    function gpxSport(t) {
+      t = normText(t || '');
+      if (/trail|montan/.test(t)) return 'trail';
+      if (/run|carrera|correr/.test(t)) return 'run';
+      if (/bik|cycl|cicl|bici/.test(t)) return 'bike';
+      if (/swim|nata/.test(t)) return 'swim';
+      if (/hik|sender/.test(t)) return 'hike';
+      if (/walk|camin/.test(t)) return 'walk';
+      if (/strength|gym|fuerza|training/.test(t)) return 'gym';
+      return 'run';
+    }
+    function parseGpx(text) {
+      const doc = xmlDoc(text);
+      const pts = xmlKids(doc, 'trkpt').map(p => ({
+        lat: Number(p.getAttribute('lat')), lon: Number(p.getAttribute('lon')),
+        alt: xmlText(p, 'ele') != null ? Number(xmlText(p, 'ele')) : null,
+        t: Date.parse(xmlText(p, 'time') || ''), hr: Number(xmlText(p, 'hr')) || null
+      })).filter(p => Number.isFinite(p.t));
+      if (pts.length < 2) throw new Error('empty');
+      let dist = 0;
+      for (let i = 1; i < pts.length; i++) if (Number.isFinite(pts[i].lat) && Number.isFinite(pts[i - 1].lat)) dist += haversine(pts[i - 1], pts[i]);
+      return {
+        start: new Date(pts[0].t).toISOString(), durSec: movingSec(pts), distM: Math.round(dist), ascM: ascentOf(pts),
+        avgHr: avgOf(pts.map(p => p.hr)), maxHr: Math.max(0, ...pts.map(p => p.hr || 0)) || null,
+        sport: gpxSport(xmlText(doc.getElementsByTagNameNS('*', 'trk')[0], 'type') || xmlText(doc, 'name')), recs: pts
+      };
+    }
+    function parseTcx(text) {
+      const doc = xmlDoc(text);
+      const act = doc.getElementsByTagNameNS('*', 'Activity')[0];
+      if (!act) throw new Error('empty');
+      const laps = xmlKids(act, 'Lap');
+      const pts = xmlKids(act, 'Trackpoint').map(p => ({
+        t: Date.parse(xmlText(p, 'Time') || ''), alt: xmlText(p, 'AltitudeMeters') != null ? Number(xmlText(p, 'AltitudeMeters')) : null,
+        hr: Number(xmlText(p.getElementsByTagNameNS('*', 'HeartRateBpm')[0], 'Value')) || null
+      })).filter(p => Number.isFinite(p.t));
+      const lapNum = (l, n) => Number(xmlText(l, n)) || 0;
+      const time = laps.reduce((a, l) => a + lapNum(l, 'TotalTimeSeconds'), 0);
+      const avg = laps.map(l => [Number(xmlText(l.getElementsByTagNameNS('*', 'AverageHeartRateBpm')[0], 'Value')) || 0, lapNum(l, 'TotalTimeSeconds')]).filter(x => x[0] && x[1]);
+      const start = Date.parse(laps[0] ? laps[0].getAttribute('StartTime') : '') || (pts[0] && pts[0].t);
+      if (!start) throw new Error('empty');
+      return {
+        start: new Date(start).toISOString(), durSec: Math.round(time) || movingSec(pts), distM: Math.round(laps.reduce((a, l) => a + Number(l.getElementsByTagNameNS('*', 'DistanceMeters')[0] ? l.getElementsByTagNameNS('*', 'DistanceMeters')[0].textContent : 0), 0)),
+        ascM: ascentOf(pts), avgHr: avg.length ? Math.round(avg.reduce((a, x) => a + x[0] * x[1], 0) / avg.reduce((a, x) => a + x[1], 0)) : avgOf(pts.map(p => p.hr)),
+        maxHr: Math.max(0, ...laps.map(l => Number(xmlText(l.getElementsByTagNameNS('*', 'MaximumHeartRateBpm')[0], 'Value')) || 0), ...pts.map(p => p.hr || 0)) || null,
+        sport: gpxSport(act.getAttribute('Sport')), recs: pts
+      };
+    }
+    // Tiempo (s) en cada zona de FC del perfil, a partir de los puntos con pulso.
+    function zoneTimes(recs) {
+      const max = D.profile.hrMax || estimatedHrMax();
+      const z = [0, 0, 0, 0, 0];
+      let any = false;
+      for (let i = 1; i < recs.length; i++) {
+        const hr = recs[i].hr, dt = (recs[i].t - recs[i - 1].t) / 1000;
+        if (!hr || dt <= 0 || dt > 60) continue;
+        any = true;
+        let k = ZONE_BOUNDS.filter(b => hr >= b * max).length - 1;
+        z[clamp(k, 0, 4)] += dt;
+      }
+      return any ? z.map(Math.round) : null;
+    }
+    async function readActivityFile(file) {
+      const name = String(file.name || 'actividad').slice(0, 80), ext = (name.match(/\.(\w+)$/) || [])[1];
+      const kind = (ext || '').toLowerCase();
+      if (file.size > 25e6) throw new Error('too_big');
+      let a;
+      if (kind === 'gpx') a = parseGpx(await file.text());
+      else if (kind === 'tcx') a = parseTcx(await file.text());
+      else {
+        const buf = await file.arrayBuffer();
+        const head = new TextDecoder().decode(new Uint8Array(buf.slice(0, 200)));
+        a = /<gpx/i.test(head) ? parseGpx(new TextDecoder().decode(buf)) : /TrainingCenterDatabase/.test(head) ? parseTcx(new TextDecoder().decode(buf)) : parseFit(buf);
+      }
+      if (!a.start || isNaN(Date.parse(a.start))) throw new Error('empty');
+      const zones = zoneTimes(a.recs || []);
+      return normalizeActivity({ id: newId(), src: kind || 'fit', file: name, start: a.start, durSec: a.durSec, distM: a.distM, ascM: a.ascM, avgHr: a.avgHr, maxHr: a.maxHr, sport: a.sport, zones, importedAt: Date.now() });
+    }
+    function normalizeActivity(a) {
+      if (!a || typeof a !== 'object' || !a.start || isNaN(Date.parse(a.start))) return null;
+      const n = (v, max) => (Number.isFinite(Number(v)) && Number(v) >= 0 && Number(v) <= max ? Math.round(Number(v)) : 0);
+      const start = new Date(a.start).toISOString();
+      return {
+        id: String(a.id || newId()).slice(0, 40), src: ['fit', 'gpx', 'tcx'].includes(a.src) ? a.src : 'fit', file: String(a.file || '').slice(0, 80),
+        start, date: isDateKey(a.date) ? a.date : dkey(new Date(start)), durSec: n(a.durSec, 7 * 86400), distM: n(a.distM, 1e6), ascM: n(a.ascM, 30000),
+        avgHr: n(a.avgHr, 250) || null, maxHr: n(a.maxHr, 250) || null, sport: SPORTS[a.sport] ? a.sport : 'other',
+        zones: Array.isArray(a.zones) && a.zones.length === 5 ? a.zones.map(z => n(z, 7 * 86400)) : null,
+        sessionId: typeof a.sessionId === 'string' ? a.sessionId.slice(0, 40) : null, importedAt: Number(a.importedAt) || 0
+      };
+    }
+    const findActivity = id => D.activities.find(a => a.id === id);
+    const isDuplicate = a => D.activities.find(x => x.sport === a.sport && Math.abs(Date.parse(x.start) - Date.parse(a.start)) < 120e3);
+    function actSummary(a) {
+      return [a.durSec ? hm(Math.round(a.durSec / 60)) : null, a.distM ? `${(a.distM / 1000).toLocaleString('es-ES', { maximumFractionDigits: 1 })} km` : null,
+        a.ascM ? `+${a.ascM.toLocaleString('es-ES')} m` : null, a.avgHr ? `${a.avgHr} lpm` : null].filter(Boolean).join(' · ');
+    }
+    const zoneLine = a => (a.zones ? a.zones.map((s, i) => (s >= 60 ? `<span class="zp zc${i + 1}">Z${i + 1} ${Math.round(s / 60)}′</span>` : '')).join('') : '');
+    // Sesiones que puede cubrir una actividad: hasta 2 días antes o después y nunca futuras.
+    function candidateSessions(a) {
+      const T = todayKey(), out = [];
+      for (let d = -2; d <= 2; d++) {
+        const k = addDays(a.date, d);
+        if (k > T) continue;
+        const s = sessionOn(k);
+        if (!s) continue;
+        const run = s.kind === 'run' || s.kind === 'long' || s.kind === 'hard' || s.kind === 'race';
+        const fits = RUN_SPORTS.has(a.sport) ? run : a.sport === 'gym' ? s.kind === 'strength' : true;
+        out.push({ s, score: (d === 0 ? 10 : 4 - Math.abs(d)) + (fits ? 5 : 0) + (s.act ? -20 : s.done ? 0 : 2) });
+      }
+      return out.sort((x, y) => y.score - x.score);
+    }
+    function linkActivity(a, sessionId) {
+      const prev = a.sessionId && findSession(a.sessionId);
+      if (prev && prev.s.act === a.id) unlinkSession(prev.s);
+      a.sessionId = null;
+      const f = sessionId && findSession(sessionId);
+      if (!f) return null;
+      const s = f.s;
+      if (s.act && s.act !== a.id) { const o = findActivity(s.act); if (o) o.sessionId = null; }
+      const wasDone = s.done;
+      Object.assign(s, { act: a.id, mt: Date.now() });
+      if (!wasDone) Object.assign(s, { done: true, doneAt: a.start, late: false, doneBy: 'act' });
+      a.sessionId = s.id;
+      return f;
+    }
+    function unlinkSession(s) {
+      if (s.doneBy === 'act') Object.assign(s, { done: false, doneAt: null, late: false, doneBy: null });
+      Object.assign(s, { act: null, mt: Date.now() });
+    }
+
+    /* ---------- Importar ---------- */
+    let importing = [];
+    async function openImport(files) {
+      files = [...files].slice(0, 30);
+      if (!files.length) return;
+      importing = [];
+      for (const f of files) {
+        try {
+          const a = await readActivityFile(f);
+          importing.push({ a, dup: isDuplicate(a), err: null });
+        } catch (e) {
+          importing.push({ a: null, name: f.name, err: { not_fit: 'No es un archivo de actividad (.fit, .gpx o .tcx).', not_activity: 'Es un archivo FIT, pero no de una actividad (quizá un entreno o una ruta).', too_big: 'Archivo demasiado grande.', empty: 'El archivo no tiene datos de la actividad.' }[e.message] || 'No se ha podido leer el archivo.' });
+        }
+      }
+      importing.sort((x, y) => (x.a ? x.a.start : '').localeCompare(y.a ? y.a.start : ''));
+      renderImport();
+      if (!$('import-dialog').open) $('import-dialog').showModal();
+    }
+    function renderImport() {
+      const okN = importing.filter(x => x.a && !x.dup).length;
+      $('im-sub').textContent = `${importing.length} archivo${importing.length === 1 ? '' : 's'} · ${okN} para importar`;
+      $('im-list').innerHTML = importing.map((x, i) => {
+        if (!x.a) return `<li class="im-row bad">${icon('alert')}<div><b>${esc(x.name)}</b><span>${esc(x.err)}</span></div></li>`;
+        const a = x.a, c = candidateSessions(a);
+        const best = c.find(o => o.score >= 15 && !o.s.act);
+        const opts = c.map(o => `<option value="${esc(o.s.id)}"${best && best.s.id === o.s.id ? ' selected' : ''}>${esc(cap(fmtDayShort(o.s.date)))} · ${esc(o.s.title)}${o.s.act ? ' (ya tiene actividad)' : o.s.done ? ' (ya marcada)' : ''}</option>`).join('');
+        return `<li class="im-row${x.dup ? ' dup' : ''}">${icon(RUN_SPORTS.has(a.sport) ? 'run' : a.sport === 'gym' ? 'dumbbell' : 'activity')}
+          <div style="min-width:0"><b>${esc(cap(fmtDayShort(a.date)))} · ${esc(fmtTime(a.start))} · ${esc(SPORTS[a.sport])}</b><span class="num">${esc(actSummary(a)) || 'Sin datos'}</span>
+            ${x.dup ? '<span class="warn-line">Ya estaba importada: se omite.</span>' : `<label class="im-link">Sesión del plan
+              <select data-im="${i}"><option value="">Sin vincular a ninguna sesión</option>${opts}</select></label>`}</div></li>`;
+      }).join('');
+      $('im-submit').disabled = !okN;
+      $('im-submit').textContent = okN ? `Importar ${okN} actividad${okN === 1 ? '' : 'es'}` : 'Nada que importar';
+    }
+    function submitImport(e) {
+      e.preventDefault();
+      let n = 0, linked = 0;
+      const months = new Set();
+      importing.forEach((x, i) => {
+        if (!x.a || x.dup) return;
+        const sel = document.querySelector(`[data-im="${i}"]`);
+        D.activities.push(x.a);
+        const f = sel && sel.value ? linkActivity(x.a, sel.value) : null;
+        if (f) { linked++; months.add(f.m.key); }
+        n++;
+      });
+      if (!n) return;
+      logEvent('activity_import', { n, linked });
+      let changed = null;
+      months.forEach(k => { changed = reevaluateIfPending(k) || changed; });
+      save(); rerender();
+      $('import-dialog').close();
+      showToast(`${n} actividad${n === 1 ? '' : 'es'} importada${n === 1 ? '' : 's'}${linked ? ` · ${linked} sesión${linked === 1 ? '' : 'es'} marcada${linked === 1 ? '' : 's'} como hecha${linked === 1 ? '' : 's'}` : ''}`);
+    }
+    async function deleteActivity(id) {
+      const a = findActivity(id);
+      if (!a) return;
+      const f = a.sessionId && findSession(a.sessionId);
+      const auto = f && f.s.act === id && f.s.doneBy === 'act';
+      if (!await confirmDialog('¿Quitar la actividad?', `Se quita el registro del ${fmtDate(a.date)}.${auto ? ' La sesión que marcó como hecha volverá a quedar sin hacer.' : ''}`, 'Quitar')) return;
+      if (f && f.s.act === id) unlinkSession(f.s);
+      D.activities.splice(D.activities.indexOf(a), 1);
+      D.deleted[id] = Date.now();
+      logEvent('activity_delete', { date: a.date });
+      if (f) reevaluateIfPending(f.m.key);
+      save(); rerender();
+      showToast('Actividad quitada');
+    }
+    // Archivos compartidos con la app desde otra app (Android): los guarda el service worker.
+    async function takeSharedFiles() {
+      if (!('caches' in window)) return [];
+      const scope = location.pathname.replace(/[^/]*$/, '');
+      const c = await caches.open(`guason${scope.replace(/[^a-z0-9]+/gi, '-')}share`);
+      const files = [];
+      for (const k of await c.keys()) {
+        const r = await c.match(k);
+        if (r) files.push(new File([await r.blob()], decodeURIComponent(r.headers.get('X-Name') || 'actividad.fit')));
+        await c.delete(k);
+      }
+      return files;
+    }
+

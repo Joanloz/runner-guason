@@ -30,5 +30,25 @@
     .cal-day.paused { background: repeating-linear-gradient(135deg, transparent 0 5px, rgba(251, 191, 36, .14) 5px 7px); }
     .env-tag { position: fixed; top: 0; left: 50%; transform: translateX(-50%); z-index: 99; padding: 2px 12px; border-radius: 0 0 10px 10px;
       background: #f472b6; color: #1f0a17; font-size: 11px; font-weight: 900; letter-spacing: .06em; text-transform: uppercase; pointer-events: none; }
+    /* Actividades del reloj */
+    .act-box { display: flex; gap: 10px; padding: 10px 12px; margin-bottom: 12px; border-radius: 12px; background: rgba(52, 211, 153, .08); border: 1px solid rgba(52, 211, 153, .3); }
+    .act-box > .icon { flex: none; width: 18px; height: 18px; margin-top: 2px; color: var(--ok); }
+    .act-box b { display: block; font-size: 13px; }
+    .act-box span { display: block; font-size: 13px; color: var(--muted); }
+    .act-card .act-box { margin: 0; }
+    .zps { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+    .act-list, .im-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+    .act-list li { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px; border-radius: 12px; background: var(--surface-3); }
+    .act-list li > div { display: grid; gap: 2px; }
+    .act-list b { font-size: 14px; } .act-list span { font-size: 13px; color: var(--muted); }
+    .act-list .ok-t { color: var(--ok); } .act-list .ok-t .icon { width: 12px; height: 12px; vertical-align: -1px; }
+    .im-row { display: flex; gap: 10px; padding: 12px; border-radius: 12px; background: var(--surface-3); }
+    .im-row > .icon { flex: none; width: 20px; height: 20px; margin-top: 2px; color: var(--brand-2); }
+    .im-row > div { display: grid; gap: 3px; flex: 1; }
+    .im-row b { font-size: 14px; } .im-row span { font-size: 13px; color: var(--muted); }
+    .im-row.bad > .icon { color: var(--warn); }
+    .im-row.dup { opacity: .7; }
+    .im-link { display: grid; gap: 4px; margin-top: 6px; font-size: 12px; font-weight: 700; color: var(--muted); }
+    .im-link select { min-height: 44px; width: 100%; padding: 8px 10px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); color: var(--text); font: inherit; font-size: 14px; }
   </style>
 </head>

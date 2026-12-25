@@ -143,6 +143,7 @@
     <div class="um-name"><b id="um-name">—</b><span id="um-role"></span></div>
     <div class="sync" id="sync-line"><i></i><span>Sincronizado</span></div>
     <button type="button" class="menu-item" role="menuitem" data-open="profile"><svg class="icon"><use href="#i-user"/></svg> Mi perfil y objetivo</button>
+    <button type="button" class="menu-item" role="menuitem" data-open="import"><svg class="icon"><use href="#i-upload"/></svg> Importar del reloj</button>
     <button type="button" class="menu-item" role="menuitem" data-open="password"><svg class="icon"><use href="#i-key"/></svg> Cambiar contraseña</button>
     <button type="button" class="menu-item" role="menuitem" data-open="backup"><svg class="icon"><use href="#i-download"/></svg> Copia de seguridad</button>
     <button type="button" class="menu-item" role="menuitem" data-route="admin" data-admin hidden><svg class="icon"><use href="#i-shield"/></svg> Administración</button>
@@ -238,6 +239,12 @@
       <h2 class="card-title"><span><svg class="icon"><use href="#i-chart"/></svg> Cumplimiento por mes</span></h2>
       <div class="chart" id="chart-comp"></div>
       <div class="tbl-wrap" style="margin-top:12px"><table class="tbl" id="tbl-months"></table></div>
+    </section>
+    <section class="card">
+      <h2 class="card-title"><span><svg class="icon"><use href="#i-activity"/></svg> Actividades del reloj</span><button type="button" class="btn" id="act-add" style="min-height:38px;text-transform:none;letter-spacing:0"><svg class="icon"><use href="#i-upload"/></svg> Importar</button></h2>
+      <p class="hint" style="margin-top:0" id="act-help">En la app de tu reloj (COROS, Garmin…), abre la actividad, expórtala como archivo .fit y elígelo aquí. En Android, con la app instalada, también puedes compartirla directamente con Guasón. Admite .fit, .gpx y .tcx de cualquier marca.</p>
+      <ul class="act-list" id="act-list"></ul>
+      <input type="file" id="act-file" accept=".fit,.gpx,.tcx,application/octet-stream,application/gpx+xml,application/vnd.garmin.tcx+xml" multiple hidden />
     </section>
     <section class="card">
       <h2 class="card-title"><span><svg class="icon"><use href="#i-timer"/></svg> Evolución de marcas</span><button type="button" class="btn" id="mark-add" style="min-height:38px;text-transform:none;letter-spacing:0"><svg class="icon"><use href="#i-plus"/></svg> Marca</button></h2>
@@ -618,6 +625,21 @@
         </div>
       </div>
     </div>
+  </dialog>
+
+  <!-- IMPORTAR ACTIVIDADES -->
+  <dialog id="import-dialog" class="sheet" aria-labelledby="im-h">
+    <form id="import-form" class="sheet-panel" novalidate>
+      <div class="sheet-head">
+        <div><h3 id="im-h">Importar actividades</h3><p id="im-sub"></p></div>
+        <button type="button" class="icon-btn" data-close aria-label="Cerrar"><svg class="icon"><use href="#i-x"/></svg></button>
+      </div>
+      <div class="sheet-body">
+        <p class="hint" style="margin-top:0">Al vincular una actividad con su sesión, la sesión queda marcada como hecha (a su hora, no como tardía). Solo se guarda el resumen, nunca el recorrido.</p>
+        <ul class="im-list" id="im-list"></ul>
+      </div>
+      <div class="sheet-foot"><button type="submit" class="btn-primary" id="im-submit">Importar</button></div>
+    </form>
   </dialog>
 
   <!-- EMPEZAR PLAN -->

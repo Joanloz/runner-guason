@@ -16,7 +16,7 @@ for (const f of ['index.html', 'sw.js', 'manifest.webmanifest', 'icon.svg']) {
 const srv = spawn('node', ['server.mjs', ROOT, '8790', OLD], { cwd: HERE });
 await new Promise(r => srv.stdout.on('data', d => { if (String(d).includes('listo')) r(); }));
 const prof = path.join(os.tmpdir(), 'guason-prof-' + Date.now());
-const t = spawn('node', [path.join(HERE, 'cdp2.mjs'), path.join(HERE, process.argv[2]), prof], { stdio: 'inherit' });
+const t = spawn('node', [path.join(HERE, 'cdp2.mjs'), path.resolve(HERE, process.argv[2]), prof], { stdio: 'inherit' });
 await new Promise(r => t.on('exit', r));
 srv.kill();
 try { fs.rmSync(prof, { recursive: true, force: true }); } catch {}

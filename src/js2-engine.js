@@ -96,7 +96,7 @@
     const RUN_STATUS = ['active', 'paused', 'finished', 'none'];
     const defaultRun = () => ({ id: null, planId: null, name: '', status: 'none', startedAt: null, pausedAt: null, finishedAt: null, pauses: [], fresh: false, updatedAt: 0 });
     const defaultData = () => ({
-      v: DATA_V, profile: clone(DEFAULT_PROFILE), months: {}, marks: [], library: [], deleted: {}, run: defaultRun(), runs: [],
+      v: DATA_V, profile: clone(DEFAULT_PROFILE), months: {}, marks: [], library: [], deleted: {}, run: defaultRun(), runs: [], activities: [],
       sleep: { date: null, bad: false }, warned: {}, seen: {}, updatedAt: 0
     });
 
@@ -137,6 +137,7 @@
         note: typeof s.note === 'string' ? s.note : '', fuel: Array.isArray(s.fuel) ? s.fuel : null,
         done: Boolean(s.done), doneAt: s.doneAt || null, late: Boolean(s.late),
         feel: [1, 2, 3, 4, 5].includes(s.feel) ? s.feel : null, feelAt: s.feelAt || null, feelLate: Boolean(s.feelLate),
+        act: typeof s.act === 'string' ? s.act.slice(0, 40) : null, doneBy: s.doneBy === 'act' ? 'act' : null,
         mt: Number(s.mt) || 0
       };
     }
@@ -187,6 +188,8 @@
       Object.entries(raw.deleted && typeof raw.deleted === 'object' ? raw.deleted : {}).forEach(([k, v]) => { if (Number(v) > old) d.deleted[k] = Number(v); });
       raw_seen_active = raw.seen && typeof raw.seen.activePlan === 'string' ? raw.seen.activePlan : null;
       d.run = normalizeRun(raw.run, d.profile, d.library, d.months);
+      d.activities = (Array.isArray(raw.activities) ? raw.activities : []).map(normalizeActivity).filter(Boolean)
+        .filter(a => !d.deleted[a.id]).sort((a, b) => a.start.localeCompare(b.start)).slice(-1500);
       d.runs = (Array.isArray(raw.runs) ? raw.runs : []).filter(x => x && typeof x === 'object' && isDateKey(x.from || '') && isDateKey(x.to || ''))
         .map(x => ({ id: String(x.id || newId()).slice(0, 40), planId: typeof x.planId === 'string' ? x.planId : null, name: String(x.name || '').slice(0, 60),
           from: x.from, to: x.to, reason: x.reason === 'replaced' ? 'replaced' : 'finished', done: Number(x.done) || 0, due: Number(x.due) || 0,
@@ -817,6 +820,9 @@
         out.months[k].sessions = out.months[k].sessions.filter(s => !out.deleted[s.id]);
       });
       if ((local.run.updatedAt || 0) > (remote.run.updatedAt || 0)) out.run = clone(local.run);
+      const acts = new Map(remote.activities.map(a => [a.id, a]));
+      local.activities.forEach(a => { const r = acts.get(a.id); if (!r || (!r.sessionId && a.sessionId)) acts.set(a.id, a); });
+      out.activities = [...acts.values()].filter(a => !out.deleted[a.id]);
       const runs = new Map(remote.runs.map(x => [x.id, x]));
       local.runs.forEach(x => { if (!runs.has(x.id)) runs.set(x.id, x); });
       out.runs = [...runs.values()].sort((a, b) => a.to.localeCompare(b.to));

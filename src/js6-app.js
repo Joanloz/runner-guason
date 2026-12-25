@@ -212,6 +212,10 @@
       const openKey = `${LS('open')}:${AUTH.user.id}`;
       if (Date.now() - Number(localStorage.getItem(openKey) || 0) > 30 * 60e3) { localStorage.setItem(openKey, String(Date.now())); logEvent('open', {}); }
       flushEvents();
+      if (/^#importar/.test(location.hash)) {
+        history.replaceState(null, '', location.pathname + '#progreso'); route();
+        takeSharedFiles().then(f => { if (f.length) openImport(f); else showToast('No ha llegado ningún archivo'); }).catch(() => showToast('No se pudo leer el archivo compartido'));
+      }
       if (!D.profile.onboarded) openProfile();
       else if (D.seen.pendingSummary && !D.seen[`ok:${D.seen.pendingSummary}`] && D.months[D.seen.pendingSummary]) openSummary(D.seen.pendingSummary);
     }
@@ -257,6 +261,7 @@
         closeUserMenu();
         const what = o.dataset.open;
         if (what === 'profile') openProfile();
+        else if (what === 'import') $('act-file').click();
         else if (what === 'password') { ['pw-old', 'pw-new', 'pw-new2'].forEach(id => { $(id).value = ''; }); $('pw-error').hidden = true; $('password-dialog').showModal(); }
         else if (what === 'backup') $('backup-dialog').showModal();
         return;
@@ -378,6 +383,12 @@
       else if (b.dataset.run === 'finish') doFinish();
       else if (b.dataset.run === 'edit') location.hash = `#disenar/${encodeURIComponent(D.run.planId)}`;
     });
+
+    // Actividades del reloj
+    $('act-add').addEventListener('click', () => $('act-file').click());
+    $('act-file').addEventListener('change', e => { const f = [...e.target.files]; e.target.value = ''; if (f.length) openImport(f); });
+    $('act-list').addEventListener('click', e => { const b = e.target.closest('[data-act-del]'); if (b) deleteActivity(b.dataset.actDel); });
+    $('import-form').addEventListener('submit', submitImport);
 
     // Copia de seguridad y contraseña
     $('bk-export').addEventListener('click', exportBackup);
