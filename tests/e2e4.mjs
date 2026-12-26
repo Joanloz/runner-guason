@@ -1,4 +1,5 @@
 // Importar actividades del reloj: FIT (kit oficial de Garmin y casos raros a mano), GPX, TCX,
+const DATA6 = 6;
 // vinculación con sesiones, duplicados, errores, borrado y archivos compartidos.
 import { makeFit, decodeFit } from './fitgen.mjs';
 const BASE = 'http://localhost:8790/';
@@ -131,7 +132,7 @@ export default async function (api) {
   /* Servidor */
   await wait(`!SYNC.dirty && !SYNC.inflight`, 10000);
   const sd = (await sql(`select data from app_private.user_state s join app_private.users u on u.id = s.user_id where u.username = 'jose'`))[0].data;
-  ok(sd.v === 5 && sd.activities.length === 2 && sd.activities.every(a => !a.recs), 'servidor: formato 5, solo resúmenes');
+  ok(sd.v === DATA6 && sd.activities.length === 2 && sd.activities.every(a => !a.recs), 'servidor: formato 5, solo resúmenes');
   ok(JSON.stringify(sd).length < 40000, 'datos pequeños: ' + JSON.stringify(sd).length);
 
   /* Archivos compartidos (lo que deja el service worker) */

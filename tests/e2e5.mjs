@@ -35,6 +35,8 @@ export default async function (api) {
 
   await api.mobile(390, 844);
   await login('jose', 'PruebaJose1!');
+  ok(await ev(`!document.querySelector('[data-strava="connect"]')`), 'Strava parado: no se ofrece conectar');
+  await ev(`localStorage.setItem(LS('strava-on'), '1'); renderStrava()`);
   await ev(`location.hash = '#progreso'`);
   ok(await wait(`document.querySelector('[data-strava="connect"]')`), 'botón Conectar con Strava');
 
@@ -139,7 +141,7 @@ export default async function (api) {
   await api.goto(`${BASE}?strava=1&state=ww&code=good&scope=read,activity:read_all&now=2026-12-19T20:00:00`);
   await wait(`document.querySelector('[data-strava="disconnect"]')`, 10000);
   await wait(`!SYNC.dirty && !SYNC.inflight`, 10000);
-  await ev(`localStorage.clear(); sessionStorage.clear()`);
+  await ev(`localStorage.clear(); sessionStorage.clear(); localStorage.setItem(LS('strava-on'), '1')`);
   await login('alejandro', 'PruebaAlejandro1!');
   await ev(`location.hash = '#progreso'`);
   ok(await wait(`document.querySelector('[data-strava="connect"]')`), 'alejandro no ve la cuenta de jose');

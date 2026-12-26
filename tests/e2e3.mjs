@@ -1,4 +1,5 @@
 // Planes: actualización desde la versión de producción, diseñador, biblioteca
+const DATA6 = 6;
 // (editar, duplicar, archivar), empezar, pausar, retomar, finalizar y entorno de pruebas.
 const BASE = 'http://localhost:8790/';
 export default async function (api) {
@@ -46,14 +47,14 @@ export default async function (api) {
   ok(await ev(`!document.getElementById('run-card').hidden && document.getElementById('run-card').textContent.includes('Plan en curso')`), 'tarjeta del plan en curso');
   await ev(`save()`); await synced();
   sd = await serverData();
-  ok(sd.v === 5 && sd.run && sd.run.status === 'active' && sd.months['2026-12'].sessions.some(s => s.id === doneId && s.done), 'servidor en formato 4 sin perder datos');
+  ok(sd.v === DATA6 && sd.run && sd.run.status === 'active' && sd.months['2026-12'].sessions.some(s => s.id === doneId && s.done), 'servidor en formato 4 sin perder datos');
 
   /* ---------- 3. Un móvil con la versión vieja no puede pisar los datos nuevos ---------- */
   await at(BASE + 'old/?now=2026-12-10T11:00:00');
   await ev(`(() => { D.profile.weight = 80; D.profile.updatedAt = Date.now(); save(); })()`);
   await api.sleep(2500);
   sd = await serverData();
-  ok(sd.v === 5 && sd.run && sd.run.status === 'active' && sd.profile.weight !== 80, 'versión vieja rechazada (outdated)');
+  ok(sd.v === DATA6 && sd.run && sd.run.status === 'active' && sd.profile.weight !== 80, 'versión vieja rechazada (outdated)');
   // Volver a la nueva: la caché local la dejó la vieja (formato 3), pero el servidor manda
   await ev(`localStorage.removeItem('guason-cache:' + AUTH.user.id)`);
   await at(BASE + '?now=2026-12-10T12:00:00');
@@ -128,10 +129,12 @@ export default async function (api) {
   /* ---------- 7. Pausar ---------- */
   const pendingBefore = await ev(`D.months['2026-12'].sessions.filter(s => s.date >= '2026-12-10' && !s.done).length`);
   await click('#run-card [data-run=pause]');
-  await yes();
-  ok(await wait(`D.run.status === 'paused' && D.run.pausedAt === '2026-12-10'`), 'pausado');
+  ok(await wait(`document.getElementById('pause-dialog').open`), 'pregunta el motivo');
+  await click('input[name=pauseReason][value=break]');
+  await click('#pz-submit');
+  ok(await wait(`D.run.status === 'paused' && D.run.pausedAt === '2026-12-10' && D.run.pauseReason === 'break'`), 'pausado (parón)');
   ok(await ev(`D.months['2026-12'].sessions.filter(s => s.date >= '2026-12-10' && !s.done).length === 0`) && pendingBefore > 0, 'quita lo pendiente');
-  ok(await ev(`document.getElementById('run-card').textContent.includes('En pausa desde hoy') && !!document.querySelector('#run-card [data-run=resume]')`), 'tarjeta en pausa');
+  ok(await ev(`document.getElementById('run-card').textContent.toLowerCase().includes('parón · en pausa desde hoy') && !!document.querySelector('#run-card [data-run=resume]')`), 'tarjeta en pausa');
   await ev(`location.hash = '#calendario'`); await wait(`!document.getElementById('v-cal').hidden`);
   ok(await ev(`document.querySelector('[data-day="2026-12-15"]').classList.contains('paused')`), 'calendario marca la pausa');
   await synced();
@@ -142,7 +145,7 @@ export default async function (api) {
   ok(await ev(`monthStats(D.months['2026-12'], '2026-12-30').missed === 0`), 'los días de pausa no cuentan como no realizados');
   await click('#run-card [data-run=resume]');
   ok(await wait(`D.run.status === 'active'`), 'retomado');
-  ok(await ev(`D.run.pauses.length === 1 && D.run.pauses[0].from === '2026-12-10' && D.run.pauses[0].to === '2026-12-29'`), 'pausa registrada');
+  ok(await ev(`D.run.pauses.length === 1 && D.run.pauses[0].from === '2026-12-10' && D.run.pauses[0].to === '2026-12-29' && D.run.pauses[0].reason === 'break' && !D.run.pauseReason`), 'pausa registrada con motivo');
   ok(await ev(`D.months['2026-12'].phase === 'reload'`), 'reenganche tras 20 días');
   ok(await ev(`!!D.months['2027-01']`), 'genera enero al llegar al cierre');
   ok(await ev(`runStats(D.run).pausedDays === 20`), '20 días en pausa');
@@ -203,7 +206,7 @@ export default async function (api) {
   ok(await ev(`(() => { const p = findPlan(${JSON.stringify(pid)}); return p.archived === true && p.layout && p.layout[2] === 'rest' && p.notes === 'cambio desde la vieja'; })()`), 'tras la vieja: archivado y semana a medida intactos');
   await synced();
   const fin = await serverData();
-  ok(fin.v === 5 && fin.run.startedAt === '2027-01-05' && fin.profile.weight === 81 && fin.library.find(p => p.id === pid).archived === true, 'servidor correcto tras mezclar');
+  ok(fin.v === DATA6 && fin.run.startedAt === '2027-01-05' && fin.profile.weight === 81 && fin.library.find(p => p.id === pid).archived === true, 'servidor correcto tras mezclar');
 
   /* ---------- 13. Entorno de pruebas: claves locales aparte ---------- */
   await synced();

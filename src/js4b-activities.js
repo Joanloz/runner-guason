@@ -339,6 +339,7 @@
     /* ---------- Strava (cada usuario conecta su propia cuenta) ----------
        Las claves de Strava solo las ve la Edge Function «strava» de Supabase. */
     let STRAVA = null; // { linked, athlete, last_sync } · null = aún no se sabe
+    const STRAVA_ON = false; // parado: hace falta una suscripción de Strava. Ponerlo a true para ofrecer «Conectar».
     let stravaBusy = false;
     async function stravaCall(action, extra = {}) {
       let res;
@@ -369,6 +370,7 @@
       if (!box) return;
       if (!STRAVA) { box.innerHTML = ''; return; }
       if (!STRAVA.linked) {
+        if (!STRAVA_ON && localStorage.getItem(LS('strava-on')) !== '1') { box.innerHTML = ''; return; } // (la clave solo la usan las pruebas)
         box.innerHTML = `<button type="button" class="btn strava-btn" data-strava="connect">Conectar con Strava</button>
           <span class="tiny muted">Las actividades nuevas de Strava llegan solas cada vez que abres la app. Sirve para COROS, Garmin, Suunto… si tu reloj ya las sube a Strava.</span>`;
         return;

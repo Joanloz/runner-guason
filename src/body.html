@@ -497,7 +497,7 @@
         </fieldset>
 
         <fieldset>
-          <legend>Carrera o examen <small>· opcional; ajusta la última semana</small></legend>
+          <legend>Próxima carrera o examen <small>· opcional; las demás de la temporada se añaden en En curso</small></legend>
           <div class="grid2">
             <div class="field"><label for="race-name">Nombre</label><input type="text" id="race-name" maxlength="60" autocomplete="off" placeholder="Opcional" /></div>
             <div class="field"><label for="race-date">Fecha</label><input type="date" id="race-date" /><span class="err" id="err-race-date"></span></div>
@@ -640,6 +640,49 @@
         <ul class="im-list" id="im-list"></ul>
       </div>
       <div class="sheet-foot"><button type="submit" class="btn-primary" id="im-submit">Importar</button></div>
+    </form>
+  </dialog>
+
+  <!-- LESIÓN, ENFERMEDAD O PARÓN -->
+  <dialog id="pause-dialog" class="sheet" aria-labelledby="pz-h">
+    <form id="pause-form" class="sheet-panel" novalidate>
+      <div class="sheet-head">
+        <div><h3 id="pz-h">Lesión, enfermedad o parón</h3><p>Se quitan los entrenos pendientes desde hoy; los días parados no cuentan como no realizados.</p></div>
+        <button type="button" class="icon-btn" data-close aria-label="Cerrar"><svg class="icon"><use href="#i-x"/></svg></button>
+      </div>
+      <div class="sheet-body">
+        <div class="opts" role="radiogroup" aria-label="Motivo">
+          <label class="opt"><input type="radio" name="pauseReason" value="injury" /><span>Lesión<small>Desde 5 días parado, vuelta con reenganche y tirada larga prudente</small></span></label>
+          <label class="opt"><input type="radio" name="pauseReason" value="illness" /><span>Enfermedad<small>Igual que una lesión; si es corta, unos días sin series</small></span></label>
+          <label class="opt"><input type="radio" name="pauseReason" value="break" /><span>Parón<small>Viaje, trabajo, vacaciones… Desde 14 días, reenganche</small></span></label>
+          <label class="opt"><input type="radio" name="pauseReason" value="other" /><span>Otro motivo</span></label>
+        </div>
+        <p class="hint">Al retomar, el plan se readapta solo según los días parados, el motivo y cómo ibas antes de parar (ticks y sensaciones).</p>
+      </div>
+      <div class="sheet-foot"><button type="submit" class="btn-primary" id="pz-submit">Pausar el plan</button></div>
+    </form>
+  </dialog>
+
+  <!-- CARRERA DE LA TEMPORADA -->
+  <dialog id="race-dialog" class="sheet" aria-labelledby="rc-h">
+    <form id="race-form" class="sheet-panel" novalidate>
+      <div class="sheet-head">
+        <div><h3 id="rc-h">Añadir carrera</h3><p id="rc-sub">El plan apunta a la carrera más próxima y, al pasarla, sigue hacia la siguiente.</p></div>
+        <button type="button" class="icon-btn" data-close aria-label="Cerrar"><svg class="icon"><use href="#i-x"/></svg></button>
+      </div>
+      <div class="sheet-body">
+        <div class="field" style="margin-bottom:10px"><label for="rc-name">Nombre</label><input type="text" id="rc-name" maxlength="60" autocomplete="off" placeholder="Opcional" /></div>
+        <div class="field" style="margin-bottom:10px"><label for="rc-date">Fecha</label><input type="date" id="rc-date" /><span class="err" id="err-rc-date"></span></div>
+        <div class="grid2" id="rc-sizes">
+          <div class="field"><label for="rc-dist">Distancia (km)</label><input type="number" id="rc-dist" inputmode="decimal" min="1" max="250" step="0.1" /><span class="err" id="err-rc-dist"></span></div>
+          <div class="field" id="rc-elev-f"><label for="rc-elev">Desnivel D+ (m)</label><input type="number" id="rc-elev" inputmode="numeric" min="0" max="11000" step="50" /><span class="err" id="err-rc-elev"></span></div>
+        </div>
+        <p class="note warn" id="rc-warn" hidden></p>
+      </div>
+      <div class="sheet-foot">
+        <button type="button" class="btn danger" id="rc-del" hidden>Quitar</button>
+        <button type="submit" class="btn-primary" id="rc-submit">Guardar</button>
+      </div>
     </form>
   </dialog>
 

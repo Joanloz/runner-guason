@@ -367,7 +367,7 @@ begin
     if (e->>'type') in ('open', 'session_done', 'session_undone', 'session_feel', 'session_move', 'session_swap',
                         'month_new', 'month_close', 'profile_save', 'mark_add', 'backup_export', 'backup_import',
                         'plan_save', 'plan_delete', 'plan_apply', 'plan_redo', 'plan_start', 'plan_pause', 'plan_resume',
-                        'plan_finish', 'activity_import', 'activity_delete', 'strava_sync') then
+                        'plan_finish', 'activity_import', 'activity_delete', 'strava_sync', 'plan_leg', 'race_save', 'race_delete') then
       insert into app_private.events(user_id, username, type, detail, user_agent, ip, created_at)
       values (u.id, u.username, e->>'type',
               case when jsonb_typeof(e->'detail') = 'object' and octet_length((e->'detail')::text) < 2000 then e->'detail' else '{}'::jsonb end,

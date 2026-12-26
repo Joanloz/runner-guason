@@ -94,7 +94,23 @@
     };
     // Plan en curso: activo, en pausa, finalizado o ninguno.
     const RUN_STATUS = ['active', 'paused', 'finished', 'none'];
-    const defaultRun = () => ({ id: null, planId: null, name: '', status: 'none', startedAt: null, pausedAt: null, finishedAt: null, pauses: [], fresh: false, updatedAt: 0 });
+    const defaultRun = () => ({ id: null, planId: null, name: '', status: 'none', startedAt: null, pausedAt: null, finishedAt: null, pauses: [], fresh: false,
+      races: [], legs: [], pauseReason: null, easeUntil: null, updatedAt: 0 });
+    // Motivos de pausa: lesión y enfermedad vuelven con más cautela que un parón.
+    const PAUSE_REASONS = { injury: 'Lesión', illness: 'Enfermedad', break: 'Parón (viaje, trabajo…)', other: 'Otro motivo' };
+    const SICK = new Set(['injury', 'illness']);
+    function normalizeRace(x) {
+      if (!x || typeof x !== 'object' || !isDateKey(x.date)) return null;
+      const n = (v, a, b) => (v !== null && v !== '' && Number.isFinite(Number(v)) && Number(v) >= a && Number(v) <= b ? Math.round(Number(v) * 10) / 10 : null);
+      return { id: String(x.id || newId()).slice(0, 40), name: typeof x.name === 'string' ? x.name.slice(0, 60) : '', date: x.date,
+        dist: n(x.dist, 1, 250), elev: n(x.elev, 0, 11000), legDone: Boolean(x.legDone) };
+    }
+    function normalizeLeg(x) {
+      if (!x || typeof x !== 'object' || !isDateKey(x.from || '') || !isDateKey(x.to || '')) return null;
+      const num = v => (v == null || !Number.isFinite(Number(v)) ? null : Number(v));
+      return { raceId: String(x.raceId || '').slice(0, 40), name: String(x.name || '').slice(0, 60), from: x.from, to: x.to, done: Number(x.done) || 0, due: Number(x.due) || 0,
+        compliance: num(x.compliance), avgFeel: num(x.avgFeel), sick: Number(x.sick) || 0, phase: PHASES[x.phase] ? x.phase : 'consolidate', drop: Number(x.drop) || 0 };
+    }
     const defaultData = () => ({
       v: DATA_V, profile: clone(DEFAULT_PROFILE), months: {}, marks: [], library: [], deleted: {}, run: defaultRun(), runs: [], activities: [],
       sleep: { date: null, bad: false }, warned: {}, seen: {}, updatedAt: 0
@@ -138,6 +154,7 @@
         done: Boolean(s.done), doneAt: s.doneAt || null, late: Boolean(s.late),
         feel: [1, 2, 3, 4, 5].includes(s.feel) ? s.feel : null, feelAt: s.feelAt || null, feelLate: Boolean(s.feelLate),
         act: typeof s.act === 'string' ? s.act.slice(0, 40) : null, doneBy: s.doneBy === 'act' ? 'act' : null,
+        dplus: Number(s.dplus) > 0 ? Math.round(Number(s.dplus)) : 0, capped: Boolean(s.capped),
         mt: Number(s.mt) || 0
       };
     }
@@ -166,8 +183,13 @@
         id: typeof r.id === 'string' ? r.id.slice(0, 40) : 'run-inicial', planId: typeof r.planId === 'string' ? r.planId.slice(0, 40) : null,
         name: typeof r.name === 'string' ? r.name.slice(0, 60) : '', status: RUN_STATUS.includes(r.status) ? r.status : 'none',
         startedAt: dk(r.startedAt), pausedAt: dk(r.pausedAt), finishedAt: dk(r.finishedAt),
-        pauses: (Array.isArray(r.pauses) ? r.pauses : []).filter(x => x && dk(x.from) && dk(x.to)).map(x => ({ from: x.from, to: x.to })).slice(-50),
-        fresh: Boolean(r.fresh), updatedAt: Number(r.updatedAt) || 0
+        pauses: (Array.isArray(r.pauses) ? r.pauses : []).filter(x => x && dk(x.from) && dk(x.to))
+          .map(x => ({ from: x.from, to: x.to, reason: PAUSE_REASONS[x.reason] ? x.reason : 'other' })).slice(-50),
+        fresh: Boolean(r.fresh),
+        races: (Array.isArray(r.races) ? r.races : []).map(normalizeRace).filter(Boolean).sort((a, b) => a.date.localeCompare(b.date)).slice(-20),
+        legs: (Array.isArray(r.legs) ? r.legs : []).map(normalizeLeg).filter(Boolean).slice(-30),
+        pauseReason: PAUSE_REASONS[r.pauseReason] ? r.pauseReason : null, easeUntil: dk(r.easeUntil),
+        updatedAt: Number(r.updatedAt) || 0
       };
     }
     let raw_seen_active = null;
@@ -188,6 +210,9 @@
       Object.entries(raw.deleted && typeof raw.deleted === 'object' ? raw.deleted : {}).forEach(([k, v]) => { if (Number(v) > old) d.deleted[k] = Number(v); });
       raw_seen_active = raw.seen && typeof raw.seen.activePlan === 'string' ? raw.seen.activePlan : null;
       d.run = normalizeRun(raw.run, d.profile, d.library, d.months);
+      // Datos de antes de las carreras encadenadas: la carrera del perfil pasa a ser la primera.
+      if (!(raw.run && Array.isArray(raw.run.races)) && d.run.status !== 'none' && isDateKey(d.profile.raceDate))
+        d.run.races = [normalizeRace({ id: 'carrera-perfil', ...raceFromProfile(d.profile), legDone: d.profile.raceDate < todayKey() })];
       d.activities = (Array.isArray(raw.activities) ? raw.activities : []).map(normalizeActivity).filter(Boolean)
         .filter(a => !d.deleted[a.id]).sort((a, b) => a.start.localeCompare(b.start)).slice(-1500);
       d.runs = (Array.isArray(raw.runs) ? raw.runs : []).filter(x => x && typeof x === 'object' && isDateKey(x.from || '') && isDateKey(x.to || ''))
@@ -259,13 +284,13 @@
 
     /* ================= Sesiones ================= */
     const hm = min => (min >= 60 ? `${Math.floor(min / 60)}h${min % 60 ? ' ' + pad(min % 60) + '′' : ''}` : `${min}′`);
-    function ctxFor(p, f = 1, w = 1, reload = false) {
+    function ctxFor(p, f = 1, w = 1, reload = false, cap = null) {
       const lv = levelKey(computeLevelIndex(p));
       const cat = CATS[p.category];
       const bmi = p.weight / Math.pow(p.height / 100, 2);
       const ratio = p.elev / p.dist;
       return {
-        p, lv, f, w, q: f * w, reload, cat, ratio,
+        p, lv, f, w, q: f * w, reload, cat, ratio, cap,
         longDplus: clamp(Math.round((p.elev * 0.35) / 50) * 50, 200, 2500),
         vertical: ratio >= 50 ? 'Carrera muy vertical: entrena marcha potente con bastones en las subidas largas.'
           : ratio >= 30 ? 'Desnivel medio-alto: en pendientes de más del 12–15 % alterna carrera y marcha potente.'
@@ -317,20 +342,25 @@
         }
         case 'long': {
           if (p.module === 'road') {
-            const min = clamp(round5(ROAD[p.roadDist].longMin * q), 45, 170);
+            let min = clamp(round5(ROAD[p.roadDist].longMin * q), 45, 170);
+            const capped = c.cap && min > c.cap.longMin;
+            if (capped) min = Math.max(45, c.cap.longMin);
             const finish = !c.reload && (p.roadDist === '21k' || p.roadDist === '42k') && c.w >= 1 ? clamp(round5(min * 0.2), 10, 30) : 0;
             return { type, kind: 'long', load: 'high', icon: 'run', label: 'Tirada larga', title: 'Tirada larga', durMin: min,
               steps: [['Calentamiento', "10′ en {Z1}"], ['Bloque principal', `${hm(min - 10 - finish)} en {Z2}`, true],
                 ...(finish ? [['Final', `${finish}′ en {Z3} a ritmo objetivo`]] : []), ['Avituallamiento', 'Agua cada 20–25′; gel a partir de 75′']],
-              note: 'Llano o con poco desnivel; zapatilla de carrera.' };
+              note: 'Llano o con poco desnivel; zapatilla de carrera.' + (capped ? ' ' + capNote(c.cap) : ''), capped: Boolean(capped) };
           }
           if (p.module === 'opos') return makeSession('fondo', c);
-          const min = clamp(round5(c.cat.longMin * q), 60, 390);
-          const dplus = clamp(Math.round((c.longDplus * q) / 50) * 50, 150, 2800);
+          let min = clamp(round5(c.cat.longMin * q), 60, 390);
+          let dplus = clamp(Math.round((c.longDplus * q) / 50) * 50, 150, 2800);
+          let capped = false;
+          if (c.cap && min > c.cap.longMin) { min = Math.max(60, c.cap.longMin); capped = true; }
+          if (c.cap && dplus > c.cap.dplus) { dplus = Math.max(150, c.cap.dplus); capped = true; }
           return { type, kind: 'long', load: 'high', icon: 'mountain', label: 'Tirada larga', title: 'Tirada larga de montaña', durMin: min,
             steps: [['Calentamiento', "15′ en {Z1}"], ['Bloque principal', c.reload ? `${hm(min - 15)} solo en {Z1}–{Z2}` : `${hm(min - 15)} en {Z2} con repechos en {Z3}`, true],
               ['Desnivel objetivo', `≈ ${dplus} m D+`], ['Avituallamiento', "Cada 35–45′: líquidos e hidratos"]],
-            note: c.reload ? 'Mes de reenganche: tiempo en pie, sin apretar en las subidas.' : c.vertical };
+            note: (c.reload ? 'Mes de reenganche: tiempo en pie, sin apretar en las subidas.' : c.vertical) + (capped ? ' ' + capNote(c.cap) : ''), dplus, capped };
         }
         case 'recovery': {
           const main = clamp(round5(35 * Math.min(q, 1.1)), 25, 45);
@@ -414,7 +444,7 @@
               ['Anota', 'La FC del final de cada bloque y en cuál dejas de poder decir frases: ese es tu umbral (Z4)'], ['Vuelta a la calma', "10′ en {Z1}"]],
             note: 'No es un 5 km a tope: para si notas que no controlas el esfuerzo.' };
         case 'race':
-          return { type, kind: 'race', load: 'high', icon: 'flag', label: 'Carrera', title: p.raceName ? `Día de carrera: ${p.raceName}` : 'Día de carrera / examen', durMin: 0,
+          return { type, kind: 'race', load: 'high', icon: 'flag', label: 'Carrera', title: p.raceName ? `Día de carrera: ${p.raceName}` : p.module === 'opos' ? 'Día del examen' : 'Día de carrera', durMin: 0,
             steps: [['Calentamiento', "10′–15′ en {Z1} + 3 rectas (en ultras basta andar y movilidad)"], ['Salida', 'Los primeros kilómetros más lentos de lo que te pide el cuerpo', true], ['Gestión', 'Sube por FC/RPE, no por ritmo; come y bebe desde el principio']],
             note: 'Nada nuevo el día de la carrera: ni zapatillas, ni geles, ni desayuno.' };
         default:
@@ -456,13 +486,17 @@
     function planTypeFor(dateKey, p, phase, firstWd, mk, hardIdx) {
       const wd = weekdayIdx(dateKey);
       let type = layoutFor(p)[wd];
-      if (isDateKey(p.raceDate)) {
-        const until = diffDays(dateKey, p.raceDate);
-        if (until === 0) return 'race';
-        if (until > 0 && until <= 6) { if (type === 'long' || type === 'fondo') type = 'easy'; else if (QUALITY.has(type)) type = 'activation'; }
-        else if (until < 0 && until >= -3) return until === -1 || type === 'rest' ? 'rest' : 'recovery';
-      }
+      const list = raceList();
+      if (list.some(r => r.date === dateKey)) return 'race';
+      // Recuperación tras la carrera anterior (más días cuanto más larga).
+      const prev = list.filter(r => r.date < dateKey).pop();
+      if (prev) { const after = diffDays(prev.date, dateKey); if (after <= recoveryDays(prev, p)) return after === 1 || type === 'rest' ? 'rest' : 'recovery'; }
+      // Semana de la siguiente carrera: menos volumen y sin series.
+      const next = list.find(r => r.date > dateKey);
+      if (next && diffDays(dateKey, next.date) <= 6) { if (type === 'long' || type === 'fondo') type = 'easy'; else if (QUALITY.has(type)) type = 'activation'; }
       if (type === 'rest') return type;
+      // Vuelta de una lesión o enfermedad corta: unos días sin intensidad ni tirada larga.
+      if (D.run && D.run.easeUntil && dateKey <= D.run.easeUntil && (QUALITY.has(type) || type === 'long')) return 'easy';
       if (phase === 'reload' && QUALITY.has(type)) return hardIdx % 2 === 0 ? 'fartlek' : 'technique';
       return type;
     }
@@ -473,16 +507,18 @@
       const out = [];
       let hardIdx = 0;
       const weeks = Math.ceil((firstWd + daysInMonth(mk)) / 7);
+      const cap = safetyCap(p);
       for (let d = 1; d <= daysInMonth(mk); d++) {
         const k = `${mk}-${pad(d)}`;
         if (fromKey && k < fromKey) continue;
         const wi = Math.floor((firstWd + d - 1) / 7);
-        let type = planTypeFor(k, p, phase, firstWd, mk, hardIdx);
+        const pk = profileFor(k, p); // objetivo: la siguiente carrera registrada
+        let type = planTypeFor(k, pk, phase, firstWd, mk, hardIdx);
         if (QUALITY.has(layoutFor(p)[weekdayIdx(k)])) hardIdx++;
         if (type === 'rest') continue;
         // Simulacro de oposición en la 3.ª semana de los meses normales.
         if (p.module === 'opos' && type === 'speed' && wi === 2 && weeks >= 4 && (phase === 'build' || phase === 'consolidate')) type = 'mock';
-        const c = ctxFor(p, f, weekMult(wi, phase), phase === 'reload');
+        const c = ctxFor(pk, f * taperMult(k, pk), weekMult(wi, phase), phase === 'reload', cap);
         const s = makeSession(type, c);
         s.dur = s.type === 'race' ? '' : s.kind === 'strength' ? `${s.durMin}′` : `≈ ${hm(s.durMin)}`;
         s.fuel = fuelFor(s, c);
@@ -633,6 +669,7 @@
         }
       }
       if (summary) D.seen.pendingSummary = summary;
+      if (closeLegs()) changed = true;
       return changed;
     }
 
@@ -670,7 +707,8 @@
       return removed;
     }
     // Rehace el mes desde «from» con otra fase o nivel; lo anterior y lo hecho no se tocan.
-    function regenMonth(m, prog, from) {
+    function regenMonth(m, prog, from, keepEval = false, keepSeen = false) {
+      const ev = keepEval ? { closed: m.closed, closedAt: m.closedAt, evaluation: m.evaluation } : null;
       const fresh = generateSessions(m.key, D.profile, prog.phase, prog.step, from);
       addStepTest(fresh, prog);
       const keep = m.sessions.filter(s => s.date < from || s.done || s.feel);
@@ -683,7 +721,8 @@
         redoneAt: Date.now(), planName: runName()
       });
       if (prog.basedOn) m.basedOn = prog.basedOn;
-      delete D.seen[`ok:${m.key}`];
+      if (ev) Object.assign(m, ev);
+      if (!keepSeen) delete D.seen[`ok:${m.key}`]; // los reajustes por carreras avisan aparte, sin volver a abrir el resumen
       return fresh.length;
     }
     // Sesiones del plan en curso (o de uno ya terminado) hasta «upTo».
@@ -705,7 +744,8 @@
     function finishRun(reason = 'finished') {
       const T = todayKey(), r = D.run;
       if (!runOpen()) return null;
-      if (r.status === 'paused' && r.pausedAt && r.pausedAt < T) r.pauses.push({ from: r.pausedAt, to: addDays(T, -1) });
+      if (r.status === 'paused' && r.pausedAt && r.pausedAt < T) r.pauses.push({ from: r.pausedAt, to: addDays(T, -1), reason: r.pauseReason || 'other' });
+      r.pauseReason = null;
       clearPendingFrom(T);
       const m = D.months[monthOf(T)];
       if (m && !m.closed) closeMonth(m, T);
@@ -724,6 +764,7 @@
       if (pl) applyGoal(pl);
       clearPendingFrom(T);
       D.run = { ...defaultRun(), id: newId(), planId: pl ? pl.id : null, name: pl ? pl.name : '', status: 'active', startedAt: startKey, fresh: true, updatedAt: Date.now() };
+      if (isDateKey(D.profile.raceDate) && D.profile.raceDate >= startKey) D.run.races = [normalizeRace({ ...raceFromProfile(D.profile) })];
       D.seen.activePlan = pl ? pl.id : null;
       const K = monthOf(T);
       if (monthOf(startKey) === K) {
@@ -734,43 +775,226 @@
       ensureMonths();
       logEvent('plan_start', { name: D.run.name, start: startKey });
     }
-    function pauseRun() {
+    function pauseRun(reason = 'other') {
       const T = todayKey();
       if (D.run.status !== 'active') return 0;
       const n = clearPendingFrom(T);
-      Object.assign(D.run, { status: 'paused', pausedAt: T, updatedAt: Date.now() });
-      logEvent('plan_pause', { name: runName() });
+      Object.assign(D.run, { status: 'paused', pausedAt: T, pauseReason: PAUSE_REASONS[reason] ? reason : 'other', updatedAt: Date.now() });
+      logEvent('plan_pause', { name: runName(), reason: D.run.pauseReason });
       return n;
     }
-    // Al retomar: pausas cortas siguen igual; desde 14 días, reenganche (−25 % de volumen).
+    // Al retomar se cruza la pausa (días y motivo) con lo hecho antes de parar:
+    //  · lesión o enfermedad desde 5 días, cualquier pausa desde 14, o venir de un mal mes → reenganche;
+    //  · lesión o enfermedad corta → unos días sin intensidad ni tirada larga.
     function resumeRun() {
       const T = todayKey(), r = D.run;
       if (r.status !== 'paused') return null;
       const from = r.pausedAt || T, len = Math.max(0, diffDays(from, T));
-      if (len > 0) r.pauses.push({ from, to: addDays(T, -1) });
-      Object.assign(r, { status: 'active', pausedAt: null, updatedAt: Date.now() });
-      const long = len >= 14;
-      const why = `Vuelves tras ${len} días de pausa: reenganche con un 25 % menos de volumen, más base en Z1–Z2 y técnica en lugar de series.`;
+      const reason = r.pauseReason || 'other', sick = SICK.has(reason);
+      const pre = legStats(addDays(from, -28), from);
+      const weak = (pre.compliance != null && pre.compliance < 0.45) || (pre.avgFeel != null && pre.avgFeel <= 2.2);
+      const reload = len >= 14 || (sick && len >= 5) || (len >= 5 && weak);
+      const drop = reload ? ((sick && len >= 21) || len >= 35 ? 2 : 1) : 0;
+      if (len > 0) r.pauses.push({ from, to: addDays(T, -1), reason });
+      Object.assign(r, { status: 'active', pausedAt: null, pauseReason: null, easeUntil: !reload && sick && len >= 2 ? addDays(T, Math.min(len, 7) - 1) : null, updatedAt: Date.now() });
+      const what = { injury: 'la lesión', illness: 'la enfermedad', break: 'el parón', other: 'la pausa' }[reason];
+      const why = [`Vuelves tras ${len} ${len === 1 ? 'día' : 'días'} de ${PAUSE_REASONS[reason].toLowerCase().replace(/ \(.*\)/, '')}.`];
+      if (weak && reload) why.push(`Antes de parar ya llevabas un ${pre.compliance == null ? 'mes flojo' : `${pct(pre.compliance)} de cumplimiento`}${pre.avgFeel != null && pre.avgFeel <= 2.2 ? ' con malas sensaciones' : ''}.`);
+      if (reload) why.push(`Reenganche${drop > 1 ? ' con dos escalones menos' : ''}: menos volumen y desnivel, más base en Z1–Z2 y técnica en lugar de series. La tirada larga empieza por lo prudente y sube poco a poco.`);
+      else if (r.easeUntil) why.push(`Hasta el ${fmtDate(r.easeUntil)}, sin series ni tirada larga: rodajes suaves para comprobar que ${what} está superada.`);
       const K = monthOf(T), keys = Object.keys(D.months).sort(), last = keys[keys.length - 1];
       if (r.startedAt && r.startedAt > T) { /* aún no había empezado */ }
-      else if (!last) createMonth(K, { phase: long ? 'reload' : 'start', step: startStep(D.profile) }, T);
+      else if (!last) createMonth(K, { phase: reload ? 'reload' : 'start', step: startStep(D.profile) }, T);
       else if (last < K) {
         const lm = D.months[last];
         if (!lm.closed) closeMonth(lm, minKey(addDays(lastDayKey(last), 1), from));
         let gap = 0;
         for (let mk = nextMonth(last); mk < K; mk = nextMonth(mk)) gap++;
         const prog = nextProg(lm, gap);
-        if (long && prog.phase !== 'reload') { prog.phase = 'reload'; prog.step = Math.max(0, lm.step - 1); }
-        if (long) prog.basedOn.reasons.push(why);
+        if (reload) { prog.phase = 'reload'; prog.step = Math.max(0, lm.step - drop); }
+        if (reload || r.easeUntil) prog.basedOn.reasons.push(...why);
         createMonth(K, prog, T);
       } else {
         const m = D.months[K];
-        regenMonth(m, long ? { phase: 'reload', step: Math.max(0, m.step - 1), basedOn: { key: prevMonth(K), decision: 'reload', title: 'Vuelta de la pausa', reasons: [why], stats: null } }
+        regenMonth(m, reload ? { phase: 'reload', step: Math.max(0, m.step - drop), basedOn: { key: prevMonth(K), decision: 'reload', title: 'Vuelta de la pausa', reasons: why, stats: null } }
           : { phase: m.phase, step: m.step, noTest: true }, T);
       }
       ensureMonths();
-      logEvent('plan_resume', { name: runName(), days: len });
-      return { days: len, reload: long };
+      if (reload || r.easeUntil) D.seen.notice = { id: newId(), kind: 'resume', at: T, title: 'Plan readaptado a tu vuelta', text: why.join(' ') };
+      logEvent('plan_resume', { name: runName(), days: len, reason, reload, drop });
+      return { days: len, reload, reason, drop, ease: r.easeUntil };
+    }
+
+    /* ================= Carreras de la temporada (encadenadas) =================
+       El plan apunta siempre a la siguiente carrera registrada. Al pasar una,
+       se cierra su tramo y se recalcula el siguiente según lo hecho de verdad. */
+    const raceList = () => (D && D.run && D.run.races && D.run.races.length ? D.run.races
+      : D && isDateKey(D.profile.raceDate) ? [{ id: 'perfil', ...raceFromProfile(D.profile) }] : []);
+    function raceFromProfile(p) {
+      return { name: p.raceName || '', date: p.raceDate, dist: p.module === 'trail' ? p.dist : p.module === 'road' ? ROAD[p.roadDist].km : null, elev: p.module === 'trail' ? p.elev : null };
+    }
+    const nearestRoad = km => Object.keys(ROAD).reduce((a, k) => (Math.abs(ROAD[k].km - km) < Math.abs(ROAD[a].km - km) ? k : a), '10k');
+    // Lo que cambia del perfil para preparar esa carrera.
+    function raceGoal(r, p) {
+      const o = { raceName: r.name || '', raceDate: r.date };
+      if (p.module === 'trail' && r.dist) {
+        o.dist = clamp(Math.round(r.dist / 5) * 5, 10, 170); o.category = categoryForDist(o.dist);
+        if (r.elev != null) o.elev = clamp(Math.round(r.elev / 100) * 100, 300, 11000);
+      }
+      if (p.module === 'road' && r.dist) o.roadDist = nearestRoad(r.dist);
+      return o;
+    }
+    const isLongRace = (r, p) => (p.module === 'trail' ? (r.dist || p.dist) >= 42 || (r.elev || 0) >= 2500 : p.module === 'road' ? (r.dist || 0) >= 30 : false);
+    function recoveryDays(r, p) {
+      if (p.module === 'opos') return 1;
+      const km = r.dist || (p.module === 'trail' ? p.dist : ROAD[p.roadDist].km);
+      return p.module === 'trail' ? (km >= 60 ? 6 : km >= 30 ? 4 : 3) : (km >= 30 ? 6 : km >= 15 ? 4 : 2);
+    }
+    // Descarga previa: en carreras largas, la penúltima semana ya baja un 20 %.
+    function taperMult(k, p) {
+      const next = raceList().find(r => r.date > k);
+      if (!next) return 1;
+      const until = diffDays(k, next.date);
+      return until <= 6 ? 0.85 : until <= 13 && isLongRace(next, p) ? 0.8 : 1;
+    }
+    function profileFor(k, p = D.profile) {
+      const list = raceList();
+      if (!D.run || !D.run.races || !D.run.races.length) return p;
+      const target = list.find(r => r.date >= k) || list[list.length - 1];
+      return { ...p, ...raceGoal(target, p) };
+    }
+    // El perfil refleja siempre el objetivo de la siguiente carrera.
+    function syncGoal() {
+      const races = D.run.races || [];
+      if (!races.length) return;
+      const next = races.find(r => r.date >= todayKey());
+      if (next) Object.assign(D.profile, raceGoal(next, D.profile)); else Object.assign(D.profile, { raceName: '', raceDate: '' });
+    }
+
+    // Tope de seguridad de la tirada larga: como mucho un 20 % (tiempo) y un 25 % (D+)
+    // por encima de lo más largo hecho en las últimas 6 semanas (ticks y actividades del reloj).
+    function sessionDplus(s) {
+      if (s.dplus) return s.dplus;
+      const st = (s.steps || []).find(x => x[0] === 'Desnivel objetivo');
+      const m = st && String(st[1]).match(/([\d.]+)\s*m/);
+      return m ? Number(m[1].replace(/\./g, '')) || 0 : 0;
+    }
+    function sickDays(from, to) {
+      const r = D.run, list = [...(r.pauses || [])];
+      if (r.status === 'paused' && r.pausedAt) list.push({ from: r.pausedAt, to: addDays(todayKey(), -1), reason: r.pauseReason || 'other' });
+      return list.filter(x => SICK.has(x.reason)).reduce((a, x) => {
+        const f = x.from > from ? x.from : from, t = x.to < addDays(to, -1) ? x.to : addDays(to, -1);
+        return a + (t >= f ? diffDays(f, t) + 1 : 0);
+      }, 0);
+    }
+    function safetyCap(p, ref = todayKey()) {
+      if (p.module === 'opos') return null;
+      const from = addDays(ref, -42);
+      let longMin = 0, dplus = 0;
+      Object.values(D.months).forEach(m => m.sessions.forEach(s => {
+        if (s.done && s.kind === 'long' && s.date >= from && s.date < ref) { longMin = Math.max(longMin, s.durMin); dplus = Math.max(dplus, sessionDplus(s)); }
+      }));
+      (D.activities || []).forEach(a => {
+        if (a.date >= from && a.date < ref && RUN_SPORTS.has(a.sport)) { longMin = Math.max(longMin, Math.round(a.durSec / 60)); dplus = Math.max(dplus, a.ascM || 0); }
+      });
+      const lv = levelKey(computeLevelIndex(p));
+      // Tras una lesión o enfermedad reciente, el punto de partida también baja.
+      const k = sickDays(addDays(ref, -28), ref) >= 3 ? 0.75 : 1;
+      const floorMin = (p.module === 'road' ? { base: 60, intermedio: 75, alto: 90 } : { base: 90, intermedio: 120, alto: 150 })[lv] * k;
+      const floorD = { base: 500, intermedio: 800, alto: 1100 }[lv] * k;
+      return { longMin: Math.max(round5(floorMin), round5(longMin * 1.2)), dplus: Math.max(Math.round(floorD / 50) * 50, Math.round(dplus * 1.25 / 50) * 50), baseMin: longMin, baseD: dplus };
+    }
+    const capNote = cap => (cap.baseMin
+      ? `Tope de seguridad: tu salida más larga de las últimas 6 semanas fue de ${hm(cap.baseMin)}${cap.baseD ? ` y +${cap.baseD} m` : ''}; no se sube más de un 20 % de golpe (con un mínimo prudente según tu nivel).`
+      : 'Tope de seguridad: aún no hay tiradas largas hechas en las últimas 6 semanas, así que se empieza por una distancia prudente.');
+
+    // Balance de un tramo [from, to): ticks, sensaciones y días de lesión o enfermedad.
+    function legStats(from, to) {
+      const list = Object.values(D.months).flatMap(m => m.sessions).filter(s => s.date >= from && s.date < to && s.kind !== 'race');
+      const done = list.filter(s => s.done).length, feels = list.filter(s => s.feel);
+      return {
+        due: list.length, done, compliance: list.length ? Math.min(1, done / list.length) : null,
+        avgFeel: feels.length ? feels.reduce((a, s) => a + s.feel, 0) / feels.length : null, feels: feels.length, sick: sickDays(from, to)
+      };
+    }
+    function legDecision(st, next) {
+      const c = st.compliance, f = st.avgFeel, reasons = [];
+      reasons.push(c == null ? 'No había entrenos que evaluar en el tramo anterior.' : `Tramo anterior: ${st.done} de ${st.due} sesiones (${pct(c)})${f == null ? '' : `, sensación media ${feelWord(f)}`}.`);
+      if (st.sick) reasons.push(`${st.sick} ${st.sick === 1 ? 'día' : 'días'} de lesión o enfermedad.`);
+      let phase = 'consolidate', drop = 0;
+      if (st.sick >= 7 || (c != null && c < 0.45) || (f != null && f <= 2.2)) {
+        phase = 'reload'; drop = st.sick >= 14 || (c != null && c < 0.3) ? 2 : 1;
+        reasons.push('Volvemos con un reenganche: menos volumen y desnivel, y técnica en lugar de series.');
+      } else if (st.sick >= 3 || (c != null && c < 0.7) || (f != null && f < 3)) {
+        drop = 1; reasons.push('Bajamos un escalón de carga para asentar la base antes de volver a subir.');
+      } else reasons.push('Buen tramo: se mantiene el nivel y se sube poco a poco, sin saltos tras la carrera.');
+      if (next) reasons.push(`La tirada larga no subirá más de un 20 % sobre lo que ya has hecho, aunque «${next.name || 'la siguiente carrera'}» sea más exigente.`);
+      return { phase, drop, reasons };
+    }
+    // Se llama al abrir la app: cierra los tramos de las carreras ya pasadas.
+    function closeLegs() {
+      const r = D.run, T = todayKey();
+      if (r.status !== 'active' || !r.races.length) return null;
+      const passed = r.races.filter(x => !x.legDone && x.date < T && (!r.startedAt || x.date >= r.startedAt));
+      if (!passed.length) return null;
+      let dec = null, last = null;
+      passed.forEach(race => {
+        const prevLeg = r.legs[r.legs.length - 1];
+        const from = prevLeg && prevLeg.to > (r.startedAt || '') ? addDays(prevLeg.to, 1) : r.startedAt || addDays(race.date, -56);
+        const st = legStats(from, race.date);
+        const next = r.races.find(x => x.date > race.date);
+        dec = legDecision(st, next);
+        race.legDone = true;
+        r.legs.push({ raceId: race.id, name: race.name, from, to: race.date, done: st.done, due: st.due, compliance: st.compliance, avgFeel: st.avgFeel, sick: st.sick, phase: dec.phase, drop: dec.drop });
+        last = { race, next, st, dec };
+        logEvent('plan_leg', { race: race.name, compliance: st.compliance == null ? null : Math.round(st.compliance * 100), phase: dec.phase, drop: dec.drop });
+      });
+      r.updatedAt = Date.now();
+      syncGoal();
+      const cur = D.months[monthOf(T)];
+      const step = Math.max(0, (cur ? cur.step : startStep(D.profile)) - dec.drop);
+      const from = addDays(last.race.date, 1) > T ? addDays(last.race.date, 1) : T;
+      refreshFrom(from, { phase: dec.phase, step, noTest: true });
+      D.seen.notice = {
+        id: newId(), kind: 'leg', at: T,
+        title: last.next ? `Nuevo tramo hacia «${last.next.name || 'tu siguiente carrera'}»` : 'Temporada sin más carreras',
+        text: [...dec.reasons, ...(last.next ? [] : ['No hay más carreras registradas: el plan sigue en mantenimiento. Añade la próxima cuando la tengas.'])].join(' ')
+      };
+      return last;
+    }
+    // Rehace lo pendiente desde «from» en los meses ya generados (sin tocar lo hecho).
+    function refreshFrom(from, prog = null) {
+      if (D.run.status !== 'active') return 0;
+      let n = 0;
+      Object.keys(D.months).sort().forEach(k => {
+        if (k < monthOf(from)) return;
+        const m = D.months[k], start = from > `${k}-01` ? from : `${k}-01`;
+        n += regenMonth(m, prog || { phase: m.phase, step: m.step, noTest: true }, start, m.closed, true);
+      });
+      return n;
+    }
+    // Alta, cambio o baja de una carrera: reajusta lo pendiente desde mañana (o hoy si es hoy).
+    function saveRace(x) {
+      const r = D.run, race = normalizeRace(x);
+      if (!race) return 0;
+      const old = r.races.find(y => y.id === race.id);
+      r.races = r.races.filter(y => y.id !== race.id).concat(race).sort((a, b) => a.date.localeCompare(b.date));
+      r.updatedAt = Date.now();
+      syncGoal();
+      logEvent('race_save', { date: race.date, dist: race.dist, new: !old });
+      const T = todayKey(), first = [race.date, old && old.date].filter(Boolean).sort()[0];
+      return refreshFrom(first === T ? T : addDays(T, 1));
+    }
+    function deleteRace(id) {
+      const r = D.run, race = r.races.find(y => y.id === id);
+      if (!race) return 0;
+      r.races = r.races.filter(y => y.id !== id);
+      r.updatedAt = Date.now();
+      if (!r.races.length) Object.assign(D.profile, { raceName: '', raceDate: '' });
+      syncGoal();
+      logEvent('race_delete', { date: race.date });
+      const T = todayKey();
+      return refreshFrom(race.date === T ? T : addDays(T, 1));
     }
 
     /* ================= Mezcla entre dispositivos ================= */

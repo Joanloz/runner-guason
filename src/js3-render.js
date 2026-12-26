@@ -125,6 +125,22 @@
       const future = r.startedAt && r.startedAt > T;
       const cd = countdown(D.profile.raceDate);
       const dayN = r.startedAt && !future ? diffDays(r.startedAt, T) + 1 : 0;
+      const opos = D.profile.module === 'opos', nextRace = r.races.find(x => x.date >= T);
+      const n = D.seen.notice;
+      const notice = n ? `<div class="note plan-notice">${icon('info')}<span><b>${esc(n.title)}</b> ${esc(n.text)}</span>
+        <button type="button" class="icon-btn" data-run="notice-ok" aria-label="Entendido">${icon('x')}</button></div>` : '';
+      const raceLine = x => [x.dist ? `${x.dist.toLocaleString('es-ES')} km` : '', x.elev && !opos && D.profile.module === 'trail' ? `+${x.elev.toLocaleString('es-ES')} m` : ''].filter(Boolean).join(' · ');
+      const races = `<div class="races">
+        <div class="races-h"><span class="section-t">${opos ? 'Exámenes' : 'Carreras de la temporada'}</span>
+          <button type="button" class="link-btn" data-run="race-add">${icon('plus')} Añadir</button></div>
+        ${r.races.length ? `<ul class="race-list">${r.races.map(x => {
+          const past = x.date < T, leg = r.legs.find(l => l.raceId === x.id), isNext = nextRace && x.id === nextRace.id, days = diffDays(T, x.date);
+          const right = isNext ? (days === 0 ? 'hoy' : `en ${days} ${days === 1 ? 'día' : 'días'}`) : past ? (leg && leg.compliance != null ? `tramo ${pct(leg.compliance)}` : 'hecha') : '';
+          return `<li class="${past ? 'past' : ''}${isNext ? ' next' : ''}"><button type="button" data-race="${esc(x.id)}"${past ? ' disabled' : ''}>
+            ${icon(past ? 'check' : 'flag')}<span class="rl-main"><b>${esc(x.name || (opos ? 'Examen' : 'Carrera'))}</b><span>${esc(cap(fmtDayShort(x.date)))}${raceLine(x) ? ` · ${esc(raceLine(x))}` : ''}</span></span>
+            ${right ? `<span class="rl-right">${esc(right)}</span>` : ''}</button></li>`;
+        }).join('')}</ul>` : `<p class="hint" style="margin:4px 0 0">${opos ? 'Añade la fecha del examen para afinar la última semana.' : 'Añade una o varias carreras: el plan se enfoca en la más próxima y, al pasarla, encadena con la siguiente.'}</p>`}
+      </div>`;
       card.innerHTML = `
         <div class="run-head">
           <div style="min-width:0">
@@ -134,15 +150,17 @@
           </div>
           ${cd && !cd.past ? `<div class="countdown"><b class="num">${cd.big}</b><span>${cd.small}</span></div>` : ''}
         </div>
-        ${paused ? `<p class="note warn">${icon('pause')}<span>En pausa ${r.pausedAt === T ? 'desde hoy' : `desde el ${esc(fmtDate(r.pausedAt))} (${diffDays(r.pausedAt, T)} ${diffDays(r.pausedAt, T) === 1 ? 'día' : 'días'})`}. No se programan entrenos y no cuentan como no realizados.${diffDays(r.pausedAt, T) >= 14 ? ' Al retomar empezarás con un reenganche más suave.' : ''}</span></p>` : ''}
+        ${notice}
+        ${paused ? `<p class="note warn">${icon('pause')}<span>${r.pauseReason && r.pauseReason !== 'other' ? `${esc(PAUSE_REASONS[r.pauseReason].replace(/ \(.*\)/, ''))} · en pausa` : 'En pausa'} ${r.pausedAt === T ? 'desde hoy' : `desde el ${esc(fmtDate(r.pausedAt))} (${diffDays(r.pausedAt, T)} ${diffDays(r.pausedAt, T) === 1 ? 'día' : 'días'})`}. No se programan entrenos y no cuentan como no realizados. Al retomar, el plan se readapta según los días parados y cómo ibas antes.</span></p>` : ''}
         ${future ? `<p class="note">${icon('info')}<span>Hasta el ${esc(fmtDate(r.startedAt))} no hay entrenos programados.</span></p>` : ''}
         <div class="kpis">
           <div class="kpi"><b>${st.done}/${st.due}</b><span>sesiones hechas</span></div>
           <div class="kpi"><b>${st.compliance == null ? '—' : pct(st.compliance)}</b><span>cumplimiento</span></div>
           <div class="kpi"><b>${st.pausedDays}</b><span>días en pausa</span></div>
         </div>
+        ${races}
         <div class="btn-row" style="margin-top:12px">
-          ${paused ? `<button type="button" class="btn primary" data-run="resume">${icon('play')} Retomar</button>` : `<button type="button" class="btn" data-run="pause"${future ? ' disabled' : ''}>${icon('pause')} Pausar</button>`}
+          ${paused ? `<button type="button" class="btn primary" data-run="resume">${icon('play')} Retomar</button>` : `<button type="button" class="btn" data-run="pause"${future ? ' disabled' : ''}>${icon('pause')} Lesión / parón</button>`}
           <button type="button" class="btn danger" data-run="finish">${icon('stop')} Finalizar</button>
           ${pl ? `<button type="button" class="btn" data-run="edit">${icon('edit')} Editar</button>` : ''}
         </div>`;

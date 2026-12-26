@@ -58,5 +58,24 @@
     .strava-row .btn { min-height: 38px; text-transform: none; letter-spacing: 0; }
     .strava-box .link-btn { justify-self: start; padding: 2px 0; }
     .strava-link { color: #fc4c02; font-weight: 700; text-decoration: none; }
+    /* Carreras de la temporada */
+    .races { margin-top: 14px; }
+    .races-h { display: flex; align-items: center; justify-content: space-between; }
+    .races-h .link-btn .icon { width: 14px; height: 14px; vertical-align: -2px; }
+    .race-list { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 6px; }
+    .race-list button { width: 100%; display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface-3); color: var(--text); text-align: left; font: inherit; }
+    .race-list button > .icon { flex: none; width: 18px; height: 18px; color: var(--muted); }
+    .race-list .next button { border-color: var(--brand); background: var(--brand-soft); }
+    .race-list .next button > .icon { color: var(--brand-2); }
+    .race-list .past button { opacity: .6; }
+    .race-list .past button > .icon { color: var(--ok); }
+    .rl-main { display: grid; gap: 1px; min-width: 0; flex: 1; }
+    .rl-main b { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .rl-main span { font-size: 12px; color: var(--muted); }
+    .rl-right { flex: none; font-size: 12px; font-weight: 800; color: var(--brand-2); }
+    .plan-notice { position: relative; padding-right: 44px; }
+    .plan-notice .icon-btn { position: absolute; top: 4px; right: 4px; width: 36px; height: 36px; min-height: 0; }
+    #race-dialog .sheet-foot { display: flex; gap: 8px; }
+    #race-dialog .sheet-foot .btn-primary { flex: 1; }
   </style>
 </head>

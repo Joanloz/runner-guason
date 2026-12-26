@@ -88,7 +88,7 @@
         if (!setError($('trail-elev'), 'err-trail-elev', el.ok ? '' : 'Entre 300 y 11.000 m')) ok = false; else elev = Math.round(el.v / 100) * 100;
       }
       const raceDate = $('race-date').value;
-      if (!setError($('race-date'), 'err-race-date', !raceDate || isDateKey(raceDate) ? '' : 'Fecha no válida')) ok = false;
+      if (!setError($('race-date'), 'err-race-date', !raceDate || isDateKey(raceDate) ? (raceDate && raceDate < todayKey() && raceDate !== D.profile.raceDate ? 'La fecha ya ha pasado' : '') : 'Fecha no válida')) ok = false;
       $('form-error').hidden = ok;
       if (!ok) { const f = document.querySelector('#profile-form [aria-invalid="true"]'); if (f) f.focus(); return; }
 
@@ -114,17 +114,25 @@
         onboarded: true, updatedAt: Date.now()
       });
       logEvent('profile_save', { module: p.module, days: p.days, first });
-      let redone = 0;
+      let redone = 0, raced = 0;
       if (first) {
         D.run = { ...defaultRun(), id: newId(), name: '', status: 'active', startedAt: todayKey(), updatedAt: Date.now() };
+        if (raceDate && raceDate >= todayKey()) D.run.races = [normalizeRace(raceFromProfile(p))];
         ensureMonths();
+      } else if (runOpen()) {
+        // Los campos de carrera del perfil son la próxima carrera de la temporada.
+        const next = D.run.races.find(x => x.date >= todayKey());
+        if (raceDate && raceDate >= todayKey()) raced = saveRace({ id: next ? next.id : newId(), ...raceFromProfile(p), legDone: false });
+        else if (!raceDate && next) raced = deleteRace(next.id);
+      }
+      if (first) {
       } else if ($('redo-now').checked && curMonth() && D.run.status === 'active') redone = redoFromTomorrow(monthOf(todayKey()));
       save();
       $('profile-dialog').close();
       rerender();
       route();
       if (first) showToast(`Plan de ${fmtMonth(monthOf(todayKey()))} generado y congelado`);
-      else showToast(redone ? `Perfil guardado · ${redone} entrenos rehechos desde mañana` : 'Perfil guardado · se aplicará el mes que viene');
+      else showToast(redone ? `Perfil guardado · ${redone} entrenos rehechos desde mañana` : raced ? 'Perfil guardado · entrenos ajustados a la carrera desde mañana' : 'Perfil guardado · se aplicará el mes que viene');
     }
 
     /* ================= Marcas ================= */
@@ -461,16 +469,74 @@
     }
 
     /* ================= Plan en curso: pausar, retomar, finalizar ================= */
-    async function doPause() {
-      if (!await confirmDialog('¿Pausar el plan?', 'Se quitan los entrenos pendientes desde hoy y los días de pausa no cuentan como no realizados. Al retomar se vuelven a programar; si la pausa dura 14 días o más, empezarás con un reenganche más suave.', 'Pausar', false)) return;
-      pauseRun(); save(); rerender();
-      showToast('Plan en pausa');
+    function doPause() {
+      setRadio('pauseReason', 'injury');
+      $('pause-dialog').showModal();
+    }
+    function submitPause(e) {
+      e.preventDefault();
+      const reason = radio('pauseReason') || 'other';
+      pauseRun(reason); save(); rerender();
+      $('pause-dialog').close();
+      showToast(`Plan en pausa · ${PAUSE_REASONS[reason].replace(/ \(.*\)/, '').toLowerCase()}`);
     }
     function doResume() {
       const r = resumeRun();
       if (!r) return;
       save(); rerender();
-      showToast(r.reload ? `Plan retomado tras ${r.days} días · empiezas con reenganche` : 'Plan retomado: entrenos programados desde hoy');
+      showToast(r.reload ? `Plan retomado tras ${r.days} días · empiezas con reenganche` : r.ease ? 'Plan retomado · unos días sin series ni tirada larga' : 'Plan retomado: entrenos programados desde hoy');
+    }
+
+    /* ================= Carreras de la temporada ================= */
+    let raceEdit = null;
+    function openRace(id) {
+      const x = id ? D.run.races.find(y => y.id === id) : null;
+      const p = D.profile, opos = p.module === 'opos';
+      raceEdit = x ? x.id : null;
+      $('rc-h').textContent = x ? (opos ? 'Editar examen' : 'Editar carrera') : (opos ? 'Añadir examen' : 'Añadir carrera');
+      $('rc-name').value = x ? x.name : '';
+      $('rc-date').value = x ? x.date : '';
+      $('rc-dist').value = x && x.dist ? x.dist : '';
+      $('rc-elev').value = x && x.elev != null ? x.elev : '';
+      $('rc-sizes').hidden = opos;
+      $('rc-elev-f').hidden = p.module !== 'trail';
+      $('rc-del').hidden = !x;
+      $('rc-warn').hidden = true;
+      ['rc-date', 'rc-dist', 'rc-elev'].forEach(f => setError($(f), `err-${f}`, ''));
+      $('race-dialog').showModal();
+    }
+    function raceWarn() {
+      const d = $('rc-date').value, w = $('rc-warn');
+      if (!isDateKey(d)) { w.hidden = true; return; }
+      const near = D.run.races.filter(y => y.id !== raceEdit && Math.abs(diffDays(y.date, d)) < 21 && y.date !== d);
+      w.hidden = !near.length;
+      if (near.length) w.innerHTML = `${icon('alert')}<span>Muy cerca de «${esc(near[0].name || 'otra carrera')}» (${Math.abs(diffDays(near[0].date, d))} días): entre medias solo habrá recuperación y descarga, sin progresión.</span>`;
+    }
+    function submitRace(e) {
+      e.preventDefault();
+      const T = todayKey(), p = D.profile, d = $('rc-date').value;
+      let ok = setError($('rc-date'), 'err-rc-date', !isDateKey(d) ? 'Elige la fecha' : d < T ? 'La fecha ya ha pasado' : D.run.races.some(y => y.id !== raceEdit && y.date === d) ? 'Ya hay una carrera ese día' : '');
+      let dist = null, elev = null;
+      if (p.module !== 'opos') {
+        const dv = $('rc-dist').value.replace(',', '.');
+        if (dv !== '') { dist = Number(dv); if (!setError($('rc-dist'), 'err-rc-dist', dist >= 1 && dist <= 250 ? '' : 'Entre 1 y 250 km')) ok = false; }
+        else setError($('rc-dist'), 'err-rc-dist', '');
+        if (p.module === 'trail' && $('rc-elev').value !== '') { elev = Number($('rc-elev').value); if (!setError($('rc-elev'), 'err-rc-elev', elev >= 0 && elev <= 11000 ? '' : 'Entre 0 y 11.000 m')) ok = false; }
+      }
+      if (!ok) return;
+      const prev = raceEdit ? D.run.races.find(y => y.id === raceEdit) : null;
+      const n = saveRace({ id: raceEdit || newId(), name: $('rc-name').value.trim(), date: d, dist, elev, legDone: false });
+      save(); rerender();
+      $('race-dialog').close();
+      showToast(`${prev ? 'Carrera guardada' : 'Carrera añadida'}${n ? ' · entrenos ajustados desde mañana' : ''}`);
+    }
+    async function removeRace() {
+      const x = D.run.races.find(y => y.id === raceEdit);
+      if (!x) return;
+      $('race-dialog').close();
+      if (!await confirmDialog('¿Quitar la carrera?', `«${x.name || 'Carrera'}» del ${fmtDate(x.date)} deja de contar en el plan. Lo pendiente se reajusta desde mañana.`, 'Quitar')) return;
+      deleteRace(x.id); save(); rerender();
+      showToast('Carrera quitada');
     }
     async function doFinish() {
       if (!await confirmDialog('¿Finalizar el plan?', `«${runName()}» pasa al historial. Se quitan los entrenos pendientes desde hoy; lo ya hecho se conserva en el calendario y en el progreso.`, 'Finalizar')) return;

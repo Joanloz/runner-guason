@@ -380,10 +380,17 @@
       const b = e.target.closest('[data-run]');
       if (!b) return;
       if (b.dataset.run === 'pause') doPause();
+      else if (b.dataset.run === 'race-add') openRace(null);
+      else if (b.dataset.run === 'notice-ok') { delete D.seen.notice; save(); rerender(); }
       else if (b.dataset.run === 'resume') doResume();
       else if (b.dataset.run === 'finish') doFinish();
       else if (b.dataset.run === 'edit') location.hash = `#disenar/${encodeURIComponent(D.run.planId)}`;
     });
+    $('run-card').addEventListener('click', e => { const b = e.target.closest('[data-race]'); if (b && !b.disabled) openRace(b.dataset.race); });
+    $('pause-form').addEventListener('submit', submitPause);
+    $('race-form').addEventListener('submit', submitRace);
+    $('rc-date').addEventListener('input', raceWarn);
+    $('rc-del').addEventListener('click', removeRace);
 
     // Actividades del reloj
     $('act-add').addEventListener('click', () => $('act-file').click());
