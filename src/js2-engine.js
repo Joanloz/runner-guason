@@ -34,7 +34,15 @@
       start:       { name: 'Inicio',        icon: 'flag' },
       build:       { name: 'Progresión',    icon: 'chart' },
       consolidate: { name: 'Consolidación', icon: 'target' },
-      reload:      { name: 'Reenganche',    icon: 'leaf' }
+      reload:      { name: 'Reenganche',    icon: 'leaf' },
+      plan:        { name: 'Previsto',      icon: 'calendar' }
+    };
+    // Fases del plan completo hasta la carrera (semana a semana).
+    const MACRO = {
+      base:        { name: 'Base',        tip: 'Volumen suave en Z1–Z2, técnica y fuerza; la calidad es corta y controlada.' },
+      desarrollo:  { name: 'Desarrollo',  tip: 'Sube el volumen poco a poco y entran las series del plan.' },
+      especifico:  { name: 'Específico',  tip: 'Las sesiones se parecen a la carrera: ritmo, desnivel y tirada larga más larga.' },
+      afinamiento: { name: 'Afinamiento', tip: 'Menos volumen y la misma chispa para llegar fresco a la carrera.' }
     };
     const LEVEL_LABEL = { alto: 'Perfil Alto', intermedio: 'Perfil Intermedio', base: 'Perfil Base' };
 
@@ -90,8 +98,15 @@
       onboarded: false, age: 38, height: 176, weight: 72, hrMax: null, days: 4, zoneMethod: 'hr',
       prs: { k1: '', k5: '', k10: '', k21: '', k42: '' },
       module: 'trail', category: 'gran_ultra', dist: 105, elev: 5800, roadDist: '10k', oposType: 'cnp',
-      raceName: '', raceDate: '', layout: null, updatedAt: 0
+      raceName: '', raceDate: '', layout: null, hrCustom: null, updatedAt: 0
     };
+    // Zonas propias (las del reloj o de un test): pulsación a la que empieza cada zona, Z1→Z5.
+    function validHrCustom(z) {
+      if (!Array.isArray(z) || z.length !== 5) return null;
+      const v = z.map(Number);
+      if (!v.every(x => Number.isInteger(x) && x >= 60 && x <= 230)) return null;
+      return v.every((x, i) => i === 0 || x > v[i - 1]) ? v : null;
+    }
     // Plan en curso: activo, en pausa, finalizado o ninguno.
     const RUN_STATUS = ['active', 'paused', 'finished', 'none'];
     const defaultRun = () => ({ id: null, planId: null, name: '', status: 'none', startedAt: null, pausedAt: null, finishedAt: null, pauses: [], fresh: false,
@@ -134,7 +149,7 @@
         oposType: OPOS[p.oposType] ? p.oposType : d.oposType,
         raceName: typeof p.raceName === 'string' ? p.raceName.slice(0, 60) : '',
         raceDate: isDateKey(p.raceDate) ? p.raceDate : '',
-        layout: null,
+        layout: null, hrCustom: validHrCustom(p.hrCustom),
         updatedAt: Number(p.updatedAt) || 0
       };
       out.layout = validLayout(p.layout, out.module);
@@ -155,6 +170,7 @@
         feel: [1, 2, 3, 4, 5].includes(s.feel) ? s.feel : null, feelAt: s.feelAt || null, feelLate: Boolean(s.feelLate),
         act: typeof s.act === 'string' ? s.act.slice(0, 40) : null, doneBy: s.doneBy === 'act' ? 'act' : null,
         dplus: Number(s.dplus) > 0 ? Math.round(Number(s.dplus)) : 0, capped: Boolean(s.capped),
+        pw: Number(s.pw) > 0 ? Math.round(Number(s.pw)) : 0, pwN: Number(s.pwN) > 0 ? Math.round(Number(s.pwN)) : 0, blk: MACRO[s.blk] ? s.blk : '',
         mt: Number(s.mt) || 0
       };
     }
@@ -166,7 +182,8 @@
         module: MODULES[m.module] ? m.module : 'trail', goal: String(m.goal || ''), days: Number(m.days) || 4,
         sessions: (Array.isArray(m.sessions) ? m.sessions : []).map(normalizeSession).filter(Boolean).sort((a, b) => a.date.localeCompare(b.date)),
         closed: Boolean(m.closed), closedAt: m.closedAt || null, evaluation: m.evaluation || null, basedOn: m.basedOn || null,
-        redoneAt: m.redoneAt || null, planName: typeof m.planName === 'string' ? m.planName.slice(0, 60) : ''
+        redoneAt: m.redoneAt || null, planName: typeof m.planName === 'string' ? m.planName.slice(0, 60) : '',
+        forecast: Boolean(m.forecast), adj: clamp(Number(m.adj) || 0, -3, 0), gen: Number(m.gen) || 1
       };
     }
     function normalizeRun(r, profile, library, months) {
@@ -250,8 +267,11 @@
     const categoryForDist = d => (d >= 80 ? 'gran_ultra' : d >= 50 ? 'ultra' : d >= 32 ? 'medio' : 'corto');
     const estimatedHrMax = (p = D.profile) => Math.round(208 - 0.7 * p.age); // Tanaka
     const hrMax = (p = D.profile) => p.hrMax || estimatedHrMax(p);
+    // Límites inferiores de Z1–Z5 en lpm: los propios del corredor o los estándar por FC máx.
+    const hrBounds = (p = D.profile) => (p.zoneMethod !== 'talk' && p.hrCustom ? p.hrCustom.slice() : ZONE_BOUNDS.map(x => Math.round(hrMax(p) * x)));
     function hrZones(p = D.profile) {
-      const b = ZONE_BOUNDS.map(x => Math.round(hrMax(p) * x));
+      const b = hrBounds(p);
+      if (p.zoneMethod !== 'talk' && p.hrCustom) return { Z1: `${b[0]}–${b[1] - 1}`, Z2: `${b[1]}–${b[2] - 1}`, Z3: `${b[2]}–${b[3] - 1}`, Z4: `${b[3]}–${b[4] - 1}`, Z5: `${b[4]}+` };
       return { Z1: `${b[0]}–${b[1]}`, Z2: `${b[1] + 1}–${b[2]}`, Z3: `${b[2] + 1}–${b[3]}`, Z4: `${b[3] + 1}–${b[4]}`, Z5: `${b[4] + 1}+` };
     }
     // 10K equivalente (Riegel) a partir de la mejor marca registrada.
@@ -501,28 +521,81 @@
       return type;
     }
 
-    function generateSessions(mk, p, phase, step, fromKey) {
-      const f = stepFactor(step) * (phase === 'reload' ? 0.75 : 1);
+    // Plan completo: del inicio del tramo a la carrera, semana a semana.
+    //  · Base (≈40 %), Desarrollo (≈35 %), Específico (el resto) y Afinamiento (1–2 semanas).
+    //  · La carga sube como mucho un 5 % por semana, con una semana de descarga cada 4.
+    const mondayOf = k => addDays(k, -weekdayIdx(k));
+    function legOf(k) {
+      const list = raceList(), next = list.find(r => r.date >= k);
+      if (!next) return null;
+      const prev = list.filter(r => r.date < k).pop();
+      let from = (D.run && D.run.startedAt) || k;
+      if (prev && prev.date >= from) from = addDays(prev.date, 1);
+      if (from > k) from = k;
+      return { race: next, from };
+    }
+    function macroWeek(k, p) {
+      const leg = legOf(k);
+      if (!leg) return null;
+      const w0 = mondayOf(leg.from), n = Math.round(diffDays(w0, mondayOf(leg.race.date)) / 7) + 1, j = Math.round(diffDays(w0, mondayOf(k)) / 7);
+      // Afinamiento de dos semanas salvo en 5K/10K, oposiciones o planes muy cortos.
+      const km = leg.race.dist || (p.module === 'road' ? ROAD[p.roadDist].km : p.dist);
+      const R = n - (n >= 8 && p.module !== 'opos' && !(p.module === 'road' && km < 15) ? 2 : 1);
+      let phase = 'especifico';
+      if (j >= R) phase = 'afinamiento';
+      else if (R >= 4) { const nb = Math.round(R * 0.4), nd = Math.round(R * 0.35); phase = j < nb ? 'base' : j < nb + nd ? 'desarrollo' : 'especifico'; }
+      const lv = startStep(p), lo = stepFactor(lv) * 0.85;
+      const hi = Math.min(stepFactor(Math.min(6, lv + 3)), lo * Math.pow(1.05, Math.max(0, R - 1)));
+      const x = R > 1 ? Math.min(j, R - 1) / (R - 1) : 1;
+      // Afinamiento: la penúltima semana baja (en carreras largas ya lo hace taperMult) y la de carrera la deja fresca.
+      const load = phase !== 'afinamiento' ? lo + (hi - lo) * x : j < n - 1 && !isLongRace(leg.race, p) ? hi * 0.8 : hi * 0.9;
+      const deload = phase !== 'afinamiento' && j >= 2 && R >= 5 && (R - 1 - j) % 4 === 3;
+      return { race: leg.race, j, n, phase, load, deload };
+    }
+    // En la fase de base, las series se cambian por calidad más suave.
+    function macroType(type, mw, p) {
+      if (mw.phase !== 'base' || p.module === 'opos') return type;
+      if (type === 'intervals' || type === 'threshold') return 'fartlek';
+      return type;
+    }
+    // Las semanas futuras suponen que vas cumpliendo: el tope sube ≈8 % por semana (tiempo) y ≈10 % (D+).
+    // Al cerrar cada mes se recalcula con lo que hayas hecho de verdad.
+    function projectCap(cap, k, T) {
+      if (!cap) return null;
+      const wk = Math.max(0, Math.floor(diffDays(T, k) / 7));
+      if (!wk) return cap;
+      return { ...cap, longMin: round5(cap.longMin * Math.pow(1.08, wk)), dplus: Math.round(cap.dplus * Math.pow(1.1, wk) / 50) * 50, projected: true };
+    }
+    const adjFactor = adj => 1 + 0.06 * clamp(adj || 0, -3, 0);
+
+    function generateSessions(mk, p, phase, step, fromKey, adj = 0) {
+      const reload = phase === 'reload';
+      const f = stepFactor(step) * (reload ? 0.75 : 1);
       const firstWd = weekdayIdx(`${mk}-01`);
       const out = [];
       let hardIdx = 0;
       const weeks = Math.ceil((firstWd + daysInMonth(mk)) / 7);
-      const cap = safetyCap(p);
+      const T = todayKey(), cap0 = safetyCap(p);
       for (let d = 1; d <= daysInMonth(mk); d++) {
         const k = `${mk}-${pad(d)}`;
         if (fromKey && k < fromKey) continue;
         const wi = Math.floor((firstWd + d - 1) / 7);
         const pk = profileFor(k, p); // objetivo: la siguiente carrera registrada
+        const mw = macroWeek(k, pk);
         let type = planTypeFor(k, pk, phase, firstWd, mk, hardIdx);
         if (QUALITY.has(layoutFor(p)[weekdayIdx(k)])) hardIdx++;
         if (type === 'rest') continue;
+        if (mw) type = macroType(type, mw, pk);
         // Simulacro de oposición en la 3.ª semana de los meses normales.
-        if (p.module === 'opos' && type === 'speed' && wi === 2 && weeks >= 4 && (phase === 'build' || phase === 'consolidate')) type = 'mock';
-        const c = ctxFor(pk, f * taperMult(k, pk), weekMult(wi, phase), phase === 'reload', cap);
+        if (p.module === 'opos' && type === 'speed' && wi === 2 && weeks >= 4 && ['build', 'consolidate', 'plan'].includes(phase)) type = 'mock';
+        const cap = projectCap(cap0, k, T);
+        const c = mw ? ctxFor(pk, mw.load * adjFactor(adj) * (reload ? 0.75 : 1) * taperMult(k, pk), mw.deload ? 0.82 : 1, reload, cap)
+          : ctxFor(pk, f * taperMult(k, pk), weekMult(wi, phase), reload, cap);
         const s = makeSession(type, c);
         s.dur = s.type === 'race' ? '' : s.kind === 'strength' ? `${s.durMin}′` : `≈ ${hm(s.durMin)}`;
         s.fuel = fuelFor(s, c);
-        out.push({ id: newId(), date: k, orig: k, week: wi, ...s, done: false, doneAt: null, late: false, feel: null, feelAt: null, feelLate: false, mt: Date.now() });
+        out.push({ id: newId(), date: k, orig: k, week: wi, ...s, pw: mw ? mw.j + 1 : 0, pwN: mw ? mw.n : 0, blk: mw ? mw.phase : '',
+          done: false, doneAt: null, late: false, feel: null, feelAt: null, feelLate: false, mt: Date.now() });
       }
       return out;
     }
@@ -540,15 +613,17 @@
       const p = D.profile, run = D.run;
       if (run && run.startedAt && monthOf(run.startedAt) === mk && run.startedAt > (fromKey || `${mk}-01`)) fromKey = run.startedAt;
       if (run && run.startedAt && mk >= monthOf(run.startedAt)) run.fresh = false;
-      const sessions = generateSessions(mk, p, prog.phase, prog.step, fromKey);
+      const adj = clamp(prog.adj || 0, -3, 0);
+      const sessions = generateSessions(mk, p, prog.phase, prog.step, fromKey, adj);
       addStepTest(sessions, prog);
       D.months[mk] = {
         key: mk, createdAt: Date.now(), from: fromKey || `${mk}-01`, phase: prog.phase, step: prog.step,
         factor: +(stepFactor(prog.step) * (prog.phase === 'reload' ? 0.75 : 1)).toFixed(2),
         module: p.module, goal: goalLabel(p), days: p.days, sessions,
-        closed: false, closedAt: null, evaluation: null, basedOn: prog.basedOn || null, redoneAt: null, planName: runName()
+        closed: false, closedAt: null, evaluation: null, basedOn: prog.basedOn || null, redoneAt: null, planName: runName(),
+        forecast: Boolean(prog.forecast), adj, gen: 2
       };
-      logEvent('month_new', { month: mk, phase: prog.phase, sessions: sessions.length });
+      if (!prog.forecast) logEvent('month_new', { month: mk, phase: prog.phase, sessions: sessions.length });
       return D.months[mk];
     }
 
@@ -557,14 +632,14 @@
       const m = D.months[mk];
       if (!m) return 0;
       const from = addDays(todayKey(), 1);
-      const fresh = generateSessions(mk, D.profile, m.phase, m.step, from > `${mk}-01` ? from : `${mk}-01`);
+      const fresh = generateSessions(mk, D.profile, m.phase, m.step, from > `${mk}-01` ? from : `${mk}-01`, m.adj);
       const keep = m.sessions.filter(s => s.date < from || s.done);
       m.sessions.forEach(s => { if (!keep.includes(s)) D.deleted[s.id] = Date.now(); });
       const taken = new Set(keep.map(s => s.date));
       m.sessions = [...keep, ...fresh.filter(s => !taken.has(s.date))].sort((a, b) => a.date.localeCompare(b.date));
-      m.module = D.profile.module; m.goal = goalLabel(); m.days = D.profile.days; m.redoneAt = Date.now();
+      m.module = D.profile.module; m.goal = goalLabel(); m.days = D.profile.days; m.redoneAt = Date.now(); m.gen = 2;
       logEvent('plan_redo', { month: mk });
-      return fresh.length;
+      return fresh.length + refreshForecast();
     }
 
     /* ================= Evaluación del mes ================= */
@@ -625,10 +700,10 @@
     function nextProg(m, gap) {
       const ev = m.evaluation;
       const stats = { compliance: ev.compliance, done: ev.done, due: ev.due, avgFeel: ev.avgFeel, late: ev.late };
-      if (D.run.fresh) return { phase: 'start', step: startStep(D.profile), basedOn: { key: m.key, decision: 'start', title: `Inicio de «${runName()}»`, reasons: [`Empieza el plan «${runName()}»: fase de inicio según tu nivel por marcas y tus días disponibles.`], stats: null } };
+      if (D.run.fresh) return { phase: 'start', step: startStep(D.profile), adj: 0, basedOn: { key: m.key, decision: 'start', title: `Inicio de «${runName()}»`, reasons: [`Empieza el plan «${runName()}»: fase de inicio según tu nivel por marcas y tus días disponibles.`], stats: null } };
       if (m.phase === 'start' && D.run.startedAt && diffDays(D.run.startedAt, ev.upTo) < 10 && ev.decision !== 'reload')
-        return { phase: 'start', step: m.step, basedOn: { key: m.key, decision: 'start', reasons: ['El plan empezó hace pocos días: se mantiene la fase de inicio un mes más antes de evaluar.'], stats } };
-      let phase = ev.decision, step = m.step;
+        return { phase: 'start', step: m.step, adj: m.adj || 0, basedOn: { key: m.key, decision: 'start', reasons: ['El plan empezó hace pocos días: se mantiene la fase de inicio un mes más antes de evaluar.'], stats } };
+      let phase = ev.decision, step = m.step, adj = m.adj || 0;
       const reasons = [...ev.reasons];
       if (gap > 0) {
         phase = 'reload';
@@ -636,41 +711,114 @@
       }
       if (phase === 'build') step = Math.min(6, step + 1);
       if (phase === 'reload') step = Math.max(0, step - 1);
-      if (m.module !== D.profile.module) { step = startStep(D.profile); reasons.push(`Cambio a ${MODULES[D.profile.module]}: se parte de tu nivel inicial en este módulo.`); }
-      return { phase, step, basedOn: { key: m.key, decision: phase, reasons, stats } };
+      // En el plan completo, la progresión ya está prevista semana a semana:
+      // consolidar o reenganchar baja un escalón sobre lo previsto; un buen mes recupera uno.
+      adj = clamp(adj + (phase === 'build' ? 1 : phase === 'consolidate' || phase === 'reload' ? -1 : 0), -3, 0);
+      if (m.module !== D.profile.module) { step = startStep(D.profile); adj = 0; reasons.push(`Cambio a ${MODULES[D.profile.module]}: se parte de tu nivel inicial en este módulo.`); }
+      if (planHorizon()) reasons.push(adj < 0
+        ? `El resto del plan hasta la carrera se rehace un ${Math.round(-adj * 6)} % por debajo de lo previsto, con la misma estructura de semanas.`
+        : 'El resto del plan hasta la carrera sigue la progresión prevista.');
+      return { phase, step, adj, basedOn: { key: m.key, decision: phase, reasons, stats } };
     }
 
-    // Se llama al abrir la app: crea el mes en curso o cierra el que vence.
+    // Se llama al abrir la app: congela el mes en curso, cierra el que vence y
+    // mantiene el plan previsto hasta la última carrera registrada.
     function ensureMonths() {
       if (!D.profile.onboarded || D.run.status !== 'active') return false;
       const T = todayKey(), K = monthOf(T);
       if (D.run.startedAt && monthOf(D.run.startedAt) > K) return false; // el plan empieza el mes que viene
-      const keys = Object.keys(D.months).sort();
       let changed = false, summary = null;
-      if (!keys.length) {
-        createMonth(K, { phase: 'start', step: startStep(D.profile) }, T);
-        changed = true;
-      } else {
-        const last = keys[keys.length - 1];
-        if (last < K) {
-          const lm = D.months[last];
-          if (!lm.closed) closeMonth(lm, addDays(lastDayKey(last), 1));
+      const cur0 = D.months[K];
+      if (!cur0 || cur0.forecast) {
+        const past = Object.keys(D.months).filter(k => k < K).sort();
+        let prog = { phase: 'start', step: startStep(D.profile), adj: 0 };
+        if (past.length) {
+          past.forEach(k => { const m = D.months[k]; m.forecast = false; if (!m.closed) closeMonth(m, addDays(lastDayKey(k), 1)); });
+          const lm = D.months[past[past.length - 1]];
           let gap = 0;
-          for (let mk = nextMonth(last); mk < K; mk = nextMonth(mk)) gap++;
-          createMonth(K, nextProg(lm, gap), T);
-          summary = K; changed = true;
+          for (let mk = nextMonth(lm.key); mk < K; mk = nextMonth(mk)) gap++;
+          prog = nextProg(lm, gap); summary = K;
         }
-        // 2–3 días antes de fin de mes se evalúa y se genera el siguiente.
-        const cur = D.months[K];
-        if (cur && !cur.closed && T >= addDays(lastDayKey(K), -2) && !D.months[nextMonth(K)]) {
-          closeMonth(cur, T);
-          createMonth(nextMonth(K), nextProg(cur, 0), null);
-          summary = nextMonth(K); changed = true;
-        }
+        if (cur0) regenMonth(cur0, prog, T); else createMonth(K, prog, T);
+        changed = true;
       }
-      if (summary) D.seen.pendingSummary = summary;
+      // 2–3 días antes de fin de mes se evalúa y se fija el siguiente.
+      const cur = D.months[K], nk = nextMonth(K), n = D.months[nk];
+      if (cur && !cur.closed && T >= addDays(lastDayKey(K), -2) && (!n || n.forecast)) {
+        closeMonth(cur, T);
+        const prog = nextProg(cur, 0);
+        if (n) regenMonth(n, prog, `${nk}-01`); else createMonth(nk, prog, null);
+        summary = nk; changed = true;
+      }
+      if (summary) { D.seen.pendingSummary = summary; refreshForecast(); }
       if (closeLegs()) changed = true;
+      if (syncPlan()) changed = true;
       return changed;
+    }
+
+    /* ================= Plan completo hasta la carrera ================= */
+    // Última fecha del plan previsto: la última carrera registrada (como mucho, un año).
+    function planHorizon() {
+      if (!D || !D.run || D.run.status !== 'active') return null;
+      const T = todayKey(), list = raceList().filter(r => r.date >= T);
+      if (!list.length) return null;
+      const last = list[list.length - 1].date, max = addDays(T, 366);
+      return last < max ? last : max;
+    }
+    const lastFixed = () => { const ks = Object.keys(D.months).filter(k => !D.months[k].forecast).sort(); return ks.length ? D.months[ks[ks.length - 1]] : null; };
+    // Crea los meses previstos que faltan, quita los que sobran y pasa el mes en curso al plan completo.
+    function syncPlan() {
+      const T = todayKey(), K = monthOf(T), H = planHorizon();
+      let changed = false;
+      const cur = D.months[K];
+      if (!cur) return false;
+      // Meses generados antes del plan completo: se rehacen desde mañana (lo hecho no cambia).
+      if (H && (cur.gen || 1) < 2 && !cur.closed) {
+        regenMonth(cur, { phase: cur.phase, step: cur.step, adj: cur.adj, noTest: true }, addDays(T, 1), false, true);
+        changed = true;
+      }
+      Object.keys(D.months).forEach(k => {
+        const m = D.months[k];
+        if (k > K && m.forecast && (!H || k > monthOf(H)) && !m.sessions.some(s => s.done || s.feel)) {
+          m.sessions.forEach(s => { D.deleted[s.id] = Date.now(); });
+          D.deleted[`month:${k}`] = Date.now(); delete D.months[k]; changed = true;
+        }
+      });
+      if (!H) return changed;
+      const base = lastFixed() || cur;
+      for (let mk = nextMonth(K); mk <= monthOf(H); mk = nextMonth(mk)) {
+        if (D.months[mk]) continue;
+        createMonth(mk, { phase: 'plan', step: base.step, adj: base.adj, forecast: true }, null);
+        changed = true;
+      }
+      return changed;
+    }
+    // Rehace los meses previstos (aún no empezados) con el ajuste del último mes fijado.
+    function refreshForecast() {
+      const base = lastFixed();
+      let n = 0;
+      Object.keys(D.months).sort().forEach(k => {
+        const m = D.months[k];
+        if (!m.forecast) return;
+        n += regenMonth(m, { phase: 'plan', step: base ? base.step : m.step, adj: base ? base.adj : m.adj, forecast: true, noTest: true }, `${k}-01`, false, true);
+      });
+      return n;
+    }
+    // Semanas del plan hasta la siguiente carrera, para la vista de conjunto.
+    function planWeeks() {
+      const T = todayKey(), all = Object.values(D.months).flatMap(m => m.sessions).filter(s => s.pw);
+      const race = raceList().find(r => r.date >= T);
+      if (!race) return null;
+      const list = all.filter(s => s.date <= race.date && legOf(s.date) && legOf(s.date).race.id === race.id).sort((a, b) => a.date.localeCompare(b.date));
+      const weeks = new Map();
+      list.forEach(s => { if (!weeks.has(s.pw)) weeks.set(s.pw, []); weeks.get(s.pw).push(s); });
+      return { race, weeks: [...weeks.entries()].map(([pw, ss]) => {
+        const long = ss.filter(s => s.kind === 'long').sort((a, b) => b.durMin - a.durMin)[0] || null;
+        const mon = mondayOf(ss[0].date);
+        return { pw, n: ss[0].pwN, blk: ss[0].blk, from: mon, to: addDays(mon, 6), sessions: ss, min: ss.reduce((a, s) => a + (s.type === 'race' ? 0 : s.durMin), 0),
+          long, dplus: ss.reduce((a, s) => a + sessionDplus(s), 0), done: ss.filter(s => s.done).length, quality: ss.filter(s => s.kind === 'hard').length,
+          race: ss.some(s => s.type === 'race'), forecast: ss.some(s => D.months[monthOf(s.date)] && D.months[monthOf(s.date)].forecast) };
+      }) };
     }
 
     const statsUpTo = mk => (mk < monthOf(todayKey()) ? addDays(lastDayKey(mk), 1) : todayKey());
@@ -678,12 +826,12 @@
     // se repite la evaluación y se rehace el mes siguiente (aún no ha empezado).
     function reevaluateIfPending(mk) {
       const m = D.months[mk], nk = nextMonth(mk), n = D.months[nk];
-      if (!m || !m.closed || !n || todayKey() >= `${nk}-01` || n.sessions.some(s => s.done || s.feel)) return null;
+      if (!m || !m.closed || !n || n.forecast || todayKey() >= `${nk}-01` || n.sessions.some(s => s.done || s.feel)) return null;
       const before = n.phase;
       m.closed = false;
       closeMonth(m, todayKey());
-      delete D.months[nk];
-      createMonth(nk, nextProg(m, 0), null);
+      regenMonth(n, nextProg(m, 0), `${nk}-01`);
+      refreshForecast();
       D.seen.pendingSummary = nk;
       delete D.seen[`ok:${nk}`];
       return D.months[nk].phase !== before ? D.months[nk].phase : null;
@@ -709,7 +857,8 @@
     // Rehace el mes desde «from» con otra fase o nivel; lo anterior y lo hecho no se tocan.
     function regenMonth(m, prog, from, keepEval = false, keepSeen = false) {
       const ev = keepEval ? { closed: m.closed, closedAt: m.closedAt, evaluation: m.evaluation } : null;
-      const fresh = generateSessions(m.key, D.profile, prog.phase, prog.step, from);
+      const adj = clamp(prog.adj == null ? m.adj || 0 : prog.adj, -3, 0);
+      const fresh = generateSessions(m.key, D.profile, prog.phase, prog.step, from, adj);
       addStepTest(fresh, prog);
       const keep = m.sessions.filter(s => s.date < from || s.done || s.feel);
       m.sessions.forEach(s => { if (!keep.includes(s)) D.deleted[s.id] = Date.now(); });
@@ -718,7 +867,7 @@
       Object.assign(m, {
         phase: prog.phase, step: prog.step, factor: +(stepFactor(prog.step) * (prog.phase === 'reload' ? 0.75 : 1)).toFixed(2),
         module: D.profile.module, goal: goalLabel(), days: D.profile.days, closed: false, closedAt: null, evaluation: null,
-        redoneAt: Date.now(), planName: runName()
+        redoneAt: Date.now(), planName: runName(), forecast: Boolean(prog.forecast), adj, gen: 2
       });
       if (prog.basedOn) m.basedOn = prog.basedOn;
       if (ev) Object.assign(m, ev);
@@ -802,7 +951,7 @@
       if (weak && reload) why.push(`Antes de parar ya llevabas un ${pre.compliance == null ? 'mes flojo' : `${pct(pre.compliance)} de cumplimiento`}${pre.avgFeel != null && pre.avgFeel <= 2.2 ? ' con malas sensaciones' : ''}.`);
       if (reload) why.push(`Reenganche${drop > 1 ? ' con dos escalones menos' : ''}: menos volumen y desnivel, más base en Z1–Z2 y técnica en lugar de series. La tirada larga empieza por lo prudente y sube poco a poco.`);
       else if (r.easeUntil) why.push(`Hasta el ${fmtDate(r.easeUntil)}, sin series ni tirada larga: rodajes suaves para comprobar que ${what} está superada.`);
-      const K = monthOf(T), keys = Object.keys(D.months).sort(), last = keys[keys.length - 1];
+      const K = monthOf(T), keys = Object.keys(D.months).filter(k => k <= K).sort(), last = keys[keys.length - 1];
       if (r.startedAt && r.startedAt > T) { /* aún no había empezado */ }
       else if (!last) createMonth(K, { phase: reload ? 'reload' : 'start', step: startStep(D.profile) }, T);
       else if (last < K) {
@@ -811,15 +960,16 @@
         let gap = 0;
         for (let mk = nextMonth(last); mk < K; mk = nextMonth(mk)) gap++;
         const prog = nextProg(lm, gap);
-        if (reload) { prog.phase = 'reload'; prog.step = Math.max(0, lm.step - drop); }
+        if (reload) { prog.phase = 'reload'; prog.step = Math.max(0, lm.step - drop); prog.adj = clamp((lm.adj || 0) - drop, -3, 0); }
         if (reload || r.easeUntil) prog.basedOn.reasons.push(...why);
         createMonth(K, prog, T);
       } else {
         const m = D.months[K];
-        regenMonth(m, reload ? { phase: 'reload', step: Math.max(0, m.step - drop), basedOn: { key: prevMonth(K), decision: 'reload', title: 'Vuelta de la pausa', reasons: why, stats: null } }
+        regenMonth(m, reload ? { phase: 'reload', step: Math.max(0, m.step - drop), adj: clamp((m.adj || 0) - drop, -3, 0), basedOn: { key: prevMonth(K), decision: 'reload', title: 'Vuelta de la pausa', reasons: why, stats: null } }
           : { phase: m.phase, step: m.step, noTest: true }, T);
       }
       ensureMonths();
+      refreshForecast();
       if (reload || r.easeUntil) D.seen.notice = { id: newId(), kind: 'resume', at: T, title: 'Plan readaptado a tu vuelta', text: why.join(' ') };
       logEvent('plan_resume', { name: runName(), days: len, reason, reload, drop });
       return { days: len, reload, reason, drop, ease: r.easeUntil };
@@ -953,8 +1103,9 @@
       syncGoal();
       const cur = D.months[monthOf(T)];
       const step = Math.max(0, (cur ? cur.step : startStep(D.profile)) - dec.drop);
+      const adj = clamp((cur ? cur.adj || 0 : 0) - dec.drop, -3, 0);
       const from = addDays(last.race.date, 1) > T ? addDays(last.race.date, 1) : T;
-      refreshFrom(from, { phase: dec.phase, step, noTest: true });
+      refreshFrom(from, { phase: dec.phase, step, adj, noTest: true });
       D.seen.notice = {
         id: newId(), kind: 'leg', at: T,
         title: last.next ? `Nuevo tramo hacia «${last.next.name || 'tu siguiente carrera'}»` : 'Temporada sin más carreras',
@@ -966,12 +1117,15 @@
     function refreshFrom(from, prog = null) {
       if (D.run.status !== 'active') return 0;
       let n = 0;
+      // Los meses fijados toman el ajuste nuevo; los previstos se rehacen enteros con él.
       Object.keys(D.months).sort().forEach(k => {
         if (k < monthOf(from)) return;
         const m = D.months[k], start = from > `${k}-01` ? from : `${k}-01`;
-        n += regenMonth(m, prog || { phase: m.phase, step: m.step, noTest: true }, start, m.closed, true);
+        if (m.forecast) return;
+        n += regenMonth(m, prog || { phase: m.phase, step: m.step, adj: m.adj, noTest: true }, start, m.closed, true);
       });
-      return n;
+      syncPlan();
+      return n + refreshForecast();
     }
     // Alta, cambio o baja de una carrera: reajusta lo pendiente desde mañana (o hoy si es hoy).
     function saveRace(x) {
@@ -1061,8 +1215,8 @@
     // Resumen que ve el administrador (sin datos personales de salud más allá de lo necesario).
     function buildSummary() {
       if (!D) return {};
-      const keys = Object.keys(D.months).sort().slice(-12);
       const T = todayKey();
+      const keys = Object.keys(D.months).filter(k => k <= monthOf(T)).sort().slice(-12);
       const months = keys.map(k => {
         const m = D.months[k], st = monthStats(m, statsUpTo(k));
         return { key: k, phase: m.phase, done: st.done, due: st.due, compliance: st.compliance, avgFeel: st.avgFeel, late: st.late };

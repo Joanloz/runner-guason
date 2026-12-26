@@ -58,6 +58,21 @@
       $('profile-submit').textContent = p.onboarded ? 'Guardar' : 'Generar mi plan del mes';
       $('redo-wrap').hidden = !(p.onboarded && curMonth() && D.run.status === 'active');
       $('redo-now').checked = false;
+      $('hrz-on').checked = Boolean(p.hrCustom);
+      HRZ.forEach((id, i) => { $(id).value = p.hrCustom ? p.hrCustom[i] : ''; setError($(id), null, ''); });
+      $('err-hrz').textContent = '';
+      showHrzFields();
+    }
+    const HRZ = ['hrz-1', 'hrz-2', 'hrz-3', 'hrz-4', 'hrz-5'];
+    // Las zonas propias solo tienen sentido con pulsómetro o reloj (no con «Habla + RPE»).
+    function showHrzFields() {
+      const talk = (radio('zoneMethod') || 'hr') === 'talk';
+      $('hrz-f').hidden = talk;
+      $('hrz-box').hidden = talk || !$('hrz-on').checked;
+      if ($('hrz-on').checked && HRZ.every(id => $(id).value === '')) {
+        const mx = Number($('hrmax-input').value) || hrMax();
+        ZONE_BOUNDS.forEach((x, i) => { $(HRZ[i]).value = Math.round(mx * x) + (i ? 1 : 0); });
+      }
     }
     function openProfile() { fillProfile(); $('profile-dialog').showModal(); $('profile-dialog').querySelector('.sheet-body').scrollTop = 0; }
 
@@ -80,6 +95,14 @@
         if (!setError($('hrmax-input'), 'err-hrmax', r.ok ? '' : 'Entre 120 y 230 lpm')) ok = false; else hr = Math.round(r.v);
       } else setError($('hrmax-input'), 'err-hrmax', '');
       PR_INPUTS.forEach(id => { if (!checkPr($(id))) ok = false; });
+      let hrCustom = null;
+      const zm = radio('zoneMethod') || D.profile.zoneMethod;
+      if ($('hrz-on').checked && zm !== 'talk') {
+        const v = HRZ.map(id => readNumber(id, 60, 230));
+        HRZ.forEach((id, i) => setError($(id), null, v[i].ok && (i === 0 || !v[i - 1].ok || v[i].v > v[i - 1].v) ? '' : 'x'));
+        hrCustom = validHrCustom(v.map(x => (x.ok ? Math.round(x.v) : NaN)));
+        if (!setError($('hrz-5'), 'err-hrz', hrCustom ? '' : 'Cada zona entre 60 y 230 lpm y mayor que la anterior')) ok = false;
+      }
       const module = radio('module') || 'trail';
       let dist = D.profile.dist, elev = D.profile.elev;
       if (module === 'trail') {
@@ -107,7 +130,7 @@
       });
       Object.assign(p, {
         age: Math.round(age.v), height: Math.round(height.v), weight: Math.round(weight.v * 2) / 2, hrMax: hr,
-        days: newDays, zoneMethod: radio('zoneMethod') || p.zoneMethod, module,
+        days: newDays, zoneMethod: radio('zoneMethod') || p.zoneMethod, module, hrCustom: hrCustom || (zm === 'talk' ? p.hrCustom : null),
         category: module === 'trail' ? categoryForDist(dist) : p.category, dist, elev,
         roadDist: radio('roadDist') || p.roadDist, oposType: radio('oposType') || p.oposType,
         raceName: $('race-name').value.trim().slice(0, 60), raceDate,
@@ -127,12 +150,13 @@
       }
       if (first) {
       } else if ($('redo-now').checked && curMonth() && D.run.status === 'active') redone = redoFromTomorrow(monthOf(todayKey()));
+      else if (D.run.status === 'active' && !raced) refreshForecast(); // los meses previstos siguen siempre al perfil
       save();
       $('profile-dialog').close();
       rerender();
       route();
-      if (first) showToast(`Plan de ${fmtMonth(monthOf(todayKey()))} generado y congelado`);
-      else showToast(redone ? `Perfil guardado · ${redone} entrenos rehechos desde mañana` : raced ? 'Perfil guardado · entrenos ajustados a la carrera desde mañana' : 'Perfil guardado · se aplicará el mes que viene');
+      if (first) showToast(planHorizon() ? 'Plan completo generado hasta la carrera' : `Plan de ${fmtMonth(monthOf(todayKey()))} generado y congelado`);
+      else showToast(redone ? `Perfil guardado · ${redone} entrenos rehechos desde mañana` : raced ? 'Perfil guardado · entrenos ajustados a la carrera desde mañana' : planHorizon() ? 'Perfil guardado · este mes sigue igual; el plan previsto ya está al día' : 'Perfil guardado · se aplicará el mes que viene');
     }
 
     /* ================= Marcas ================= */

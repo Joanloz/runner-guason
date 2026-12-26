@@ -99,7 +99,7 @@ export default async function (api) {
   ok(await wait(`document.getElementById('cal-title').textContent.toLowerCase().includes('noviembre')`), 'mes anterior');
   ok((await ev(`document.getElementById('cal-month-summary').textContent`)).includes('Sin plan'), 'sin plan noviembre');
   await click('#cal-next'); await click('#cal-next');
-  ok((await ev(`document.getElementById('cal-month-summary').textContent`)).includes('mes vista'), 'enero aún no planificado');
+  ok((await ev(`document.getElementById('cal-month-summary').textContent`)).includes('se generará 2–3 días antes'), 'enero aún no planificado');
 
   // Progreso
   await ev(`location.hash = '#progreso'`);

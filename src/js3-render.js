@@ -106,7 +106,7 @@
       const r = D.run, T = todayKey(), open = runOpen();
       const card = $('run-card'), none = $('no-run');
       card.hidden = !open; none.hidden = open;
-      ['today-card', 'sleep-card', 'month-card', 'weeks'].forEach(id => { $(id).hidden = !open; });
+      ['today-card', 'sleep-card', 'month-card', 'weeks', 'full-plan'].forEach(id => { $(id).hidden = !open; });
       $('sleep-card').hidden = !open || r.status === 'paused';
       $('today-card').hidden = !open || r.status === 'paused';
       if (!open) {
@@ -219,7 +219,9 @@
       // Cabecera del mes
       const st = monthStats(m);
       $('month-title').textContent = cap(fmtMonth(m.key));
-      $('month-sub').textContent = `${m.goal} · ${m.days} días/semana · escalón ${m.step + 1} de 7`;
+      const ws = m.sessions.find(s => s.pw && s.date >= T) || m.sessions.find(s => s.pw);
+      $('month-sub').textContent = ws ? `${m.goal} · ${m.days} días/semana · semana ${ws.pw} de ${ws.pwN} (${MACRO[ws.blk].name.toLowerCase()})`
+        : `${m.goal} · ${m.days} días/semana · escalón ${m.step + 1} de 7`;
       $('month-card').querySelector('.month-head .badge').hidden = D.run.status === 'paused';
       const ph = PHASES[m.phase];
       $('month-badges').innerHTML = `<span class="badge phase ${m.phase}">${icon(ph.icon)} ${ph.name}</span>
@@ -234,7 +236,7 @@
       $('month-why').hidden = !m.basedOn;
 
       const nm = D.months[nextMonth(m.key)];
-      $('next-banner').hidden = !nm;
+      $('next-banner').hidden = !nm || nm.forecast;
       if (nm) $('next-banner').innerHTML = `${icon('calendar')}<div><b>${esc(fmtMonth(nm.key))} ya está listo · ${PHASES[nm.phase].name}</b><span>Toca para ver por qué se ha ajustado así</span></div>`;
 
       // Semanas
@@ -247,11 +249,46 @@
         const a = list[0].date, b = list[list.length - 1].date;
         const done = list.filter(s => s.done).length;
         const range = `${parseKey(a).getDate()}–${parseKey(b).getDate()} ${fmtMonthShort(m.key)}`;
+        const pw = list.find(s => s.pw);
         return `<details class="week"${w === firstOpen ? ' open' : ''}>
-          <summary>Semana ${i + 1} <span>${range} · ${done}/${list.length} hechas ${icon('chev', 'chev')}</span></summary>
+          <summary>${pw ? `Semana ${pw.pw} de ${pw.pwN} · ${MACRO[pw.blk].name}` : `Semana ${i + 1}`} <span>${range} · ${done}/${list.length} hechas ${icon('chev', 'chev')}</span></summary>
           <div class="week-body">${list.map(s => sessionCard(s, { open: s.date === T })).join('')}</div>
         </details>`;
       }).join('') || `<div class="empty"><h3>Sin sesiones</h3><p>${D.run.status === 'paused' ? 'Plan en pausa: los entrenos se vuelven a programar al retomar.' : 'Este mes no tiene entrenos programados.'}</p></div>`;
+      renderFullPlan();
+    }
+
+    // Vista de conjunto: todas las semanas hasta la siguiente carrera.
+    function renderFullPlan() {
+      const box = $('full-plan'), T = todayKey();
+      const pw = D.run.status === 'active' ? planWeeks() : null;
+      box.hidden = !pw || !pw.weeks.length;
+      if (box.hidden) { box.innerHTML = ''; return; }
+      const opos = D.profile.module === 'opos';
+      const max = Math.max(...pw.weeks.map(w => w.min), 1);
+      const left = diffDays(T, pw.race.date);
+      const phases = [...new Set(pw.weeks.map(w => w.blk))].map(b => {
+        const ws = pw.weeks.filter(w => w.blk === b);
+        return `<li><b>${esc(MACRO[b].name)}</b> · semanas ${ws[0].pw}${ws.length > 1 ? `–${ws[ws.length - 1].pw}` : ''}<span>${esc(MACRO[b].tip)}</span></li>`;
+      }).join('');
+      box.innerHTML = `
+        <h2 class="card-title" id="fp-title"><span>${icon('flag')} Plan hasta «${esc(pw.race.name || (opos ? 'el examen' : 'la carrera'))}»</span>
+          <span class="badge num">${pw.weeks[0].n} semanas</span></h2>
+        <p class="hint" style="margin-top:0">${esc(cap(fmtDay(pw.race.date)))} · ${left === 0 ? 'hoy' : `faltan ${left} ${left === 1 ? 'día' : 'días'}`}. El mes en curso está congelado; los siguientes están previstos y se ajustan al cerrar cada mes según tus ticks, sensaciones y pausas.</p>
+        <ul class="fp-phases">${phases}</ul>
+        <ol class="fp-weeks">${pw.weeks.map(w => {
+          const cur = T >= w.from && T <= w.to, past = w.to < T;
+          const bits = [w.min ? hm(w.min) : '', w.long ? `larga ${hm(w.long.durMin)}` : '', w.dplus && D.profile.module === 'trail' ? `+${w.dplus.toLocaleString('es-ES')} m` : '',
+            w.quality ? `${w.quality} de calidad` : ''].filter(Boolean).join(' · ');
+          return `<li class="fp-w b-${w.blk}${cur ? ' cur' : ''}${past ? ' past' : ''}${w.forecast ? ' fc' : ''}">
+            <button type="button" data-goweek="${esc(w.sessions[0].date)}" aria-label="Ver la semana ${w.pw} en el calendario">
+              <span class="fp-n num">S${w.pw}</span>
+              <span class="fp-main"><b>${esc(fmtDayShort(w.from).replace(/^\S+\s/, ''))} – ${esc(fmtDayShort(w.to).replace(/^\S+\s/, ''))} · ${esc(MACRO[w.blk].name)}${w.race ? ` · ${opos ? 'examen' : 'carrera'}` : ''}${cur ? ' · esta semana' : ''}</b>
+                <span class="num">${esc(bits)}</span></span>
+              <span class="fp-bar" aria-hidden="true"><i style="width:${Math.max(6, Math.round(w.min / max * 100))}%"></i></span>
+              <span class="fp-st num">${past || cur ? `${w.done}/${w.sessions.length}` : w.forecast ? 'previsto' : ''}</span>
+            </button></li>`;
+        }).join('')}</ol>`;
     }
 
     /* ================= Vista: calendario ================= */
@@ -286,6 +323,7 @@
           label += `: ${s.title}, ${ST_LABEL[st].toLowerCase()}${s.feel ? `, sensación ${FEEL[s.feel]}` : ''}`;
         }
         if (!s && pausedOn(k)) { cls.push('paused'); label += ': plan en pausa'; }
+        if (s && m.forecast) cls.push('fc');
         if (k === T) cls.push('is-today');
         if (k === calSel) cls.push('sel');
         html += `<button type="button" class="${cls.join(' ')}" data-day="${k}" aria-label="${esc(label)}" aria-pressed="${k === calSel}">
@@ -299,8 +337,21 @@
         const st = monthStats(m, statsUpTo(calView));
         const ph = PHASES[m.phase];
         const ev = m.evaluation;
+        const blks = [...new Set(m.sessions.filter(s => s.blk).map(s => MACRO[s.blk].name))];
+        if (m.forecast) {
+          const mins = m.sessions.reduce((a, s) => a + (s.type === 'race' ? 0 : s.durMin), 0);
+          box.innerHTML = `
+          <h2 class="card-title"><span>${icon('calendar')} ${esc(cap(fmtMonth(calView)))} · previsto</span><span class="badge phase plan">${ph.name}</span></h2>
+          <div class="kpis">
+            <div class="kpi"><b>${m.sessions.length}</b><span>sesiones</span></div>
+            <div class="kpi"><b>${hm(mins)}</b><span>de entreno</span></div>
+            <div class="kpi"><b>${m.sessions.filter(s => s.kind === 'long').length}</b><span>tiradas largas</span></div>
+          </div>
+          <p class="hint">${blks.length ? `Fase: ${esc(blks.join(' → '))}. ` : ''}Se confirma 2–3 días antes de que empiece, según cómo te vaya el mes anterior: si cumples, se mantiene; si no, baja la carga sin cambiar la estructura.</p>`;
+        } else
         box.innerHTML = `
           <h2 class="card-title"><span>${icon('chart')} Resumen de ${esc(fmtMonth(calView))}</span><span class="badge phase ${m.phase}">${ph.name}</span></h2>
+          ${blks.length ? `<p class="hint" style="margin-top:0">Fase del plan: ${esc(blks.join(' → '))}.</p>` : ''}
           <div class="kpis">
             <div class="kpi"><b>${st.done}/${st.due}</b><span>hechas</span></div>
             <div class="kpi"><b>${st.compliance == null ? '—' : pct(st.compliance)}</b><span>cumplimiento</span></div>
@@ -308,11 +359,11 @@
           </div>
           <p class="hint">${st.doneOnTime} registradas al día · ${st.late} marcadas tarde · ${st.missed} no realizadas${st.due < st.total ? ` · ${st.total - st.due} pendientes` : ''}.</p>
           ${ev ? `<p class="hint">Evaluado ${ev.upTo > lastDayKey(calView) ? 'al terminar el mes' : `el ${esc(fmtDate(ev.upTo))}`}: <b>${esc(PHASES[ev.decision].name)}</b> para el mes siguiente.</p>
-            <button type="button" class="btn block" data-summary="${esc(nextMonth(calView))}" style="margin-top:10px"${D.months[nextMonth(calView)] ? '' : ' hidden'}>${icon('info')} Ver evaluación</button>` : ''}`;
+            <button type="button" class="btn block" data-summary="${esc(nextMonth(calView))}" style="margin-top:10px"${D.months[nextMonth(calView)] && !D.months[nextMonth(calView)].forecast ? '' : ' hidden'}>${icon('info')} Ver evaluación</button>` : ''}`;
       } else {
         box.innerHTML = calView < monthOf(T)
           ? `<h2 class="card-title"><span>${icon('calendar')} ${esc(fmtMonth(calView))}</span></h2><p class="hint" style="margin:0">Sin plan este mes.</p>`
-          : `<h2 class="card-title"><span>${icon('lock')} ${esc(fmtMonth(calView))}</span></h2><p class="hint" style="margin:0">Se planifica a mes vista: este mes se generará 2–3 días antes de que empiece, según cómo te vaya el anterior.</p>`;
+          : `<h2 class="card-title"><span>${icon('lock')} ${esc(fmtMonth(calView))}</span></h2><p class="hint" style="margin:0">${planHorizon() ? 'Después de tu última carrera registrada. Añade la siguiente y el plan se alargará hasta ella.' : 'Sin carrera registrada después de este mes: se generará 2–3 días antes de que empiece, según cómo te vaya el anterior.'}</p>`;
       }
 
       // Día elegido
@@ -378,7 +429,9 @@
 
       // Zonas
       const p = D.profile, z = hrZones(), paces = zonePaces();
-      $('fc-box').innerHTML = p.hrMax
+      $('fc-box').innerHTML = p.hrCustom && p.zoneMethod !== 'talk'
+        ? `Zonas propias (introducidas por ti): Z2 desde <b class="num">${p.hrCustom[1]}</b> lpm, Z4 desde <b class="num">${p.hrCustom[3]}</b> lpm.<br><span class="tiny muted">Las cambias en tu perfil, en «Mis zonas de FC».</span>`
+        : p.hrMax
         ? `FC máx. (introducida): <b class="num">${p.hrMax}</b> lpm`
         : `FC máx. estimada por edad: <b class="num">${estimatedHrMax()}</b> lpm<br><span class="tiny muted">Fórmula de Tanaka (208 − 0,7 × edad). Si conoces tu FC máx. real, añádela en tu perfil.</span>`;
       $('tbl-zones').innerHTML = `
@@ -468,6 +521,7 @@
             : m.phase === 'build' ? 'Mismo esquema con un poco más de volumen; la semana 4 sigue siendo de descarga.'
             : m.phase === 'consolidate' ? 'Mismo volumen e intensidad que el mes anterior.' : 'Semana 4 de descarga para asimilar.'}</li>
           <li>El plan queda congelado hasta fin de mes: editar el perfil no lo cambia.</li>
+          ${planHorizon() ? '<li>Los meses siguientes, hasta la carrera, siguen en el calendario como previstos y se ajustan igual al cerrar cada mes.</li>' : ''}
         </ul>`;
       D.seen[`ok:${mk}`] = true;
       save();

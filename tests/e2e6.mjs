@@ -88,7 +88,8 @@ export default async function (api) {
   const cap = JSON.parse(await ev(`JSON.stringify(safetyCap(D.profile))`));
   const longs = JSON.parse(await ev(`JSON.stringify(Object.values(D.months).flatMap(m => m.sessions).filter(s => s.kind === 'long' && s.date >= '2027-01-19').map(s => ({ d: s.date, min: s.durMin, dplus: s.dplus, capped: s.capped })))`));
   console.log('tope', JSON.stringify(cap), 'largas', JSON.stringify(longs));
-  ok(cap.baseMin > 0 && longs.length && longs.every(l => l.min <= cap.longMin && l.dplus <= cap.dplus), 'tiradas dentro del tope');
+  ok(cap.baseMin > 0 && longs.length && longs.every(l => { const wk = Math.max(0, Math.floor((Date.parse(l.d) - Date.parse('2027-01-19')) / 6048e5)); return l.min <= cap.longMin * 1.08 ** wk + 5 && l.dplus <= cap.dplus * 1.1 ** wk + 50; })
+    && longs.filter(l => l.d < '2027-01-26').every(l => l.min <= cap.longMin && l.dplus <= cap.dplus), 'tiradas dentro del tope (y el previsto sube poco a poco)');
   ok(longs.some(l => l.capped) && cap.longMin < 250, 'la tirada de la ultra queda limitada por falta de base');
   ok(await ev(`(() => { const s = Object.values(D.months).flatMap(m => m.sessions).find(s => s.capped); return s && s.note.includes('Tope de seguridad'); })()`), 'la sesión explica el tope');
   await click('#run-card [data-run=notice-ok]');
@@ -134,7 +135,7 @@ export default async function (api) {
   /* Servidor y migración de datos de antes */
   await synced();
   const sd = (await (await fetch(BASE + '__sql', { method: 'POST', body: `select data from app_private.user_state s join app_private.users u on u.id = s.user_id where u.username = 'jose'` })).json())[0].data;
-  ok(sd.v === 6 && sd.run.races.length === 1 && sd.run.legs.length === 1 && sd.run.pauses.map(p => p.reason).join() === 'injury,illness', 'servidor en formato 6');
+  ok(sd.v === 7 && sd.run.races.length === 1 && sd.run.legs.length === 1 && sd.run.pauses.map(p => p.reason).join() === 'injury,illness', 'servidor en formato 7');
   ok(await ev(`(() => { const old = clone(D); old.v = 5; delete old.run.races; delete old.run.legs; old.profile.raceDate = '2027-05-01'; old.profile.raceName = 'Vieja';
     const n = normalizeData(old); return n.run.races.length === 1 && n.run.races[0].id === 'carrera-perfil' && n.run.races[0].name === 'Vieja' && !n.run.races[0].legDone; })()`), 'migración: la carrera del perfil pasa a la lista');
 

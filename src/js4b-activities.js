@@ -172,14 +172,14 @@
     }
     // Tiempo (s) en cada zona de FC del perfil, a partir de los puntos con pulso.
     function zoneTimes(recs) {
-      const max = D.profile.hrMax || estimatedHrMax();
+      const bounds = hrBounds();
       const z = [0, 0, 0, 0, 0];
       let any = false;
       for (let i = 1; i < recs.length; i++) {
         const hr = recs[i].hr, dt = (recs[i].t - recs[i - 1].t) / 1000;
         if (!hr || dt <= 0 || dt > 60) continue;
         any = true;
-        let k = ZONE_BOUNDS.filter(b => hr >= b * max).length - 1;
+        let k = bounds.filter(b => hr >= b).length - 1;
         z[clamp(k, 0, 4)] += dt;
       }
       return any ? z.map(Math.round) : null;

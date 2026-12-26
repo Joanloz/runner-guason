@@ -77,5 +77,30 @@
     .plan-notice .icon-btn { position: absolute; top: 4px; right: 4px; width: 36px; height: 36px; min-height: 0; }
     #race-dialog .sheet-foot { display: flex; gap: 8px; }
     #race-dialog .sheet-foot .btn-primary { flex: 1; }
+    /* ---------- Plan completo hasta la carrera ---------- */
+    #full-plan { margin-top: 12px; }
+    .phase.plan { background: var(--surface-3); color: var(--muted); border-color: var(--line); }
+    .fp-phases { list-style: none; margin: 8px 0 10px; padding: 0; display: grid; gap: 4px; font-size: 13px; }
+    .fp-phases span { display: block; color: var(--muted); font-size: 12px; }
+    .fp-weeks { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+    .fp-w button { width: 100%; display: grid; grid-template-columns: 34px minmax(0, 1fr) 54px; grid-template-rows: auto auto; column-gap: 8px; align-items: center;
+      padding: 8px 10px; border-radius: 12px; border: 1px solid var(--line); border-left: 4px solid var(--fpc, var(--brand)); background: var(--surface-2); color: var(--text); text-align: left; font: inherit; }
+    .fp-n { grid-row: 1 / 3; font-weight: 900; font-size: 13px; color: var(--muted); }
+    .fp-main { min-width: 0; }
+    .fp-main b { display: block; font-size: 13px; }
+    .fp-main span { display: block; font-size: 12px; color: var(--muted); }
+    .fp-st { grid-row: 1 / 3; grid-column: 3; text-align: right; font-size: 12px; color: var(--muted); }
+    .fp-bar { grid-column: 2; height: 4px; border-radius: 2px; background: var(--surface-3); margin-top: 6px; overflow: hidden; }
+    .fp-bar i { display: block; height: 100%; border-radius: 2px; background: var(--fpc, var(--brand)); }
+    .fp-w.b-base { --fpc: var(--z2); }
+    .fp-w.b-desarrollo { --fpc: var(--brand); }
+    .fp-w.b-especifico { --fpc: var(--z4); }
+    .fp-w.b-afinamiento { --fpc: #a78bfa; }
+    .fp-w.cur button { border-color: var(--brand); background: var(--brand-soft); }
+    .fp-w.past button { opacity: .6; }
+    .cal-day.fc { opacity: .75; }
+    .grid5 { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+    .grid5 label { font-size: 11px; }
+    .grid5 input { padding-left: 6px; padding-right: 6px; text-align: center; }
   </style>
 </head>

@@ -309,6 +309,9 @@
     // Perfil
     $('profile-form').addEventListener('submit', submitProfile);
     document.querySelectorAll('input[name="module"]').forEach(r => r.addEventListener('change', showModuleFields));
+    document.querySelectorAll('input[name="zoneMethod"]').forEach(r => r.addEventListener('change', showHrzFields));
+    $('hrz-on').addEventListener('change', showHrzFields);
+    HRZ.forEach(id => $(id).addEventListener('input', () => { HRZ.forEach(x => setError($(x), null, '')); $('err-hrz').textContent = ''; }));
     document.querySelectorAll('input[name="category"]').forEach(r => r.addEventListener('change', () => { [$('trail-dist').value, $('trail-elev').value] = CATS[r.value].def; }));
     $('trail-dist').addEventListener('input', () => { const d = Number($('trail-dist').value); if (d >= 10) setRadio('category', categoryForDist(d)); });
     // Marcas: aviso si el formato es erróneo, sin tocar lo escrito.
@@ -387,6 +390,12 @@
       else if (b.dataset.run === 'edit') location.hash = `#disenar/${encodeURIComponent(D.run.planId)}`;
     });
     $('run-card').addEventListener('click', e => { const b = e.target.closest('[data-race]'); if (b && !b.disabled) openRace(b.dataset.race); });
+    $('full-plan').addEventListener('click', e => {
+      const b = e.target.closest('[data-goweek]');
+      if (!b) return;
+      calView = monthOf(b.dataset.goweek); calSel = b.dataset.goweek;
+      location.hash = '#calendario';
+    });
     $('pause-form').addEventListener('submit', submitPause);
     $('race-form').addEventListener('submit', submitRace);
     $('rc-date').addEventListener('input', raceWarn);
