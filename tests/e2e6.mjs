@@ -135,7 +135,7 @@ export default async function (api) {
   /* Servidor y migración de datos de antes */
   await synced();
   const sd = (await (await fetch(BASE + '__sql', { method: 'POST', body: `select data from app_private.user_state s join app_private.users u on u.id = s.user_id where u.username = 'jose'` })).json())[0].data;
-  ok(sd.v === 7 && sd.run.races.length === 1 && sd.run.legs.length === 1 && sd.run.pauses.map(p => p.reason).join() === 'injury,illness', 'servidor en formato 7');
+  ok(sd.v === 8 && sd.run.races.length === 1 && sd.run.legs.length === 1 && sd.run.pauses.map(p => p.reason).join() === 'injury,illness', 'servidor en formato 8');
   ok(await ev(`(() => { const old = clone(D); old.v = 5; delete old.run.races; delete old.run.legs; old.profile.raceDate = '2027-05-01'; old.profile.raceName = 'Vieja';
     const n = normalizeData(old); return n.run.races.length === 1 && n.run.races[0].id === 'carrera-perfil' && n.run.races[0].name === 'Vieja' && !n.run.races[0].legDone; })()`), 'migración: la carrera del perfil pasa a la lista');
 

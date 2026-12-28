@@ -1,5 +1,5 @@
 // Planes: actualización desde la versión de producción, diseñador, biblioteca
-const DATA6 = 7;
+const DATA6 = 8;
 // (editar, duplicar, archivar), empezar, pausar, retomar, finalizar y entorno de pruebas.
 const BASE = 'http://localhost:8790/';
 export default async function (api) {

@@ -244,6 +244,7 @@
         if (a === 'done') toggleDone(id);
         else if (a === 'feel') setFeel(id, Number(act.dataset.v));
         else if (a === 'move') openMove(id);
+        else if (a === 'log-save') saveLog(id, holder);
         else if (a === 'open') {
           const el = document.querySelector(`#weeks details[data-sid="${CSS.escape(id)}"]`);
           if (el) { el.open = true; const w = el.closest('details.week'); if (w) w.open = true; el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
@@ -311,7 +312,11 @@
     document.querySelectorAll('input[name="module"]').forEach(r => r.addEventListener('change', showModuleFields));
     document.querySelectorAll('input[name="zoneMethod"]').forEach(r => r.addEventListener('change', showHrzFields));
     $('hrz-on').addEventListener('change', showHrzFields);
-    HRZ.forEach(id => $(id).addEventListener('input', () => { HRZ.forEach(x => setError($(x), null, '')); $('err-hrz').textContent = ''; }));
+    ['lthr-input', 'ltpace-input', 'hrmax-input'].forEach(id => $(id).addEventListener('input', () => { if (!$('hrz-on').checked) zedFromStd(); }));
+    PR_INPUTS.forEach(id => $(id).addEventListener('change', () => { if (!$('hrz-on').checked) zedFromStd(); }));
+    $('zed').addEventListener('input', zedInput);
+    document.querySelectorAll('[data-zv]').forEach(b => b.addEventListener('click', () => { zoneView = b.dataset.zv; renderZones(); }));
+    $('brief-races').addEventListener('click', e => { const b = e.target.closest('[data-brief]'); if (b) { briefSel = b.dataset.brief; renderBrief(); } });
     document.querySelectorAll('input[name="category"]').forEach(r => r.addEventListener('change', () => { [$('trail-dist').value, $('trail-elev').value] = CATS[r.value].def; }));
     $('trail-dist').addEventListener('input', () => { const d = Number($('trail-dist').value); if (d >= 10) setRadio('category', categoryForDist(d)); });
     // Marcas: aviso si el formato es erróneo, sin tocar lo escrito.

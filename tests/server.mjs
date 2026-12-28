@@ -45,6 +45,8 @@ const serial = fn => (queue = queue.then(fn, fn));
 let offline = false;
 
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.svg': 'image/svg+xml', '.png': 'image/png' };
+// Una petición cortada a medias (el navegador recarga durante un guardado) no tumba el servidor.
+process.on('unhandledRejection', e => { if (!(e && (e.code === 'ECONNRESET' || e.message === 'aborted'))) console.error(e); });
 http.createServer(async (req, res) => {
   const url = new URL(req.url, `http://localhost:${PORT}`);
   if (url.pathname === '/__offline') { offline = url.searchParams.get('v') === '1'; res.end('ok'); return; }

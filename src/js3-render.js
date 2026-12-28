@@ -38,7 +38,7 @@
       if (s.kind === 'long') return { ...a, title: 'Tirada larga recortada', dur: '60–75 % de lo previsto',
         steps: [['Calentamiento', "15′ en {Z1}"], ['Bloque principal', `60–75 % de ${s.dur.replace('≈ ', '')}, solo en {Z1}–{Z2}`, true], ['Avituallamiento', "Cada 35–45′: líquidos e hidratos"]],
         note: 'Hoy sin cambios de ritmo: prioriza tiempo en pie y recuperar.' };
-      if (s.kind === 'run') return { ...a, dur: '30–40′', steps: [['Bloque principal', "30′–40′ en {Z1}", true]], note: 'Rodaje rebajado a Z1 por falta de sueño.' };
+      if (s.kind === 'run') return { ...a, dur: '30–40′', steps: [['Bloque principal', "30′–40′ en {Z1}", true]], note: 'Rodaje rebajado a Recuperación por falta de sueño.' };
       if (s.kind === 'strength') return { ...a, note: 'Mal descanso: quita una serie por ejercicio y evita cargas máximas.' };
       return s;
     }
@@ -48,13 +48,53 @@
       const body = s.items
         ? `<ul class="exercises">${s.items.map(([n, r]) => `<li><b>${esc(n)}</b><span>${esc(r)}</span></li>`).join('')}</ul>`
         : `<ol class="steps">${(s.steps || []).map(([k, v, main]) => `<li class="${main ? 'main' : ''}"><div class="step-k">${esc(k)}</div><div class="step-v">${fmt(v)}</div></li>`).join('')}</ol>`;
-      const note = s.note ? `<p class="note${s.adapted ? ' warn' : ''}">${icon(s.adapted ? 'alert' : 'info')}<span>${esc(s.note)}</span></p>` : '';
+      const note = s.note ? `<p class="note${s.adapted ? ' warn' : ''}">${icon(s.adapted ? 'alert' : 'info')}<span>${zText(s.note)}</span></p>` : '';
       const fuel = s.fuel && s.fuel.length
         ? `<div class="fuel">${icon('fuel')}<div><b>${s.type === 'race' ? 'Nutrición del día de carrera' : 'Come ≈1 h antes'}</b><ul>${s.fuel.map(f => `<li>${esc(f)}</li>`).join('')}</ul></div></div>` : '';
       const a = s.act && D.activities ? findActivity(s.act) : null;
       const act = a ? `<div class="act-box">${icon('activity')}<div><b>Registrado en el reloj · ${esc(SPORTS[a.sport])} a las ${esc(fmtTime(a.start))}</b>
         <span class="num">${esc(actSummary(a))}</span>${a.zones ? `<div class="zps">${zoneLine(a)}</div>` : ''}</div></div>` : '';
-      return act + body + note + fuel;
+      const race = raceOfSession(s);
+      const brief = race ? `<details class="brief-box"><summary>${icon('flag')} Briefing: tramos, tiempo estimado y avituallamiento</summary>${briefHtml(race, true)}</details>` : '';
+      return act + sessionEffLine(s) + body + note + brief + fuel;
+    }
+    // Datos opcionales del entreno (para la eficiencia ritmo/FC): tiempo, km, FC media, D+ y calor.
+    function logForm(s) {
+      if (s.kind === 'strength' || s.kind === 'race' || s.type === 'rest') return '';
+      const l = s.log || {}, a = s.act && D.activities ? findActivity(s.act) : null, trail = D.profile.module === 'trail';
+      const v = x => (x == null ? '' : esc(String(x)));
+      return `<details class="logbox"${s.log ? ' open' : ''}><summary>${icon('edit')} Datos del entreno <small>· opcional</small></summary>
+        <p class="tiny muted" style="margin:0 0 8px">${a ? 'Los datos del reloj ya cuentan; aquí puedes marcar si hizo calor.' : 'Con tiempo, km y FC media se calcula tu eficiencia ritmo/FC.'}</p>
+        ${a ? '' : `<div class="grid${trail ? 4 : 3} log-grid">
+          <div class="field"><label>Tiempo</label><input type="text" data-log="sec" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="8" placeholder="45:00" value="${l.sec ? esc(fmtSec(l.sec)) : ''}" /></div>
+          <div class="field"><label>Km</label><input type="text" data-log="km" inputmode="decimal" autocomplete="off" maxlength="6" placeholder="10,5" value="${l.km == null ? '' : esc(String(l.km).replace('.', ','))}" /></div>
+          <div class="field"><label>FC media</label><input type="number" data-log="hr" inputmode="numeric" min="60" max="230" step="1" value="${v(l.hr)}" /></div>
+          ${trail ? `<div class="field"><label>D+ (m)</label><input type="number" data-log="up" inputmode="numeric" min="0" max="11000" step="10" value="${v(l.up)}" /></div>` : ''}
+        </div>`}
+        <label class="check-row" style="margin:6px 0 8px"><input type="checkbox" data-log="hot"${l.hot ? ' checked' : ''} /> Hacía calor</label>
+        <p class="ctl-note log-err" hidden></p>
+        <button type="button" class="btn" data-act="log-save">${icon('check')} Guardar datos</button>
+      </details>`;
+    }
+    function saveLog(id, holder) {
+      const f = findSession(id);
+      if (!f || f.s.date > todayKey()) return;
+      const box = holder.querySelector('.logbox'), get = k => box.querySelector(`[data-log="${k}"]`);
+      const err = box.querySelector('.log-err');
+      const t = get('sec') ? get('sec').value.trim() : '', km = get('km') ? get('km').value.replace(',', '.') : '', hr = get('hr') ? get('hr').value : '', up = get('up') ? get('up').value : '';
+      const bad = [];
+      const sec = t ? parseTimeToSec(t) : null;
+      if (t && (timeError(t) || !(sec >= 60))) bad.push('tiempo en mm:ss o hh:mm:ss');
+      if (km && !(/^\d{1,3}(\.\d{1,2})?$/.test(km) && Number(km) >= 0.1 && Number(km) <= 300)) bad.push('km entre 0,1 y 300 (por ejemplo 10,5)');
+      if (hr && !(Number(hr) >= 60 && Number(hr) <= 230)) bad.push('FC entre 60 y 230');
+      if (bad.length) { err.textContent = `Revisa: ${bad.join(', ')}.`; err.hidden = false; return; }
+      f.s.log = normalizeLog({ sec, km, hr, up, hot: get('hot').checked });
+      if (f.s.log && !f.s.done && f.s.log.sec) Object.assign(f.s, { done: true, doneAt: new Date().toISOString(), late: diffDays(f.s.date, todayKey()) > 1 });
+      f.s.mt = Date.now();
+      logEvent('session_log', { date: f.s.date, type: f.s.type, hr: Boolean(f.s.log && f.s.log.hr), hot: Boolean(f.s.log && f.s.log.hot) });
+      reevaluateIfPending(f.m.key);
+      save(); rerender();
+      showToast(f.s.log && f.s.log.sec && f.s.log.km && f.s.log.hr ? 'Datos guardados · cuentan para tu eficiencia ritmo/FC' : 'Datos guardados');
     }
     function controls(s) {
       const T = todayKey(), future = s.date > T;
@@ -75,6 +115,7 @@
             <div class="feel-opts" role="group" aria-label="Sensación">${feelBtns}</div>
           </div>
           ${hint ? `<p class="ctl-note">${esc(hint)}</p>` : ''}
+          ${future ? '' : logForm(s)}
         </div>`;
     }
     function sessionCard(raw, { open = false } = {}) {
@@ -82,6 +123,7 @@
       const st = status(raw);
       const moved = raw.date !== raw.orig ? `<span class="st pending">${icon('swap')}Movida</span>` : '';
       const adapt = s.adapted ? '<span class="tag warn">Ajustada</span>' : '';
+      const tz = targetZones(s), tzTag = tz.length ? `<span class="ztag zc${ZONES[tz[tz.length - 1]].n}" title="Zona objetivo">${esc(tz.map(z => ZONES[z].short).join(' → '))}</span>` : '';
       return `
         <details class="day st-${st}${st === 'today' ? ' is-today' : ''}" data-sid="${esc(raw.id)}"${open ? ' open' : ''}>
           <summary>
@@ -89,7 +131,7 @@
             <span class="day-main">
               <span class="day-label">${esc(fmtDayShort(raw.date))} ${stChip(raw)}${moved}${adapt}</span>
               <span class="day-title" style="display:block">${esc(s.title)}</span>
-              <span class="day-dur num">${esc(s.dur)}${raw.feel ? ` · ${FEEL[raw.feel]}` : ''}</span>
+              <span class="day-dur num">${esc(s.dur)}${raw.feel ? ` · ${FEEL[raw.feel]}` : ''}${tzTag}</span>
             </span>
             <button type="button" class="quick-tick" data-act="done" aria-pressed="${raw.done}" aria-label="${raw.done ? 'Desmarcar realizada' : 'Marcar como realizada'}"${raw.date > todayKey() ? ' disabled' : ''}>${icon('check')}</button>
           </summary>
@@ -188,7 +230,7 @@
       $('today-title').textContent = shown ? shown.title : pausedToday ? 'Plan en pausa' : notYet ? 'Aún no ha empezado' : 'Descanso';
       $('today-sub').textContent = shown ? `${shown.label}${shown.dur ? ' · ' + shown.dur : ''}`
         : pausedToday ? 'Cuando quieras volver, pulsa «Retomar».' : notYet ? `Tu plan empieza el ${fmtDate(D.run.startedAt)}.` : 'Día libre. Recupera, hidrátate y duerme bien.';
-      const zones = shown && shown.steps ? [...new Set(shown.steps.flatMap(([, v]) => v.match(/Z[1-5]/g) || []))].sort() : [];
+      const zones = targetZones(shown);
       $('today-meta').innerHTML = zones.map(zonePill).join('') + (shown && shown.adapted ? '<span class="badge warn">Ajustada por descanso</span>' : '');
       $('today-actions').innerHTML = todayS ? `
         <div class="ctl-row" style="margin-top:14px" data-sid="${esc(todayS.id)}">
@@ -220,7 +262,7 @@
       const st = monthStats(m);
       $('month-title').textContent = cap(fmtMonth(m.key));
       const ws = m.sessions.find(s => s.pw && s.date >= T) || m.sessions.find(s => s.pw);
-      $('month-sub').textContent = ws ? `${m.goal} · ${m.days} días/semana · semana ${ws.pw} de ${ws.pwN} (${MACRO[ws.blk].name.toLowerCase()})`
+      $('month-sub').textContent = ws ? `${m.goal} · ${m.days} días/semana · semana ${ws.pw}${ws.pwN ? ` de ${ws.pwN}` : ''} (${MACRO[ws.blk].name.toLowerCase()})`
         : `${m.goal} · ${m.days} días/semana · escalón ${m.step + 1} de 7`;
       $('month-card').querySelector('.month-head .badge').hidden = D.run.status === 'paused';
       const ph = PHASES[m.phase];
@@ -251,7 +293,7 @@
         const range = `${parseKey(a).getDate()}–${parseKey(b).getDate()} ${fmtMonthShort(m.key)}`;
         const pw = list.find(s => s.pw);
         return `<details class="week"${w === firstOpen ? ' open' : ''}>
-          <summary>${pw ? `Semana ${pw.pw} de ${pw.pwN} · ${MACRO[pw.blk].name}` : `Semana ${i + 1}`} <span>${range} · ${done}/${list.length} hechas ${icon('chev', 'chev')}</span></summary>
+          <summary>${pw ? `Semana ${pw.pw}${pw.pwN ? ` de ${pw.pwN}` : ''} · ${MACRO[pw.blk].name}` : `Semana ${i + 1}`} <span>${range} · ${done}/${list.length} hechas ${icon('chev', 'chev')}</span></summary>
           <div class="week-body">${list.map(s => sessionCard(s, { open: s.date === T })).join('')}</div>
         </details>`;
       }).join('') || `<div class="empty"><h3>Sin sesiones</h3><p>${D.run.status === 'paused' ? 'Plan en pausa: los entrenos se vuelven a programar al retomar.' : 'Este mes no tiene entrenos programados.'}</p></div>`;
@@ -264,17 +306,19 @@
       const pw = D.run.status === 'active' ? planWeeks() : null;
       box.hidden = !pw || !pw.weeks.length;
       if (box.hidden) { box.innerHTML = ''; return; }
-      const opos = D.profile.module === 'opos';
+      const opos = D.profile.module === 'opos', race = pw.race;
       const max = Math.max(...pw.weeks.map(w => w.min), 1);
-      const left = diffDays(T, pw.race.date);
+      const left = race ? diffDays(T, race.date) : 0;
       const phases = [...new Set(pw.weeks.map(w => w.blk))].map(b => {
         const ws = pw.weeks.filter(w => w.blk === b);
         return `<li><b>${esc(MACRO[b].name)}</b> · semanas ${ws[0].pw}${ws.length > 1 ? `–${ws[ws.length - 1].pw}` : ''}<span>${esc(MACRO[b].tip)}</span></li>`;
       }).join('');
       box.innerHTML = `
-        <h2 class="card-title" id="fp-title"><span>${icon('flag')} Plan hasta «${esc(pw.race.name || (opos ? 'el examen' : 'la carrera'))}»</span>
+        ${race ? `<h2 class="card-title" id="fp-title"><span>${icon('flag')} Plan hasta «${esc(race.name || (opos ? 'el examen' : 'la carrera'))}»</span>
           <span class="badge num">${pw.weeks[0].n} semanas</span></h2>
-        <p class="hint" style="margin-top:0">${esc(cap(fmtDay(pw.race.date)))} · ${left === 0 ? 'hoy' : `faltan ${left} ${left === 1 ? 'día' : 'días'}`}. El mes en curso está congelado; los siguientes están previstos y se ajustan al cerrar cada mes según tus ticks, sensaciones y pausas.</p>
+        <p class="hint" style="margin-top:0">${esc(cap(fmtDay(race.date)))} · ${left === 0 ? 'hoy' : `faltan ${left} ${left === 1 ? 'día' : 'días'}`}. El mes en curso está congelado; los siguientes están previstos y se ajustan al cerrar cada mes según tus ticks, sensaciones y pausas.</p>`
+        : `<h2 class="card-title" id="fp-title"><span>${icon('flag')} Plan continuo · próximas semanas</span><span class="badge num">${PLAN_MONTHS} meses previstos</span></h2>
+        <p class="hint" style="margin-top:0">Sin carrera registrada: el plan sigue con bloques de 4 semanas (3 de carga + 1 de descarga) y en el calendario tienes los próximos ${PLAN_MONTHS} meses. Se ajusta al cerrar cada mes según tus ticks y sensaciones. Añade una carrera y el plan se enfocará en ella.</p>`}
         <ul class="fp-phases">${phases}</ul>
         <ol class="fp-weeks">${pw.weeks.map(w => {
           const cur = T >= w.from && T <= w.to, past = w.to < T;
@@ -300,7 +344,7 @@
       const m = D.months[calView];
       $('cal-title').textContent = cap(fmtMonth(calView));
       const years = Object.keys(D.months).map(k => Number(k.slice(0, 4)));
-      const y0 = Math.min(parseKey(T).getFullYear(), ...years), y1 = parseKey(T).getFullYear() + 1;
+      const y0 = Math.min(parseKey(T).getFullYear(), ...years), y1 = Math.max(parseKey(T).getFullYear() + 1, ...years);
       const cy = Number(calView.slice(0, 4));
       $('cal-years').innerHTML = Array.from({ length: y1 - y0 + 1 }, (_, i) => y0 + i)
         .map(y => `<button type="button" class="chip" data-year="${y}" aria-pressed="${y === cy}">${y}</button>`).join('');
@@ -326,8 +370,10 @@
         if (s && m.forecast) cls.push('fc');
         if (k === T) cls.push('is-today');
         if (k === calSel) cls.push('sel');
+        const tz = s ? targetZones(s) : [];
+        if (tz.length) label += `, zona objetivo ${tz.map(z => ZONES[z].name).join(' a ')}`;
         html += `<button type="button" class="${cls.join(' ')}" data-day="${k}" aria-label="${esc(label)}" aria-pressed="${k === calSel}">
-          ${mk}<span>${d}</span>${s ? '<i class="dot"></i>' : '<i></i>'}${s && s.feel ? `<span class="fb fc${s.feel}"></span>` : ''}</button>`;
+          ${mk}<span>${d}</span>${s ? '<i class="dot"></i>' : '<i></i>'}${s && s.feel ? `<span class="fb fc${s.feel}"></span>` : ''}${tz.length ? `<b class="cz zc${ZONES[tz[tz.length - 1]].n}"></b>` : ''}</button>`;
       }
       $('cal-grid').innerHTML = html;
 
@@ -363,7 +409,7 @@
       } else {
         box.innerHTML = calView < monthOf(T)
           ? `<h2 class="card-title"><span>${icon('calendar')} ${esc(fmtMonth(calView))}</span></h2><p class="hint" style="margin:0">Sin plan este mes.</p>`
-          : `<h2 class="card-title"><span>${icon('lock')} ${esc(fmtMonth(calView))}</span></h2><p class="hint" style="margin:0">${planHorizon() ? 'Después de tu última carrera registrada. Añade la siguiente y el plan se alargará hasta ella.' : 'Sin carrera registrada después de este mes: se generará 2–3 días antes de que empiece, según cómo te vaya el anterior.'}</p>`;
+          : `<h2 class="card-title"><span>${icon('lock')} ${esc(fmtMonth(calView))}</span></h2><p class="hint" style="margin:0">${runOpen() ? `Más allá de los ${PLAN_MONTHS} meses previstos: se irá generando solo, mes a mes, según cómo te vaya.` : 'Sin plan en curso.'}</p>`;
       }
 
       // Día elegido
@@ -380,7 +426,7 @@
     /* ================= Vista: progreso ================= */
     function renderProgress() {
       const T = todayKey();
-      const keys = Object.keys(D.months).sort().slice(-12);
+      const keys = Object.keys(D.months).filter(k => k <= monthOf(T)).sort().slice(-12);
       const rows = keys.map(k => {
         const m = D.months[k];
         return { key: k, m, st: monthStats(m, statsUpTo(k)), cur: k === monthOf(T), future: k > monthOf(T) };
@@ -427,21 +473,11 @@
           <td class="r"><button type="button" class="link-btn" data-mark-del="${esc(h.id)}" aria-label="Borrar marca">${icon('trash')}</button></td></tr>`).join('')}</tbody>`
         : '<tbody><tr><td class="muted">Aún no hay marcas. Añádelas en tu perfil o con el botón «Marca».</td></tr></tbody>';
 
-      // Zonas
-      const p = D.profile, z = hrZones(), paces = zonePaces();
-      $('fc-box').innerHTML = p.hrCustom && p.zoneMethod !== 'talk'
-        ? `Zonas propias (introducidas por ti): Z2 desde <b class="num">${p.hrCustom[1]}</b> lpm, Z4 desde <b class="num">${p.hrCustom[3]}</b> lpm.<br><span class="tiny muted">Las cambias en tu perfil, en «Mis zonas de FC».</span>`
-        : p.hrMax
-        ? `FC máx. (introducida): <b class="num">${p.hrMax}</b> lpm`
-        : `FC máx. estimada por edad: <b class="num">${estimatedHrMax()}</b> lpm<br><span class="tiny muted">Fórmula de Tanaka (208 − 0,7 × edad). Si conoces tu FC máx. real, añádela en tu perfil.</span>`;
-      $('tbl-zones').innerHTML = `
-        <thead><tr><th>Zona</th><th class="r">FC</th><th class="r">Ritmo/km</th><th class="r">RPE</th><th>Habla</th></tr></thead>
-        <tbody>${Object.keys(ZONES).map(k => `<tr class="zc${ZONES[k].n}"><td class="zn">${k}</td><td class="r" style="white-space:nowrap">${z[k]}</td>
-          <td class="r" style="white-space:nowrap">${paces ? paces[k] : '—'}</td><td class="r">${ZONES[k].rpe}</td>
-          <td class="wrap">${ZONES[k].talk}<div class="tiny muted">${ZONES[k].use}</div></td></tr>`).join('')}</tbody>`;
-      $('zones-note').textContent = paces
-        ? `Ritmos estimados con tu mejor marca (equivalente a ${fmtSec(pace10k() * 10)} en 10 km). En montaña mandan la FC y el RPE, no el ritmo.`
-        : 'Añade una marca para ver ritmos de referencia. En montaña mandan la FC y el RPE, no el ritmo.';
+      // Eficiencia, zonas y briefing
+      const p = D.profile;
+      renderEff();
+      renderZones();
+      renderBrief();
 
       // Guía de carrera
       const kg = p.weight;
@@ -517,11 +553,11 @@
         <p class="section-t">Qué cambia</p>
         <ul class="reasons">
           <li>${m.sessions.length} sesiones · ${m.days} días por semana · ${esc(m.goal)}.</li>
-          <li>${m.phase === 'reload' ? 'Series sustituidas por fartlek suave y técnica; tiradas más cortas y solo en Z1–Z2.'
+          <li>${m.phase === 'reload' ? 'Series sustituidas por fartlek suave y técnica; tiradas más cortas y solo en Recuperación y Resistencia aeróbica.'
             : m.phase === 'build' ? 'Mismo esquema con un poco más de volumen; la semana 4 sigue siendo de descarga.'
             : m.phase === 'consolidate' ? 'Mismo volumen e intensidad que el mes anterior.' : 'Semana 4 de descarga para asimilar.'}</li>
           <li>El plan queda congelado hasta fin de mes: editar el perfil no lo cambia.</li>
-          ${planHorizon() ? '<li>Los meses siguientes, hasta la carrera, siguen en el calendario como previstos y se ajustan igual al cerrar cada mes.</li>' : ''}
+          ${planHorizon() ? `<li>Los meses siguientes${nextRaceAhead() ? ', hasta la carrera y después,' : ''} siguen en el calendario como previstos (siempre ${PLAN_MONTHS} meses) y se ajustan igual al cerrar cada mes.</li>` : ''}
         </ul>`;
       D.seen[`ok:${mk}`] = true;
       save();
@@ -601,7 +637,7 @@
       const key = `feel:${all[j].date}`;
       if (D.warned[key]) return null;
       D.warned[key] = Date.now();
-      return 'Varias sesiones seguidas con malas sensaciones: prioriza descanso o rodaje suave en Z1. Si hay dolor localizado, para.';
+      return 'Varias sesiones seguidas con malas sensaciones: prioriza descanso o rodaje suave en Recuperación. Si hay dolor localizado, para.';
     }
 
     /* ================= Tick y sensación ================= */

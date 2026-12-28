@@ -58,21 +58,65 @@
       $('profile-submit').textContent = p.onboarded ? 'Guardar' : 'Generar mi plan del mes';
       $('redo-wrap').hidden = !(p.onboarded && curMonth() && D.run.status === 'active');
       $('redo-now').checked = false;
-      $('hrz-on').checked = Boolean(p.hrCustom);
-      HRZ.forEach((id, i) => { $(id).value = p.hrCustom ? p.hrCustom[i] : ''; setError($(id), null, ''); });
+      $('lthr-input').value = p.lthr || ''; $('ltpace-input').value = p.ltPace ? fmtPace(p.ltPace) : '';
+      ['lthr-input', 'ltpace-input'].forEach(id => setError($(id), `err-${id.replace('-input', '')}`, ''));
+      $('hrz-on').checked = Boolean(p.hrZ || p.paceZ);
       $('err-hrz').textContent = '';
+      buildZed(p.hrZ || hrBoundsStd(p), p.paceZ || paceBoundsStd(p));
       showHrzFields();
     }
-    const HRZ = ['hrz-1', 'hrz-2', 'hrz-3', 'hrz-4', 'hrz-5'];
-    // Las zonas propias solo tienen sentido con pulsómetro o reloj (no con «Habla + RPE»).
+    /* ---------- Editor de las 6 zonas (FC y ritmo) ----------
+       Se guardan 5 cortes por escala; cada casilla muestra un corte (±1) y las vecinas se ajustan solas. */
+    let zedH = null, zedQ = null;
+    // [escala, corte, desfase, prefijo] por zona: lo y hi de FC; rápido y lento de ritmo.
+    const ZED_HR = [[null, [0, 0, '<']], [[0, 0], [1, -1]], [[1, 0], [2, -1]], [[2, 0], [3, -1]], [[3, 0], [4, -1]], [[4, -1, '>'], null]];
+    const ZED_PACE = [[null, [0, 0, '>']], [[1, 1], [0, 0]], [[2, 1], [1, 0]], [[3, 1], [2, 0]], [[4, 1], [3, 0]], [[4, 1, '<'], null]];
+    function zedInputHtml(kind, spec, i, side) {
+      if (!spec) return '<span class="zed-gap"></span>';
+      const [cut, off, pre] = spec;
+      const lbl = `${ZONES[ZKEYS[i]].name}: ${kind === 'h' ? 'FC' : 'ritmo'} ${pre === '<' ? 'menor que' : pre === '>' ? 'mayor que' : side}`;
+      return `${pre ? `<span class="zed-pre">${pre}</span>` : ''}<input ${kind === 'h' ? 'type="number" inputmode="numeric" min="60" max="230"' : 'type="text" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="5"'}
+        data-z="${kind}" data-cut="${cut}" data-off="${off}" aria-label="${esc(lbl)}" />`;
+    }
+    function buildZed(h, q) {
+      zedH = h ? h.slice() : null; zedQ = q ? q.slice() : null;
+      $('zed').innerHTML = `<div class="zed-hd"><span></span><span>FC (ppm)</span><span>Ritmo (min/km)</span></div>` + ZKEYS.map((k, i) => `<div class="zed-r zc${i + 1}">
+        <span class="zed-n"><i></i>${esc(ZONES[k].name)}</span>
+        <span class="zed-f">${zedInputHtml('h', ZED_HR[i][0], i, 'desde')}${ZED_HR[i][0] && ZED_HR[i][1] ? '–' : ''}${zedInputHtml('h', ZED_HR[i][1], i, 'hasta')}</span>
+        <span class="zed-f">${zedInputHtml('q', ZED_PACE[i][0], i, 'más rápido')}${ZED_PACE[i][0] && ZED_PACE[i][1] ? '–' : ''}${zedInputHtml('q', ZED_PACE[i][1], i, 'más lento')}</span></div>`).join('');
+      zedFill();
+    }
+    function zedFill(except = null) {
+      $('zed').querySelectorAll('input[data-z]').forEach(el => {
+        if (el === except) return;
+        const arr = el.dataset.z === 'h' ? zedH : zedQ, v = arr ? arr[Number(el.dataset.cut)] + Number(el.dataset.off) : null;
+        el.value = v == null || !Number.isFinite(v) ? '' : el.dataset.z === 'h' ? v : fmtPace(v);
+        el.removeAttribute('aria-invalid');
+      });
+    }
+    function zedFromStd() {
+      const p = { ...D.profile, hrMax: Number($('hrmax-input').value) || D.profile.hrMax, lthr: Number($('lthr-input').value) || null, ltPace: parsePz($('ltpace-input').value) };
+      PR_INPUTS.forEach(id => { p.prs = { ...p.prs, [$(id).dataset.pr]: $(id).value.trim() }; });
+      zedH = hrBoundsStd(p); zedQ = paceBoundsStd(p);
+      zedFill();
+    }
+    function zedInput(e) {
+      const el = e.target.closest('input[data-z]');
+      if (!el) return;
+      $('err-hrz').textContent = '';
+      const kind = el.dataset.z, raw = el.value.trim();
+      const v = kind === 'h' ? (raw !== '' && Number.isInteger(Number(raw)) ? Number(raw) : null) : parsePz(raw);
+      if (v == null) { el.setAttribute('aria-invalid', 'true'); return; }
+      el.removeAttribute('aria-invalid');
+      if (kind === 'q' && !zedQ) zedQ = paceBoundsStd({ ...D.profile, ltPace: v }) || [v, v, v, v, v];
+      (kind === 'h' ? zedH : zedQ)[Number(el.dataset.cut)] = v - Number(el.dataset.off);
+      zedFill(el);
+    }
+    // Con «Habla + RPE» las zonas siguen como referencia; el editor solo se abre al marcarlo.
     function showHrzFields() {
-      const talk = (radio('zoneMethod') || 'hr') === 'talk';
-      $('hrz-f').hidden = talk;
-      $('hrz-box').hidden = talk || !$('hrz-on').checked;
-      if ($('hrz-on').checked && HRZ.every(id => $(id).value === '')) {
-        const mx = Number($('hrmax-input').value) || hrMax();
-        ZONE_BOUNDS.forEach((x, i) => { $(HRZ[i]).value = Math.round(mx * x) + (i ? 1 : 0); });
-      }
+      const on = $('hrz-on').checked;
+      $('hrz-box').hidden = !on;
+      if (!on) zedFromStd();
     }
     function openProfile() { fillProfile(); $('profile-dialog').showModal(); $('profile-dialog').querySelector('.sheet-body').scrollTop = 0; }
 
@@ -95,13 +139,22 @@
         if (!setError($('hrmax-input'), 'err-hrmax', r.ok ? '' : 'Entre 120 y 230 lpm')) ok = false; else hr = Math.round(r.v);
       } else setError($('hrmax-input'), 'err-hrmax', '');
       PR_INPUTS.forEach(id => { if (!checkPr($(id))) ok = false; });
-      let hrCustom = null;
-      const zm = radio('zoneMethod') || D.profile.zoneMethod;
-      if ($('hrz-on').checked && zm !== 'talk') {
-        const v = HRZ.map(id => readNumber(id, 60, 230));
-        HRZ.forEach((id, i) => setError($(id), null, v[i].ok && (i === 0 || !v[i - 1].ok || v[i].v > v[i - 1].v) ? '' : 'x'));
-        hrCustom = validHrCustom(v.map(x => (x.ok ? Math.round(x.v) : NaN)));
-        if (!setError($('hrz-5'), 'err-hrz', hrCustom ? '' : 'Cada zona entre 60 y 230 lpm y mayor que la anterior')) ok = false;
+      let hrZ = null, paceZ = null, lthr = null, ltPace = null;
+      if ($('lthr-input').value !== '') {
+        const r = readNumber('lthr-input', 100, 220);
+        if (!setError($('lthr-input'), 'err-lthr', r.ok ? '' : 'Entre 100 y 220 ppm')) ok = false; else lthr = Math.round(r.v);
+      } else setError($('lthr-input'), 'err-lthr', '');
+      if ($('ltpace-input').value.trim() !== '') {
+        ltPace = parsePz($('ltpace-input').value);
+        if (!setError($('ltpace-input'), 'err-ltpace', ltPace ? '' : 'Formato 4:39 (entre 2:00 y 15:00)')) ok = false;
+      } else setError($('ltpace-input'), 'err-ltpace', '');
+      if ($('hrz-on').checked) {
+        const bad = $('zed').querySelector('[aria-invalid="true"]');
+        hrZ = validHrZ(zedH);
+        const qEmpty = [...$('zed').querySelectorAll('input[data-z="q"]')].every(el => el.value.trim() === '');
+        paceZ = qEmpty ? null : validPaceZ(zedQ);
+        const msg = bad || !hrZ ? 'FC: cada zona entre 60 y 230 ppm y por encima de la anterior.' : !qEmpty && !paceZ ? 'Ritmo: cada zona más rápida que la anterior (entre 2:00 y 15:00 min/km).' : '';
+        if (msg) { $('err-hrz').textContent = msg; ok = false; if (bad) bad.focus(); }
       }
       const module = radio('module') || 'trail';
       let dist = D.profile.dist, elev = D.profile.elev;
@@ -130,7 +183,7 @@
       });
       Object.assign(p, {
         age: Math.round(age.v), height: Math.round(height.v), weight: Math.round(weight.v * 2) / 2, hrMax: hr,
-        days: newDays, zoneMethod: radio('zoneMethod') || p.zoneMethod, module, hrCustom: hrCustom || (zm === 'talk' ? p.hrCustom : null),
+        days: newDays, zoneMethod: radio('zoneMethod') || p.zoneMethod, module, lthr, ltPace, hrZ, paceZ,
         category: module === 'trail' ? categoryForDist(dist) : p.category, dist, elev,
         roadDist: radio('roadDist') || p.roadDist, oposType: radio('oposType') || p.oposType,
         raceName: $('race-name').value.trim().slice(0, 60), raceDate,
@@ -155,7 +208,7 @@
       $('profile-dialog').close();
       rerender();
       route();
-      if (first) showToast(planHorizon() ? 'Plan completo generado hasta la carrera' : `Plan de ${fmtMonth(monthOf(todayKey()))} generado y congelado`);
+      if (first) showToast(nextRaceAhead() ? 'Plan completo generado hasta la carrera (y 12 meses por delante)' : `Plan generado: ${fmtMonth(monthOf(todayKey()))} congelado y 12 meses previstos`);
       else showToast(redone ? `Perfil guardado · ${redone} entrenos rehechos desde mañana` : raced ? 'Perfil guardado · entrenos ajustados a la carrera desde mañana' : planHorizon() ? 'Perfil guardado · este mes sigue igual; el plan previsto ya está al día' : 'Perfil guardado · se aplicará el mes que viene');
     }
 

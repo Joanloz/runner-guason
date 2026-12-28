@@ -102,5 +102,73 @@
     .grid5 { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
     .grid5 label { font-size: 11px; }
     .grid5 input { padding-left: 6px; padding-right: 6px; text-align: center; }
+    /* ---------- 6 zonas (FC y ritmo) ---------- */
+    :root { --zn1: #3b82f6; --zn2: #22d3ee; --zn3: #22c55e; --zn4: #eab308; --zn5: #f97316; --zn6: #ef4444; }
+    .zc1 { --zc: var(--zn1); } .zc2 { --zc: var(--zn2); } .zc3 { --zc: var(--zn3); } .zc4 { --zc: var(--zn4); } .zc5 { --zc: var(--zn5); } .zc6 { --zc: var(--zn6); }
+    .card-title .seg-z { grid-template-columns: 1fr 1fr; padding: 3px; border-radius: 12px; flex: none; }
+    .card-title .seg-z button { min-height: 32px; padding: 0 12px; font-size: 13px; }
+    .zlist { display: grid; gap: 8px; }
+    .zrow { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 10px; padding: 10px 12px 14px; border-radius: 12px; background: var(--surface-2); overflow: hidden; }
+    .zrow .zname b { display: block; font-size: 14px; color: var(--text); }
+    .zrow .zname small { display: block; font-size: 11.5px; color: var(--dim); line-height: 1.25; }
+    .zrow .zval { font-size: 16px; font-weight: 900; color: var(--zc); white-space: nowrap; }
+    .zrow .zval small { font-size: 11px; font-weight: 700; color: var(--muted); margin-left: 3px; }
+    .zrow .zbar { position: absolute; left: 12px; bottom: 6px; height: 4px; width: calc(var(--w) - 24px); border-radius: 2px; background: var(--zc); }
+    .ztag { display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 6px; font-size: 11.5px; font-weight: 800; color: var(--zc); background: color-mix(in srgb, var(--zc) 16%, transparent); vertical-align: 1px; }
+    .legend .lg-z { display: inline-block; width: 8px; height: 8px; border-radius: 2px; background: linear-gradient(90deg, var(--zn1), var(--zn3), var(--zn5)); margin-right: 4px; }
+    .cal-day .cz { position: absolute; top: 4px; left: 4px; width: 7px; height: 7px; border-radius: 2px; background: var(--zc); }
+    /* Editor de zonas del perfil */
+    .zed { display: grid; gap: 6px; }
+    .zed-hd, .zed-r { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr) minmax(0, 1.2fr); gap: 6px; align-items: center; }
+    .zed-hd span { font-size: 11px; font-weight: 800; color: var(--dim); text-transform: uppercase; letter-spacing: .04em; }
+    .zed-n { display: flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 800; line-height: 1.15; min-width: 0; }
+    .zed-n i { flex: none; width: 6px; align-self: stretch; min-height: 26px; border-radius: 3px; background: var(--zc); }
+    .zed-f { display: flex; align-items: center; gap: 3px; font-size: 13px; color: var(--dim); min-width: 0; }
+    .zed-f input { width: 100%; min-width: 0; min-height: 40px; padding: 6px 4px; text-align: center; border-radius: 10px; border: 1px solid var(--line); background: var(--surface-2); color: var(--text); font-size: 16px; font-variant-numeric: tabular-nums; }
+    .zed-f input:disabled { opacity: .6; }
+    .zed-f input[aria-invalid="true"] { border-color: var(--z5); }
+    .zed-pre { font-weight: 900; color: var(--muted); }
+    .zed-gap { display: none; }
+    /* Eficiencia ritmo / FC */
+    .eff-verdict { display: flex; gap: 8px; margin: 0 0 12px; padding: 10px 12px; border-radius: 12px; background: var(--surface-2); font-size: 14px; color: #cbd5e1; }
+    .eff-verdict .icon { flex: none; width: 18px; height: 18px; margin-top: 1px; color: var(--brand-2); }
+    .eff-verdict.v-real { background: rgba(52, 211, 153, .12); } .eff-verdict.v-real .icon { color: var(--ok); }
+    .eff-verdict.v-heat .icon, .eff-verdict.v-fatigue .icon, .eff-verdict.v-down .icon, .eff-verdict.v-mixed .icon { color: var(--warn); }
+    .kpi b .tr { font-size: 13px; color: var(--muted); margin-left: 2px; }
+    .dec-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+    .dec-list li { display: flex; justify-content: space-between; gap: 10px; padding: 8px 10px; border-radius: 10px; background: var(--surface-2); font-size: 13px; color: var(--muted); }
+    .dec-list b { white-space: nowrap; } .d-ok { color: var(--ok); } .d-mid { color: var(--warn); } .d-bad { color: #f87171; }
+    .eff-line { display: flex; gap: 8px; margin: 0 0 10px; padding: 10px 12px; border-radius: 12px; background: var(--surface-2); font-size: 13px; }
+    .eff-line .icon { flex: none; width: 16px; height: 16px; margin-top: 2px; color: #f472b6; }
+    .eff-line b { display: block; } .eff-line span { color: var(--muted); }
+    /* Datos opcionales del entreno */
+    .logbox { border-radius: 12px; background: var(--surface-2); padding: 0 12px; }
+    .logbox > summary { cursor: pointer; padding: 11px 0; font-size: 13px; font-weight: 800; color: var(--muted); list-style: none; }
+    .logbox > summary::-webkit-details-marker { display: none; }
+    .logbox > summary .icon { width: 15px; height: 15px; vertical-align: -3px; margin-right: 4px; }
+    .logbox[open] { padding-bottom: 12px; }
+    .log-grid { display: grid; gap: 6px; }
+    .log-grid.grid3 { grid-template-columns: repeat(3, minmax(0, 1fr)); } .log-grid.grid4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .log-grid .field input { min-height: 42px; padding: 6px 6px; text-align: center; }
+    .log-grid .field label { font-size: 11px; }
+    /* Briefing de carrera */
+    .brief-h { margin: 0 0 10px; }
+    .brief-est { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .brief-est > div { padding: 10px 12px; border-radius: 14px; background: var(--surface-2); border: 1px solid var(--line); }
+    .brief-est span { display: block; font-size: 12px; color: var(--muted); }
+    .brief-est b { font-size: 19px; font-weight: 900; }
+    .brief-segs { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+    .brief-segs li { padding: 10px 12px; border-radius: 12px; background: var(--surface-2); border-left: 3px solid var(--brand); }
+    .brief-segs .bs-h { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+    .brief-segs .bs-h b { font-size: 14px; }
+    .brief-segs .bs-z { margin: 4px 0; }
+    .brief-segs p { margin: 0; font-size: 13px; color: #cbd5e1; }
+    .brief .section-t { margin-top: 14px; }
+    .brief-box { margin-top: 12px; border-radius: 12px; border: 1px solid var(--line); padding: 0 12px; }
+    .brief-box > summary { cursor: pointer; padding: 11px 0; font-size: 13.5px; font-weight: 800; color: var(--brand-2); }
+    .brief-box > summary .icon { width: 15px; height: 15px; vertical-align: -3px; margin-right: 4px; }
+    .brief-box[open] { padding-bottom: 12px; }
+    #brief-races:empty { display: none; }
+    .fp-w.b-transicion { --fpc: #94a3b8; } .fp-w.b-continuo { --fpc: var(--zn2); }
   </style>
 </head>

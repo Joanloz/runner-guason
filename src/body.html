@@ -225,6 +225,7 @@
         <span style="--dc:var(--brand)"><i></i>Rodaje</span>
         <span style="--dc:var(--z3)"><i></i>Fuerza / técnica</span>
         <span style="--dc:#f472b6"><i></i>Carrera</span>
+        <span><b class="lg-z"></b>Zona objetivo (su color)</span>
         <span><svg class="icon" style="width:12px;height:12px;color:var(--ok);stroke-width:3.5"><use href="#i-check"/></svg>Hecha</span>
         <span><svg class="icon" style="width:12px;height:12px;color:#fca5a5;stroke-width:3.5"><use href="#i-x"/></svg>No realizada</span>
       </div>
@@ -235,7 +236,7 @@
 
   <!-- PROGRESO Y REFERENCIA -->
   <main id="v-prog" class="app single" hidden>
-    <div class="lib-head"><div><h2>Progreso</h2><p>Cumplimiento, sensaciones, marcas y zonas.</p></div></div>
+    <div class="lib-head"><div><h2>Progreso</h2><p>Cumplimiento, sensaciones, eficiencia, marcas, zonas y carreras.</p></div></div>
     <section class="card">
       <h2 class="card-title"><span><svg class="icon"><use href="#i-chart"/></svg> Cumplimiento por mes</span></h2>
       <div class="chart" id="chart-comp"></div>
@@ -252,14 +253,22 @@
       <h2 class="card-title"><span><svg class="icon"><use href="#i-timer"/></svg> Evolución de marcas</span><button type="button" class="btn" id="mark-add" style="min-height:38px;text-transform:none;letter-spacing:0"><svg class="icon"><use href="#i-plus"/></svg> Marca</button></h2>
       <div class="tbl-wrap"><table class="tbl" id="tbl-marks"></table></div>
     </section>
-    <section class="card">
-      <h2 class="card-title"><span><svg class="icon"><use href="#i-heart"/></svg> Zonas de referencia</span></h2>
+    <section class="card" id="eff-card">
+      <h2 class="card-title"><span><svg class="icon"><use href="#i-chart"/></svg> Eficiencia ritmo / FC</span></h2>
+      <div id="eff-box"></div>
+    </section>
+    <section class="card" id="zones-card">
+      <h2 class="card-title"><span><svg class="icon"><use href="#i-heart"/></svg> Mis zonas</span>
+        <span class="seg seg-z" role="group" aria-label="Ver zonas por"><button type="button" data-zv="hr" aria-pressed="true">FC</button><button type="button" data-zv="pace" aria-pressed="false">Ritmo</button></span></h2>
+      <div class="zlist" id="zone-list"></div>
       <div class="fc-box" id="fc-box"></div>
-      <div class="tbl-wrap"><table class="tbl" id="tbl-zones"></table></div>
       <p class="hint" id="zones-note"></p>
     </section>
-    <section class="card">
-      <h2 class="card-title"><span><svg class="icon"><use href="#i-flag"/></svg> Guía del día de carrera</span></h2>
+    <section class="card" id="brief-card">
+      <h2 class="card-title"><span><svg class="icon"><use href="#i-flag"/></svg> Briefing de carrera</span></h2>
+      <div class="chips" id="brief-races"></div>
+      <div id="race-brief"></div>
+      <p class="section-t" style="margin-top:16px">Guía general del día de carrera</p>
       <div class="guide" id="race-guide"></div>
     </section>
   </main>
@@ -530,7 +539,7 @@
         <fieldset>
           <legend>¿Cómo controlas las zonas?</legend>
           <div class="opts">
-            <label class="opt"><input type="radio" name="zoneMethod" value="hr" /><span>Pulsómetro (FC)<small>Zonas Z1–Z5 en pulsaciones</small></span></label>
+            <label class="opt"><input type="radio" name="zoneMethod" value="hr" /><span>Pulsómetro (FC)<small>6 zonas en pulsaciones (y ritmo)</small></span></label>
             <label class="opt"><input type="radio" name="zoneMethod" value="talk" /><span>Sin FC · Habla + RPE<small>Test del habla y esfuerzo percibido</small></span></label>
             <label class="opt"><input type="radio" name="zoneMethod" value="test" /><span>Test escalonado<small>Reloj sin FC calibrada: test progresivo + estimación</small></span></label>
           </div>
@@ -545,17 +554,16 @@
         </fieldset>
 
         <fieldset id="hrz-f" style="margin-bottom:4px">
-          <legend>Mis zonas de FC <small>· opcional</small></legend>
-          <label class="check-row" style="margin:0 0 8px"><input type="checkbox" id="hrz-on" /> Usar mis propias zonas (las de mi reloj, mi pulsómetro o un test)</label>
+          <legend>Mis zonas <small>· 6 zonas, por FC y por ritmo</small></legend>
+          <div class="grid2">
+            <div class="field"><label for="lthr-input">FC de umbral (ppm)</label><input type="number" id="lthr-input" inputmode="numeric" min="100" max="220" step="1" placeholder="Se estima" /><span class="err" id="err-lthr"></span></div>
+            <div class="field"><label for="ltpace-input">Ritmo umbral (min/km)</label><input type="text" id="ltpace-input" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="6" placeholder="4:39" /><span class="err" id="err-ltpace"></span></div>
+          </div>
+          <p class="tiny muted" style="margin:0 0 8px">Con el umbral se calculan tus 6 zonas. Si no lo sabes, se estima con tu FC máx. y tus marcas.</p>
+          <label class="check-row" style="margin:0 0 8px"><input type="checkbox" id="hrz-on" /> Escribir mis propios rangos (los de mi reloj o de un test)</label>
           <div id="hrz-box" hidden>
-            <p class="tiny muted" style="margin:0 0 8px">Escribe la pulsación a la que empieza cada zona, como la tienes en el reloj. Así el plan no usa las zonas estándar por edad.</p>
-            <div class="grid5" id="hrz-grid">
-              <div class="field"><label for="hrz-1">Z1 desde</label><input type="number" id="hrz-1" inputmode="numeric" min="60" max="230" step="1" /></div>
-              <div class="field"><label for="hrz-2">Z2 desde</label><input type="number" id="hrz-2" inputmode="numeric" min="60" max="230" step="1" /></div>
-              <div class="field"><label for="hrz-3">Z3 desde</label><input type="number" id="hrz-3" inputmode="numeric" min="60" max="230" step="1" /></div>
-              <div class="field"><label for="hrz-4">Z4 desde</label><input type="number" id="hrz-4" inputmode="numeric" min="60" max="230" step="1" /></div>
-              <div class="field"><label for="hrz-5">Z5 desde</label><input type="number" id="hrz-5" inputmode="numeric" min="60" max="230" step="1" /></div>
-            </div>
+            <p class="tiny muted" style="margin:0 0 8px">FC en ppm y ritmo en min/km (4:39). Al cambiar el final de una zona se ajusta el inicio de la siguiente.</p>
+            <div class="zed" id="zed"></div>
             <span class="err" id="err-hrz"></span>
           </div>
         </fieldset>

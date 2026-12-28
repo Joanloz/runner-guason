@@ -142,7 +142,8 @@
       })).filter(p => Number.isFinite(p.t));
       if (pts.length < 2) throw new Error('empty');
       let dist = 0;
-      for (let i = 1; i < pts.length; i++) if (Number.isFinite(pts[i].lat) && Number.isFinite(pts[i - 1].lat)) dist += haversine(pts[i - 1], pts[i]);
+      pts[0].dist = 0;
+      for (let i = 1; i < pts.length; i++) { if (Number.isFinite(pts[i].lat) && Number.isFinite(pts[i - 1].lat)) dist += haversine(pts[i - 1], pts[i]); pts[i].dist = dist; }
       return {
         start: new Date(pts[0].t).toISOString(), durSec: movingSec(pts), distM: Math.round(dist), ascM: ascentOf(pts),
         avgHr: avgOf(pts.map(p => p.hr)), maxHr: Math.max(0, ...pts.map(p => p.hr || 0)) || null,
@@ -156,6 +157,7 @@
       const laps = xmlKids(act, 'Lap');
       const pts = xmlKids(act, 'Trackpoint').map(p => ({
         t: Date.parse(xmlText(p, 'Time') || ''), alt: xmlText(p, 'AltitudeMeters') != null ? Number(xmlText(p, 'AltitudeMeters')) : null,
+        dist: xmlText(p, 'DistanceMeters') != null ? Number(xmlText(p, 'DistanceMeters')) : null,
         hr: Number(xmlText(p.getElementsByTagNameNS('*', 'HeartRateBpm')[0], 'Value')) || null
       })).filter(p => Number.isFinite(p.t));
       const lapNum = (l, n) => Number(xmlText(l, n)) || 0;
@@ -170,19 +172,50 @@
         sport: gpxSport(act.getAttribute('Sport')), recs: pts
       };
     }
-    // Tiempo (s) en cada zona de FC del perfil, a partir de los puntos con pulso.
+    // Tiempo (s) en cada una de las 6 zonas de FC del perfil, a partir de los puntos con pulso.
     function zoneTimes(recs) {
       const bounds = hrBounds();
-      const z = [0, 0, 0, 0, 0];
+      const z = [0, 0, 0, 0, 0, 0];
       let any = false;
       for (let i = 1; i < recs.length; i++) {
         const hr = recs[i].hr, dt = (recs[i].t - recs[i - 1].t) / 1000;
         if (!hr || dt <= 0 || dt > 60) continue;
         any = true;
-        let k = bounds.filter(b => hr >= b).length - 1;
-        z[clamp(k, 0, 4)] += dt;
+        z[hrZoneOf(hr, bounds) - 1] += dt;
       }
       return any ? z.map(Math.round) : null;
+    }
+    // Eficiencia y desacople (ritmo frente a FC) de una salida de carrera con pulso y distancia.
+    //  · Se quitan los primeros 10′ (5′ si dura menos de 40′) de calentamiento.
+    //  · En montaña se usa el ritmo de esfuerzo: cada 100 m de subida cuentan como 1 km.
+    //  · Desacople: cuánto cae la relación ritmo/FC de la 1.ª a la 2.ª mitad (solo desde 40′).
+    function effOf(recs, sport, ascM, distM) {
+      const pts = (recs || []).filter(r => Number.isFinite(r.t) && r.dist != null && Number.isFinite(r.dist));
+      if (pts.length < 20 || !RUN_SPORTS.has(sport)) return null;
+      const seg = [];
+      let moving = 0;
+      for (let i = 1; i < pts.length; i++) {
+        const dt = (pts[i].t - pts[i - 1].t) / 1000, dd = pts[i].dist - pts[i - 1].dist;
+        if (dt <= 0 || dt > 60 || dd < 0 || dd > dt * 12) continue;
+        seg.push({ at: moving, dt, dd, alt: pts[i].alt, hr: pts[i].hr || 0 });
+        moving += dt;
+      }
+      if (moving < 20 * 60) return null;
+      const skip = moving >= 40 * 60 ? 600 : 300;
+      const use = seg.filter(x => x.at >= skip);
+      const hill = sport === 'trail' || sport === 'hike' || (distM > 0 && ascM / (distM / 1000) >= 15);
+      const half = (from, to) => {
+        const xs = use.filter(x => x.at >= from && x.at < to && x.hr > 0);
+        const t = xs.reduce((a, x) => a + x.dt, 0);
+        if (t < 300) return null;
+        const d = xs.reduce((a, x) => a + x.dd, 0), up = hill ? ascentOf(xs) : 0;
+        const hr = xs.reduce((a, x) => a + x.hr * x.dt, 0) / t, eff = d + (hill ? up * 10 : 0);
+        return eff > 0 ? { t, d, hr, pace: t / (eff / 1000), ef: (eff / (t / 60)) / hr } : null;
+      };
+      const all = half(skip, moving + 1);
+      if (!all) return null;
+      const mid = skip + (moving - skip) / 2, a = moving >= 40 * 60 ? half(skip, mid) : null, b = a ? half(mid, moving + 1) : null;
+      return { p: Math.round(all.pace), hr: Math.round(all.hr), ef: Math.round(all.ef * 100) / 100, dec: a && b ? Math.round((a.ef - b.ef) / a.ef * 1000) / 10 : null, gap: hill, min: Math.round(moving / 60) };
     }
     async function readActivityFile(file) {
       const name = String(file.name || 'actividad').slice(0, 80), ext = (name.match(/\.(\w+)$/) || [])[1];
@@ -197,8 +230,8 @@
         a = /<gpx/i.test(head) ? parseGpx(new TextDecoder().decode(buf)) : /TrainingCenterDatabase/.test(head) ? parseTcx(new TextDecoder().decode(buf)) : parseFit(buf);
       }
       if (!a.start || isNaN(Date.parse(a.start))) throw new Error('empty');
-      const zones = zoneTimes(a.recs || []);
-      return normalizeActivity({ id: newId(), src: kind || 'fit', file: name, start: a.start, durSec: a.durSec, distM: a.distM, ascM: a.ascM, avgHr: a.avgHr, maxHr: a.maxHr, sport: a.sport, zones, importedAt: Date.now() });
+      const zones = zoneTimes(a.recs || []), eff = effOf(a.recs, a.sport, a.ascM || 0, a.distM || 0);
+      return normalizeActivity({ id: newId(), src: kind || 'fit', file: name, start: a.start, durSec: a.durSec, distM: a.distM, ascM: a.ascM, avgHr: a.avgHr, maxHr: a.maxHr, sport: a.sport, zones, eff, importedAt: Date.now() });
     }
     function normalizeActivity(a) {
       if (!a || typeof a !== 'object' || !a.start || isNaN(Date.parse(a.start))) return null;
@@ -209,9 +242,16 @@
         ext: /^\d{1,20}$/.test(String(a.ext || '')) ? String(a.ext) : null,
         start, date: isDateKey(a.date) ? a.date : dkey(new Date(start)), durSec: n(a.durSec, 7 * 86400), distM: n(a.distM, 1e6), ascM: n(a.ascM, 30000),
         avgHr: n(a.avgHr, 250) || null, maxHr: n(a.maxHr, 250) || null, sport: SPORTS[a.sport] ? a.sport : 'other',
-        zones: Array.isArray(a.zones) && a.zones.length === 5 ? a.zones.map(z => n(z, 7 * 86400)) : null,
+        zones: Array.isArray(a.zones) && (a.zones.length === 5 || a.zones.length === 6) ? a.zones.map(z => n(z, 7 * 86400)) : null,
+        eff: normalizeEff(a.eff),
         sessionId: typeof a.sessionId === 'string' ? a.sessionId.slice(0, 40) : null, importedAt: Number(a.importedAt) || 0
       };
+    }
+    function normalizeEff(e) {
+      if (!e || typeof e !== 'object') return null;
+      const p = Number(e.p), hr = Number(e.hr), ef = Number(e.ef), dec = e.dec == null ? null : Number(e.dec);
+      if (!(p >= 120 && p <= 1800 && hr >= 60 && hr <= 230 && ef > 0 && ef < 100)) return null;
+      return { p: Math.round(p), hr: Math.round(hr), ef: Math.round(ef * 100) / 100, dec: Number.isFinite(dec) && Math.abs(dec) < 80 ? Math.round(dec * 10) / 10 : null, gap: Boolean(e.gap), min: Number(e.min) || 0 };
     }
     const findActivity = id => D.activities.find(a => a.id === id);
     // Misma salida si empieza a menos de 2 minutos (el deporte puede venir distinto según la fuente).
@@ -220,7 +260,7 @@
       return [a.durSec ? hm(Math.round(a.durSec / 60)) : null, a.distM ? `${(a.distM / 1000).toLocaleString('es-ES', { maximumFractionDigits: 1 })} km` : null,
         a.ascM ? `+${a.ascM.toLocaleString('es-ES')} m` : null, a.avgHr ? `${a.avgHr} lpm` : null].filter(Boolean).join(' · ');
     }
-    const zoneLine = a => (a.zones ? a.zones.map((s, i) => (s >= 60 ? `<span class="zp zc${i + 1}">Z${i + 1} ${Math.round(s / 60)}′</span>` : '')).join('') : '');
+    const zoneLine = a => (a.zones ? a.zones.map((s, i) => (s >= 60 ? `<span class="zp zc${i + 1}">${esc(ZONES[ZKEYS[i]].short)} ${Math.round(s / 60)}′</span>` : '')).join('') : '');
     // Sesiones que puede cubrir una actividad: hasta 2 días antes o después y nunca futuras.
     function candidateSessions(a) {
       const T = todayKey(), out = [];

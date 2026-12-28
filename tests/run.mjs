@@ -14,6 +14,8 @@ for (const f of ['index.html', 'sw.js', 'manifest.webmanifest', 'icon.svg']) {
   try { fs.writeFileSync(path.join(OLD, f), execFileSync('git', ['show', `main:${f}`], { cwd: ROOT })); } catch { /* sin git */ }
 }
 const srv = spawn('node', ['server.mjs', ROOT, '8790', OLD], { cwd: HERE });
+srv.stderr.on('data', d => process.stderr.write('[srv] ' + d));
+srv.on('exit', c => console.log('[srv] exit', c));
 await new Promise(r => srv.stdout.on('data', d => { if (String(d).includes('listo')) r(); }));
 const prof = path.join(os.tmpdir(), 'guason-prof-' + Date.now());
 const t = spawn('node', [path.join(HERE, 'cdp2.mjs'), path.resolve(HERE, process.argv[2]), prof], { stdio: 'inherit' });

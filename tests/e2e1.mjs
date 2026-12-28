@@ -44,7 +44,8 @@ export default async function (api) {
   console.log('mes:', m);
   const mo = JSON.parse(m);
   ok(mo.phase === 'start' && mo.first >= '2026-12-10', 'mes desde hoy');
-  ok(!(await ev(`Object.keys(D.months).includes('2027-01')`)), 'no genera enero por adelantado');
+  ok(await ev(`D.months['2027-01'] && D.months['2027-01'].forecast === true && !D.months['2026-12'].forecast`), 'enero previsto, diciembre congelado');
+  ok(await ev(`Object.keys(D.months).filter(k => D.months[k].forecast).length === 12`), 'siempre 12 meses previstos sin carrera');
   ok((await ev(`document.getElementById('month-title').textContent`)).toLowerCase().includes('diciembre'), 'título del mes');
   ok(await ev(`D.marks.length === 2`), 'marcas al historial');
 
@@ -99,13 +100,15 @@ export default async function (api) {
   ok(await wait(`document.getElementById('cal-title').textContent.toLowerCase().includes('noviembre')`), 'mes anterior');
   ok((await ev(`document.getElementById('cal-month-summary').textContent`)).includes('Sin plan'), 'sin plan noviembre');
   await click('#cal-next'); await click('#cal-next');
-  ok((await ev(`document.getElementById('cal-month-summary').textContent`)).includes('se generará 2–3 días antes'), 'enero aún no planificado');
+  ok((await ev(`document.getElementById('cal-month-summary').textContent`)).includes('previsto'), 'enero previsto en el calendario');
 
   // Progreso
   await ev(`location.hash = '#progreso'`);
   ok(await wait(`document.querySelector('#chart-comp svg .hit') !== null`), 'gráfico');
-  ok(await ev(`document.querySelectorAll('#tbl-zones tbody tr').length === 5`), 'tabla zonas');
-  ok((await ev(`document.getElementById('tbl-zones').textContent`)).includes('/km'), 'ritmos por marca');
+  ok(await ev(`document.querySelectorAll('#zone-list .zrow').length === 6 && document.getElementById('zone-list').textContent.includes('Potencia Anaeróbica')`), 'tarjeta de 6 zonas');
+  await click('[data-zv="pace"]');
+  ok(await wait(`document.getElementById('zone-list').textContent.includes('/km') && /\\d'\\d\\d"/.test(document.getElementById('zone-list').textContent)`), 'ritmos por marca');
+  await click('[data-zv="hr"]');
   ok((await ev(`document.getElementById('tbl-marks').textContent`)).includes('21:30'), 'marcas');
 
   // Admin (los eventos de uso se envían tras 2,5 s sin actividad)

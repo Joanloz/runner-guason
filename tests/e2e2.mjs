@@ -44,7 +44,7 @@ export default async function (api) {
   console.log('stats nov 20', JSON.stringify(st));
   ok(st.done === due.length - 1 && st.late >= 1 && st.doneOnTime === 1, 'tardíos y al día distinguidos');
   ok(await ev(`sessionOn('2026-11-19').late === false && sessionOn('2026-11-10').late === true`), 'flag tardío por fecha');
-  ok(await ev(`!Object.keys(D.months).includes('2026-12')`), 'diciembre aún no existe');
+  ok(await ev(`D.months['2026-12'] && D.months['2026-12'].forecast === true`), 'diciembre previsto, aún sin confirmar');
 
   // ---- 28 de noviembre: cierre y mes siguiente ----
   await at('2026-11-28T10:00:00');
