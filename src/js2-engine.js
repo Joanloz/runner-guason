@@ -217,8 +217,17 @@
         act: typeof s.act === 'string' ? s.act.slice(0, 40) : null, doneBy: s.doneBy === 'act' ? 'act' : null,
         dplus: Number(s.dplus) > 0 ? Math.round(Number(s.dplus)) : 0, capped: Boolean(s.capped),
         pw: Number(s.pw) > 0 ? Math.round(Number(s.pw)) : 0, pwN: Number(s.pwN) > 0 ? Math.round(Number(s.pwN)) : 0, blk: MACRO[s.blk] ? s.blk : '',
-        log: normalizeLog(s.log), flat: Boolean(s.flat), mt: Number(s.mt) || 0
+        log: normalizeLog(s.log), flat: Boolean(s.flat), mt: Number(s.mt) || 0,
+        extra: Boolean(s.extra), slot: SLOTS[s.slot] ? s.slot : '', km: Number(s.km) > 0 && Number(s.km) <= 300 ? Math.round(Number(s.km) * 10) / 10 : 0,
+        strengthPack: normalizePack(s.strengthPack)
       };
+    }
+    // Franja opcional de los entrenos extra (varios en el mismo día).
+    const SLOTS = { am: 'Mañana', pm: 'Tarde', night: 'Noche' };
+    const SLOT_ORDER = { am: 1, '': 2, pm: 3, night: 4 };
+    function normalizePack(x) {
+      if (!x || typeof x !== 'object' || !['A', 'B', 'C'].includes(x.v)) return null;
+      return { v: x.v, stage: clamp(Number(x.stage) || 0, 0, 3), focus: ['full', 'upper', 'maint'].includes(x.focus) ? x.focus : 'full', clash: Boolean(x.clash) };
     }
     // Datos opcionales anotados a mano al hacer la sesión: tiempo, km, FC media, D+ y calor.
     function normalizeLog(l) {
@@ -236,7 +245,7 @@
         sessions: (Array.isArray(m.sessions) ? m.sessions : []).map(normalizeSession).filter(Boolean).sort((a, b) => a.date.localeCompare(b.date)),
         closed: Boolean(m.closed), closedAt: m.closedAt || null, evaluation: m.evaluation || null, basedOn: m.basedOn || null,
         redoneAt: m.redoneAt || null, planName: typeof m.planName === 'string' ? m.planName.slice(0, 60) : '',
-        forecast: Boolean(m.forecast), adj: clamp(Number(m.adj) || 0, -3, 0), gen: Number(m.gen) || 1
+        forecast: Boolean(m.forecast), adj: clamp(Number(m.adj) || 0, -3, 0), gen: Number(m.gen) || 1, bump: m.bump ? 1 : 0
       };
     }
     function normalizeRun(r, profile, library, months) {
@@ -346,7 +355,7 @@
       if (p.ltPace) return { sec: p.ltPace, src: 'own', provisional: false, why: [] };
       const t = pace10k(p);
       if (!t) return { sec: null, src: null, provisional: true, why: [] };
-      let k = 1.05;
+      let k = 1.04;
       const why = [];
       const dated = (typeof D !== 'undefined' && D && D.marks) ? D.marks.map(m => m.date).sort().pop() : null;
       if (!dated || dated < addDays(todayKey(), -365)) { k += 0.02; why.push('marca de hace más de un año'); }
@@ -424,11 +433,77 @@
           : 'Perfil corredor: intenta mantener la carrera en los repechos cortos.',
         impact: (bmi >= 27 || p.weight >= 85) ? 'Ajuste por peso: prioriza superficie blanda y baja con control.'
           : 'Controla el impacto y mantén una cadencia estable.',
-        pace: pace10k(p), v: x.v || 0, blk: x.blk || '', deload: Boolean(x.deload)
+        pace: pace10k(p), v: x.v || 0, blk: x.blk || '', deload: Boolean(x.deload),
+        cyc: x.cyc || 0, sv: x.sv == null ? (x.v || 0) : x.sv, bump: x.bump ? 1 : 0, clash: Boolean(x.clash)
       };
     }
     const lvPick = (c, alto, inter, base) => ({ alto, intermedio: inter, base }[c.lv]);
     const paceHint = (c, factor) => (c.pace ? ` (≈${fmtPace(c.pace * factor)}/km)` : '');
+
+    /* ================= Fuerza de cuerpo entero (rotación A/B/C por módulo) ================= */
+    // Patrones (Dicharry; Uphill Athlete en trail): rodilla/unilateral, cadera/posterior, pie, empuje, tirón, tronco e integrado.
+    const STR = {
+      trail: { knee: ['Sentadilla búlgara', 'Step-up alto', 'Zancada atrás'], hip: ['Peso muerto rumano', 'Puente de glúteo a una pierna', 'Peso muerto a una pierna'],
+        foot: ['Gemelo excéntrico', 'Sóleo con rodilla flexionada', 'Tibial anterior'], push: ['Flexiones', 'Press de hombros con mancuernas', 'Flexiones con pausa abajo'],
+        pull: ['Remo con mancuerna', 'Remo invertido', 'Remo con goma'], core: ['Plancha lateral + antirrotación', 'Pallof press', 'Dead bug'],
+        whole: ['Descenso controlado en cajón', 'Paseo del granjero', 'Subida al cajón con mochila'] },
+      road: { knee: ['Sentadilla goblet', 'Zancada atrás', 'Step-up alto'], hip: ['Peso muerto rumano', 'Puente de glúteo a una pierna', 'Hip thrust'],
+        foot: ['Saltos de comba (pogo)', 'Gemelo excéntrico', 'Sóleo con rodilla flexionada'], push: ['Flexiones', 'Press de hombros con mancuernas', 'Flexiones con pausa abajo'],
+        pull: ['Remo invertido', 'Remo con mancuerna', 'Remo con goma'], core: ['Dead bug', 'Plancha lateral + antirrotación', 'Pallof press'],
+        whole: ['Skipping y talones', 'Paseo del granjero', 'Saltos al cajón'] },
+      opos: { knee: ['Sentadilla goblet', 'Zancada atrás', 'Sentadilla búlgara'], hip: ['Peso muerto rumano', 'Hip thrust', 'Puente de glúteo a una pierna'],
+        foot: ['Gemelo excéntrico', 'Saltos de comba (pogo)', 'Sóleo con rodilla flexionada'], push: ['Flexiones', 'Fondos en banco', 'Press de hombros con mancuernas'],
+        pull: ['Remo invertido', 'Remo con mancuerna', 'Dominadas negativas'], core: ['Plancha', 'Pallof press', 'Dead bug'],
+        whole: ['Paseo del granjero', 'Burpees controlados', 'Saltos al cajón'] }
+    };
+    const STR_STAGE = ['técnica y control', 'más carga', 'control excéntrico (bajadas en 3″)', 'densidad (superseries)'];
+    const ECC = /excéntric|descenso|zancada|búlgara|peso muerto|pogo|saltos|burpees|step-up|subida al cajón/i;
+    function strDose(name, st, sets, light) {
+      const s = light ? Math.max(2, sets - 1) : st >= 2 ? sets + 1 : sets;
+      const tail = light ? ', ligero y sin llegar al fallo' : [', controladas', ', con más carga', ', bajada en 3″', ', en superserie'][st];
+      if (/paseo del granjero/i.test(name)) return `${s}×${[30, 40, 40, 50][st]} m`;
+      if (/pogo|comba/i.test(name)) return `${s}×${[20, 25, 30, 30][st]} contactos suaves`;
+      if (/skipping/i.test(name)) return '4×20 m';
+      if (/saltos al cajón/i.test(name)) return `${s}×5, aterrizaje silencioso`;
+      if (/burpees/i.test(name)) return `${s}×${[6, 8, 10, 10][st]} controlados`;
+      if (/dominadas negativas/i.test(name)) return `${s}×${[4, 5, 5, 6][st]}, bajada en 4″`;
+      if (/plancha/i.test(name)) return `${s}×${[30, 35, 40, 45][st]}″`;
+      if (/dead bug|pallof/i.test(name)) return `${s}×${[8, 10, 12, 12][st]} / lado`;
+      if (/gemelo|sóleo|tibial/i.test(name)) return `${s}×${[12, 15, 15, 12][st]}${st >= 2 && !light ? ', bajada lenta' : ''}`;
+      if (/flexiones|press|fondos|remo/i.test(name)) return `${s}×${[10, 12, 8, 8][st]}${light ? '' : tail}`;
+      if (/búlgara|zancada|step-up|una pierna|subida al cajón|descenso/i.test(name)) return `${s}×${[10, 8, 6, 6][st]} / pierna${tail}`;
+      return `${s}×${[10, 8, 6, 6][st]}${tail}`;
+    }
+    // Si al día siguiente hay calidad, tirada larga o carrera, nada de daño muscular excéntrico de pierna.
+    function strengthClash(k, p) {
+      const n = addDays(k, 1), t = layoutFor(p)[weekdayIdx(n)];
+      return raceList().some(r => r.date === n) || QUALITY.has(t) || t === 'long';
+    }
+    // Paquete de fuerza: variante A/B/C determinista por (semana + bloque), progresión por bloques y descarga en afinado/transición.
+    function strengthPack(type, c) {
+      const p = c.p, mod = STR[p.module] || STR.trail, vi = ((c.sv || 0) % 3 + 3) % 3, v = 'ABC'[vi];
+      const focus = c.reload || c.blk === 'afinamiento' || c.blk === 'transicion' ? 'maint' : c.clash ? 'upper' : 'full';
+      const st = focus === 'maint' ? 0 : Math.min(3, (c.cyc || 0) + (c.bump || 0)), sets = c.reload ? 2 : 3, light = focus === 'maint' || c.deload;
+      const pick = k => mod[k][vi], safeFoot = mod.foot.find((x, i) => i >= vi && !ECC.test(x)) || mod.foot.find(x => !ECC.test(x));
+      const mob = 'Movilidad de tobillo y cadera';
+      let names;
+      if (type === 'ostrength') names = focus === 'full' ? [pick('knee'), pick('core'), pick('whole')] : [pick('push'), pick('core'), mob];
+      else if (focus === 'maint') names = [pick('core'), pick('pull'), safeFoot, mob];
+      else if (focus === 'upper') names = [pick('push'), pick('pull'), pick('core'), safeFoot, mob];
+      else if (type === 'strength2') names = p.module === 'trail' ? [['Descenso controlado en cajón', 'Zancada atrás', 'Peso muerto a una pierna'][vi], ['Gemelo excéntrico', 'Tibial anterior', 'Sóleo con rodilla flexionada'][vi], pick('core'), pick('pull'), mob]
+        : p.module === 'road' ? [pick('foot'), pick('hip'), pick('core'), pick('push'), mob] : [pick('push'), pick('pull'), pick('core'), pick('foot'), mob];
+      else names = ['knee', 'hip', 'foot', 'push', 'pull', 'core', 'whole'].map(pick);
+      const items = names.map(n => [n, n === mob ? '10′' : strDose(n, st, sets, light)]);
+      const what = type === 'strength2' ? (p.module === 'trail' ? 'excéntrica y pies' : p.module === 'road' ? 'reactividad y tendón' : 'tren superior y core') : 'cuerpo entero';
+      const title = focus === 'maint' ? 'Fuerza de mantenimiento y movilidad' : focus === 'upper' ? `Fuerza ${v} · tren superior y estabilidad` : type === 'strength2' ? `Fuerza suave ${v} · ${what}` : `Fuerza ${v} · ${what}`;
+      const why = p.module === 'trail' ? 'Unilateral y excéntrica para las bajadas, tobillo, cadera y core estables.'
+        : p.module === 'road' ? 'Economía de carrera y tendón reactivo, sin daño muscular: 2 repeticiones en reserva y nada al fallo antes de series.'
+        : 'Fuerza relativa de cuerpo entero, empuje y tirón con transferencia a las pruebas; llega fresco a las series.';
+      const note = focus === 'maint' ? `Afinamiento, transición o reenganche: se mantiene la fuerza sin fatigar.${cite('friel')}`
+        : focus === 'upper' ? `Mañana toca calidad o tirada larga: hoy sin excéntricos de pierna; tren superior, estabilidad y movilidad.${cite('dicharry')}`
+        : `${why} Variante ${v} (rotan A/B/C); bloque ${(c.cyc || 0) + 1}: ${STR_STAGE[st]}.${c.deload ? ' Semana de descarga: una serie menos.' : ''}${cite('dicharry')}`;
+      return { items, title, note, pack: { v, stage: st, focus, clash: Boolean(c.clash) } };
+    }
 
     function makeSession(type, c) {
       const q = c.q, p = c.p, sets = c.reload ? 2 : 3;
@@ -500,7 +575,7 @@
           let min = clamp(round5(c.cat.longMin * q), 60, 390);
           // Uphill Athlete: en trail largo la descarga recorta tiempo pero conserva casi todo el D+ específico.
           const keepD = c.deload && (p.dist >= 42 || p.elev >= 2000) ? 0.92 / 0.82 : 1;
-          let dplus = clamp(Math.round((c.longDplus * q * keepD) / 50) * 50, 150, 2800);
+          let dplus = clamp(Math.round((c.longDplus * q * keepD * (c.reload ? 1 : 1 + 0.03 * Math.min(c.cyc, 5))) / 50) * 50, 150, 2800);
           let capped = false;
           if (c.cap && min > c.cap.longMin) { min = Math.max(60, c.cap.longMin); capped = true; }
           if (c.cap && dplus > c.cap.dplus) { dplus = Math.max(150, c.cap.dplus); capped = true; }
@@ -563,20 +638,22 @@
             items: [['Giros y cambios de dirección', '6 repeticiones por lado'], ['Paso de valla', '8 repeticiones'], ['Voltereta / colchoneta', '6 repeticiones'], ['Tramos del circuito al 70 %', '4 repeticiones']] };
         }
         case 'ostrength': {
-          const s = c.reload ? 3 : 5;
+          const s = c.reload ? 3 : 5, pk = strengthPack(type, c);
           const items = p.oposType === 'bomberos'
             ? [['Press banca (técnica, peso de la prueba)', `${s}×5`], ['Dominadas', `${s} series al 70 % de tu máximo`], ['Trepa o remo con toalla', `${sets + 1}×6`], ['Peso muerto rumano', `${sets}×6`]]
             : p.oposType === 'local'
               ? [['Dominadas o flexiones (según bases)', `${s} series al 70 % de tu máximo`], ['Sentadilla con salto', `${sets}×8`], ['Abdominales', `${sets}×20`], ['Plancha', `${sets}×40″`]]
               : [['Dominadas (o suspensión en barra)', `${s} series al 70 % de tu máximo`], ['Remo invertido', `${sets}×10`], ['Saltos al cajón', `${sets}×6`], ['Plancha lateral', `${sets}×30″`]];
-          return { type, kind: 'strength', load: 'mid', icon: 'dumbbell', label: 'Fuerza', title: 'Fuerza específica de la oposición', durMin: 50, items };
+          // Los ejercicios de la prueba se mantienen; los complementos rotan A/B/C y progresan por bloques.
+          if (pk.stage) items[0] = [items[0][0], items[0][1].replace('70 %', `${70 + 5 * Math.min(pk.stage, 2)} %`)];
+          items.splice(2, 2, ...pk.items.slice(0, 3));
+          return { type, kind: 'strength', load: 'mid', icon: 'dumbbell', label: 'Fuerza', title: `Fuerza de la oposición ${pk.pack.v}`, durMin: 50, items, strengthPack: pk.pack, note: pk.note };
         }
-        case 'strength':
-          return { type, kind: 'strength', load: 'mid', icon: 'dumbbell', label: 'Fuerza', title: 'Tren inferior y core', durMin: 50,
-            items: [['Sentadilla búlgara', `${sets}×8 / pierna`], ['Peso muerto rumano', `${sets}×8`], ['Step-up alto', `${sets}×10`], ['Plancha lateral + antirrotación', `${sets}×35″`]] };
-        case 'strength2':
-          return { type, kind: 'strength', load: 'low', icon: 'dumbbell', label: 'Fuerza', title: 'Excéntrica y movilidad', durMin: 45,
-            items: [['Descenso controlado en cajón', `${sets}×6`], ['Gemelo excéntrico', `${sets}×12`], ['Tibial anterior', `${sets}×15`], ['Movilidad de tobillo y cadera', '10′']] };
+        case 'strength': case 'strength2': {
+          const pk = strengthPack(type, c);
+          return { type, kind: 'strength', load: type === 'strength' && pk.pack.focus === 'full' ? 'mid' : 'low', icon: 'dumbbell', label: 'Fuerza', title: pk.title, durMin: pk.pack.focus === 'maint' ? 40 : type === 'strength' ? 50 : 45,
+            items: pk.items, strengthPack: pk.pack, note: pk.note };
+        }
         case 'technique':
           return { type, kind: 'strength', load: 'low', icon: 'leaf', label: 'Técnica', title: 'Técnica y movilidad', durMin: 45,
             steps: [['Calentamiento', "10′ en {Z1}"], ['Bloque principal', p.module === 'trail' ? "15′ de técnica de bajada y pasos cortos en {Z1}–{Z2}" : "4×20″ skipping, talones y zancada + 4 rectas suaves", true], ['Final', "10′ en {Z2} + 10′ de movilidad"]],
@@ -679,10 +756,10 @@
       const j = Math.max(0, Math.round(diffDays(mondayOf(from), mondayOf(k)) / 7));
       const lv = startStep(p), lo = stepFactor(lv) * 0.85, hi = stepFactor(Math.min(6, lv + 3));
       const tw = prev && prev.date >= start ? (isLongRace(prev, p) ? 2 : 1) : 0;
-      if (j < tw) return { race: null, j, n: 0, phase: 'transicion', load: Math.min(hi, lo * 1.1) * 0.85, deload: false };
+      if (j < tw) return { race: null, j, n: 0, phase: 'transicion', load: Math.min(hi, lo * 1.1) * 0.85, deload: false, cyc: 0 };
       const c = j - tw, cyc = Math.floor(c / 4), wk = c % 4;
       const base = Math.min(hi, (tw ? Math.min(hi, lo * 1.1) : lo) * (1 + 0.03 * cyc));
-      return { race: null, j, n: 0, phase: 'continuo', load: base * [1, 1.04, 1.08, 1][wk], deload: wk === 3 };
+      return { race: null, j, n: 0, phase: 'continuo', load: base * [1, 1.04, 1.08, 1][wk], deload: wk === 3, cyc };
     }
     function macroWeek(k, p) {
       const leg = legOf(k);
@@ -720,7 +797,7 @@
     }
     const adjFactor = adj => 1 + 0.06 * clamp(adj || 0, -3, 0);
 
-    function generateSessions(mk, p, phase, step, fromKey, adj = 0) {
+    function generateSessions(mk, p, phase, step, fromKey, adj = 0, bump = 0) {
       const reload = phase === 'reload';
       const f = stepFactor(step) * (reload ? 0.75 : 1);
       const firstWd = weekdayIdx(`${mk}-01`);
@@ -741,9 +818,13 @@
         // Simulacro de oposición en la 3.ª semana de los meses normales.
         if (p.module === 'opos' && type === 'speed' && wi === 2 && weeks >= 4 && ['build', 'consolidate', 'plan'].includes(phase)) type = 'mock';
         const cap = projectCap(cap0, k, T);
-        const vx = { v: (mw ? mw.j : wi) % 3, blk: mw ? mw.phase : '', deload: Boolean(mw ? mw.deload : weekMult(wi, phase) < 0.9) };
-        const c = mw ? ctxFor(pk, mw.load * adjFactor(adj) * (reload ? 0.75 : 1) * taperMult(k, pk), mw.deload ? 0.82 : 1, reload, cap, vx)
-          : ctxFor(pk, f * taperMult(k, pk), weekMult(wi, phase), reload, cap, vx);
+        const cyc = mw ? (mw.cyc != null ? mw.cyc : Math.floor(mw.j / 4)) : step;
+        const vx = { v: (mw ? mw.j : wi) % 3, blk: mw ? mw.phase : '', deload: Boolean(mw ? mw.deload : weekMult(wi, phase) < 0.9),
+          cyc, sv: ((mw ? mw.j : wi) + cyc) % 3, bump, clash: strengthClash(k, pk) };
+        // Progresión continua (sin estancarse): cada bloque de 4 semanas la calidad gana densidad aunque el volumen llegue a su techo.
+        const dens = QUALITY.has(type) && !reload && !(mw && (mw.deload || mw.phase === 'afinamiento' || mw.phase === 'transicion')) ? (1 + 0.03 * Math.min(cyc, 6)) * (bump ? 1.05 : 1) : 1;
+        const c = mw ? ctxFor(pk, mw.load * adjFactor(adj) * (reload ? 0.75 : 1) * taperMult(k, pk) * dens, mw.deload ? 0.82 : 1, reload, cap, vx)
+          : ctxFor(pk, f * taperMult(k, pk) * dens, weekMult(wi, phase), reload, cap, vx);
         const s = makeSession(type, c);
         if (vx.deload && s.kind !== 'strength' && s.type !== 'race') s.note = (s.note ? s.note + ' ' : '') + deloadNote(s, pk);
         s.dur = s.type === 'race' ? '' : s.kind === 'strength' ? `${s.durMin}′` : `≈ ${hm(s.durMin)}`;
@@ -768,14 +849,14 @@
       if (run && run.startedAt && monthOf(run.startedAt) === mk && run.startedAt > (fromKey || `${mk}-01`)) fromKey = run.startedAt;
       if (run && run.startedAt && mk >= monthOf(run.startedAt)) run.fresh = false;
       const adj = clamp(prog.adj || 0, -3, 0);
-      const sessions = generateSessions(mk, p, prog.phase, prog.step, fromKey, adj);
+      const sessions = generateSessions(mk, p, prog.phase, prog.step, fromKey, adj, prog.bump ? 1 : 0);
       addStepTest(sessions, prog);
       D.months[mk] = {
         key: mk, createdAt: Date.now(), from: fromKey || `${mk}-01`, phase: prog.phase, step: prog.step,
         factor: +(stepFactor(prog.step) * (prog.phase === 'reload' ? 0.75 : 1)).toFixed(2),
         module: p.module, goal: goalLabel(p), days: p.days, sessions,
         closed: false, closedAt: null, evaluation: null, basedOn: prog.basedOn || null, redoneAt: null, planName: runName(),
-        forecast: Boolean(prog.forecast), adj, gen: 2
+        forecast: Boolean(prog.forecast), adj, gen: 2, bump: prog.bump ? 1 : 0
       };
       if (!prog.forecast) logEvent('month_new', { month: mk, phase: prog.phase, sessions: sessions.length });
       return D.months[mk];
@@ -791,11 +872,11 @@
       const m = D.months[mk];
       if (!m) return 0;
       const from = addDays(todayKey(), 1);
-      const fresh = generateSessions(mk, D.profile, m.phase, m.step, from > `${mk}-01` ? from : `${mk}-01`, m.adj);
-      const keep = m.sessions.filter(s => s.date < from || s.done);
+      const fresh = generateSessions(mk, D.profile, m.phase, m.step, from > `${mk}-01` ? from : `${mk}-01`, m.adj, m.bump);
+      const keep = m.sessions.filter(s => s.date < from || s.done || s.extra);
       keepFlat(m.sessions.filter(s => !keep.includes(s)), fresh);
       m.sessions.forEach(s => { if (!keep.includes(s)) D.deleted[s.id] = Date.now(); });
-      const taken = new Set(keep.map(s => s.date));
+      const taken = new Set(keep.filter(s => !s.extra).map(s => s.date));
       m.sessions = [...keep, ...fresh.filter(s => !taken.has(s.date))].sort((a, b) => a.date.localeCompare(b.date));
       m.module = D.profile.module; m.goal = goalLabel(); m.days = D.profile.days; m.redoneAt = Date.now(); m.gen = 2;
       logEvent('plan_redo', { month: mk });
@@ -805,14 +886,15 @@
     /* ================= Evaluación del mes ================= */
     // Vencidas: las anteriores a upTo; la del propio día solo cuenta si ya está hecha.
     function monthStats(m, upTo = todayKey()) {
-      const due = m.sessions.filter(s => s.date < upTo || (s.date === upTo && s.done));
-      const done = m.sessions.filter(s => s.done);
-      const feels = [...m.sessions].filter(s => s.feel).sort((a, b) => a.date.localeCompare(b.date));
+      const plan = m.sessions.filter(s => !s.extra);
+      const due = plan.filter(s => s.date < upTo || (s.date === upTo && s.done));
+      const done = plan.filter(s => s.done);
+      const feels = [...plan].filter(s => s.feel).sort((a, b) => a.date.localeCompare(b.date));
       let streak = 0, maxStreak = 0;
       feels.forEach(s => { streak = s.feel <= 2 ? streak + 1 : 0; maxStreak = Math.max(maxStreak, streak); });
       const neg = feels.filter(s => s.feel <= 2).length;
       return {
-        total: m.sessions.length, due: due.length, done: done.length,
+        total: plan.length, extra: m.sessions.length - plan.length, due: due.length, done: done.length,
         doneOnTime: done.filter(s => !s.late).length, late: done.filter(s => s.late).length,
         compliance: due.length ? Math.min(1, done.length / due.length) : null,
         feels: feels.length, avgFeel: feels.length ? feels.reduce((a, s) => a + s.feel, 0) / feels.length : null,
@@ -833,6 +915,21 @@
     }
     const feelWord = v => (v == null ? '—' : FEEL[clamp(Math.round(v), 1, 5)]);
     const dec1 = v => v.toLocaleString('es-ES', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+
+    // Detector de «demasiado cómodo» (últimas 4 semanas): cumple mucho, sensaciones fáciles y sin mejora ni fatiga.
+    // Nunca con tope estricto (parón >14 días), pausa o vuelta de lesión.
+    function comfortCheck(upTo = todayKey()) {
+      const from = addDays(upTo, -28);
+      const list = Object.values(D.months).flatMap(m => m.sessions).filter(s => !s.extra && s.date >= from && s.date < upTo && s.type !== 'race');
+      const done = list.filter(s => s.done), feels = list.filter(s => s.feel);
+      const out = { ok: false, compliance: list.length ? done.length / list.length : null, easy: feels.length ? feels.filter(s => s.feel >= 4).length / feels.length : null };
+      if (list.length < 6 || feels.length < 3) return out;
+      const cap = safetyCap(D.profile, upTo), ef = typeof effSummary === 'function' ? (() => { try { return effSummary(upTo).k; } catch (e) { return null; } })() : null;
+      const recentPr = D.marks.some(m => m.date >= addDays(upTo, -56) && D.marks.some(o => o.key === m.key && o.date < m.date && m.sec < o.sec));
+      const blocked = (cap && cap.strict) || D.run.status !== 'active' || (D.run.easeUntil && D.run.easeUntil >= addDays(upTo, -14)) || feels.some(s => s.feel <= 2 && s.date >= addDays(upTo, -10));
+      out.ok = !blocked && out.compliance >= 0.88 && out.easy >= 0.7 && ef !== 'fatigue' && ef !== 'up' && !recentPr;
+      return out;
+    }
 
     function decide(st) {
       const r = [];
@@ -857,6 +954,11 @@
       const tired = (st.tailNeg || 0) >= 2 || (st.avgFeel != null && st.avgFeel < 2.8) || ef === 'fatigue';
       if (c >= 0.78 && st.negShare <= 0.25 && keyOk && !tired) {
         r.push('Buen cumplimiento, sesiones clave hechas y sin fatiga acumulada: subimos un escalón (≈ +6 % de volumen), sin saltos bruscos.' + cite('friel'));
+        const cf = st.upTo && D && D.run ? comfortCheck(st.upTo) : null;
+        if (cf && cf.ok) {
+          r.push('Además vas muy cómodo (casi todo hecho, sensaciones Bien o Muy bien) y la eficiencia no mejora: subimos un punto el estímulo, con calidad algo más densa y un escalón más de fuerza, siempre dentro de los topes de seguridad.' + cite('daniels'));
+          return { decision: 'build', reasons: r, bump: 1 };
+        }
         return { decision: 'build', reasons: r };
       }
       if (c >= 0.78 && st.negShare <= 0.25) {
@@ -873,9 +975,9 @@
 
     function closeMonth(m, upTo) {
       const st = { ...monthStats(m, upTo), upTo };
-      const { decision, reasons } = decide(st);
+      const { decision, reasons, bump } = decide(st);
       m.closed = true; m.closedAt = new Date().toISOString();
-      m.evaluation = { ...st, decision, reasons, upTo };
+      m.evaluation = { ...st, decision, reasons, upTo, bump: bump ? 1 : 0 };
       logEvent('month_close', { month: m.key, compliance: st.compliance == null ? null : Math.round(st.compliance * 100), decision });
     }
     function nextProg(m, gap) {
@@ -900,7 +1002,7 @@
       if (planHorizon()) reasons.push(adj < 0
         ? `El resto del plan ${toRace} se rehace un ${Math.round(-adj * 6)} % por debajo de lo previsto, con la misma estructura de semanas.`
         : `El resto del plan ${toRace} sigue la progresión prevista.`);
-      return { phase, step, adj, basedOn: { key: m.key, decision: phase, reasons, stats } };
+      return { phase, step, adj, bump: phase === 'build' && ev.bump ? 1 : 0, basedOn: { key: m.key, decision: phase, reasons, stats } };
     }
 
     // Se llama al abrir la app: congela el mes en curso, cierra el que vence y
@@ -913,13 +1015,13 @@
       const cur0 = D.months[K];
       if (!cur0 || cur0.forecast) {
         // Meses previstos que pasaron sin abrir la app (nunca se confirmaron): cuentan como meses sin plan.
-        Object.keys(D.months).filter(k => k < K && D.months[k].forecast && !D.months[k].sessions.some(s => s.done || s.feel)).forEach(k => {
+        Object.keys(D.months).filter(k => k < K && D.months[k].forecast && !D.months[k].sessions.some(s => s.done || s.feel || s.extra)).forEach(k => {
           D.months[k].sessions.forEach(s => { D.deleted[s.id] = Date.now(); });
           D.deleted[`month:${k}`] = Date.now(); delete D.months[k];
         });
         // Lo previsto para los días ya pasados de este mes no se llegó a ver: el mes empieza hoy.
         if (cur0) {
-          cur0.sessions = cur0.sessions.filter(s => { const drop = s.date < T && !s.done && !s.feel; if (drop) D.deleted[s.id] = Date.now(); return !drop; });
+          cur0.sessions = cur0.sessions.filter(s => { const drop = s.date < T && !s.done && !s.feel && !s.extra; if (drop) D.deleted[s.id] = Date.now(); return !drop; });
           if (cur0.from < T && (!D.run.startedAt || D.run.startedAt < T)) cur0.from = T;
         }
         const past = Object.keys(D.months).filter(k => k < K).sort();
@@ -977,7 +1079,7 @@
       }
       Object.keys(D.months).forEach(k => {
         const m = D.months[k];
-        if (k > K && m.forecast && (!H || k > monthOf(H)) && !m.sessions.some(s => s.done || s.feel)) {
+        if (k > K && m.forecast && (!H || k > monthOf(H)) && !m.sessions.some(s => s.done || s.feel || s.extra)) {
           m.sessions.forEach(s => { D.deleted[s.id] = Date.now(); });
           D.deleted[`month:${k}`] = Date.now(); delete D.months[k]; changed = true;
         }
@@ -1071,21 +1173,21 @@
     function regenMonth(m, prog, from, keepEval = false, keepSeen = false) {
       const ev = keepEval ? { closed: m.closed, closedAt: m.closedAt, evaluation: m.evaluation } : null;
       const adj = clamp(prog.adj == null ? m.adj || 0 : prog.adj, -3, 0);
-      const fresh = generateSessions(m.key, D.profile, prog.phase, prog.step, from, adj);
+      const fresh = generateSessions(m.key, D.profile, prog.phase, prog.step, from, adj, prog.bump ? 1 : 0);
       addStepTest(fresh, prog);
-      const keep = m.sessions.filter(s => s.date < from || s.done || s.feel);
+      const keep = m.sessions.filter(s => s.date < from || s.done || s.feel || s.extra);
       keepFlat(m.sessions.filter(s => !keep.includes(s)), fresh);
       // En los meses previstos, la sesión nueva del mismo día conserva el id (no se acumulan borrados).
       const old = new Map(prog.forecast ? m.sessions.filter(s => !keep.includes(s)).map(s => [s.date, s.id]) : []);
       fresh.forEach(s => { if (old.has(s.date)) { s.id = old.get(s.date); old.delete(s.date); } });
       const reused = new Set(fresh.map(s => s.id));
       m.sessions.forEach(s => { if (!keep.includes(s) && !reused.has(s.id)) D.deleted[s.id] = Date.now(); });
-      const taken = new Set(keep.map(s => s.date));
+      const taken = new Set(keep.filter(s => !s.extra).map(s => s.date));
       m.sessions = [...keep, ...fresh.filter(s => !taken.has(s.date))].sort((a, b) => a.date.localeCompare(b.date));
       Object.assign(m, {
         phase: prog.phase, step: prog.step, factor: +(stepFactor(prog.step) * (prog.phase === 'reload' ? 0.75 : 1)).toFixed(2),
         module: D.profile.module, goal: goalLabel(), days: D.profile.days, closed: false, closedAt: null, evaluation: null,
-        redoneAt: Date.now(), planName: runName(), forecast: Boolean(prog.forecast), adj, gen: 2
+        redoneAt: Date.now(), planName: runName(), forecast: Boolean(prog.forecast), adj, gen: 2, bump: prog.bump ? 1 : 0
       });
       if (prog.basedOn) m.basedOn = prog.basedOn;
       if (ev) Object.assign(m, ev);
@@ -1095,7 +1197,7 @@
     // Sesiones del plan en curso (o de uno ya terminado) hasta «upTo».
     function runStats(run, upTo = todayKey()) {
       const from = run.startedAt || '0000-00-00', to = run.finishedAt || '9999-12-31';
-      const list = Object.values(D.months).flatMap(m => m.sessions).filter(s => s.date >= from && s.date <= to);
+      const list = Object.values(D.months).flatMap(m => m.sessions).filter(s => s.date >= from && s.date <= to && !s.extra);
       const due = list.filter(s => s.date < upTo || (s.date === upTo && s.done));
       const done = list.filter(s => s.done).length;
       const pausedDays = run.pauses.reduce((a, p) => a + diffDays(p.from, p.to) + 1, 0) + (run.status === 'paused' && run.pausedAt ? diffDays(run.pausedAt, upTo) : 0);
@@ -1294,7 +1396,7 @@
 
     // Balance de un tramo [from, to): ticks, sensaciones y días de lesión o enfermedad.
     function legStats(from, to) {
-      const list = Object.values(D.months).flatMap(m => m.sessions).filter(s => s.date >= from && s.date < to && s.kind !== 'race');
+      const list = Object.values(D.months).flatMap(m => m.sessions).filter(s => s.date >= from && s.date < to && s.kind !== 'race' && !s.extra);
       const done = list.filter(s => s.done).length, feels = list.filter(s => s.feel);
       return {
         due: list.length, done, compliance: list.length ? Math.min(1, done / list.length) : null,
@@ -1414,14 +1516,17 @@
         const base = clone(a.createdAt <= b.createdAt ? a : b), other = a.createdAt <= b.createdAt ? b : a;
         const byId = new Map(other.sessions.map(s => [s.id, s]));
         base.sessions = base.sessions.map(s => {
-          const o = byId.get(s.id) || other.sessions.find(x => x.orig === s.orig && x.type === s.type);
+          const o = byId.get(s.id) || (!s.extra && other.sessions.find(x => !x.extra && x.orig === s.orig && x.type === s.type));
           return o && o.mt > s.mt ? { ...clone(o), id: s.id } : s;
         });
-        other.sessions.forEach(s => { if (!base.sessions.some(x => x.id === s.id || (x.orig === s.orig && x.type === s.type))) base.sessions.push(clone(s)); });
+        other.sessions.forEach(s => { if (!base.sessions.some(x => x.id === s.id || (!s.extra && !x.extra && x.orig === s.orig && x.type === s.type))) base.sessions.push(clone(s)); });
         // Un día, una sesión: si quedan dos, gana la modificada más tarde.
+        // Los entreno extra (varios por día) no compiten: se mezclan por id.
         const byDate = new Map();
-        base.sessions.forEach(s => { const x = byDate.get(s.date); if (!x || s.mt > x.mt) byDate.set(s.date, s); });
-        base.sessions = [...byDate.values()].sort((x, y) => x.date.localeCompare(y.date));
+        base.sessions.filter(s => !s.extra).forEach(s => { const x = byDate.get(s.date); if (!x || s.mt > x.mt) byDate.set(s.date, s); });
+        const extras = new Map();
+        base.sessions.filter(s => s.extra).forEach(s => { const x = extras.get(s.id); if (!x || s.mt > x.mt) extras.set(s.id, s); });
+        base.sessions = [...byDate.values(), ...extras.values()].sort((x, y) => x.date.localeCompare(y.date));
         base.closed = a.closed || b.closed;
         base.evaluation = base.evaluation || other.evaluation;
         base.closedAt = base.closedAt || other.closedAt;

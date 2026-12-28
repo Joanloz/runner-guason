@@ -10,7 +10,7 @@
     }
     function sessionOn(dateKey) {
       const m = D.months[monthOf(dateKey)];
-      return m ? m.sessions.find(s => s.date === dateKey) || null : null;
+      return m ? m.sessions.find(s => s.date === dateKey && !s.extra) || null : null;
     }
     function status(s, T = todayKey()) {
       if (s.done) return s.late ? 'late' : 'done';
@@ -110,7 +110,8 @@
         <div class="controls">
           <div class="ctl-row">
             <button type="button" class="done-btn" data-act="done" aria-pressed="${s.done}"${future ? ' disabled' : ''}>${icon('check')} ${s.done ? 'Realizada' : 'Marcar como realizada'}</button>
-            <button type="button" class="btn" data-act="move" aria-label="Mover o intercambiar día">${icon('swap')} Mover</button>
+            ${s.extra ? `<span class="x-ctl"><button type="button" class="btn" data-x="edit">${icon('edit')} Editar</button><button type="button" class="btn danger" data-x="del" aria-label="Borrar entreno extra">${icon('trash')}</button></span>`
+              : `<button type="button" class="btn" data-act="move" aria-label="Mover o intercambiar día">${icon('swap')} Mover</button>`}
           </div>
           ${canFlat(s) && !s.done ? `<button type="button" class="btn flat-btn" data-act="flat" aria-pressed="${s.flat}">${icon(s.flat ? 'mountain' : 'run')} ${s.flat ? 'Volver a montaña (con D+)' : 'Hoy en llano / asfalto sin D+'}</button>` : ''}
           <div>
@@ -124,7 +125,7 @@
     function sessionCard(raw, { open = false } = {}) {
       const s = displaySession(raw);
       const st = status(raw);
-      const moved = raw.date !== raw.orig ? `<span class="st pending">${icon('swap')}Movida</span>` : '';
+      const moved = raw.date !== raw.orig && !raw.extra ? `<span class="st pending">${icon('swap')}Movida</span>` : '';
       const adapt = s.adapted ? '<span class="tag warn">Ajustada</span>' : '';
       const tz = targetZones(s), tzTag = tz.length ? `<span class="ztag zc${ZONES[tz[tz.length - 1]].n}" title="Zona objetivo">${esc(tz.map(z => ZONES[z].short).join(' → '))}</span>` : '';
       return `
@@ -132,7 +133,7 @@
           <summary>
             <span class="day-ico k-${raw.kind === 'race' ? 'hard' : raw.kind}">${icon(s.icon)}</span>
             <span class="day-main">
-              <span class="day-label">${esc(fmtDayShort(raw.date))} ${stChip(raw)}${moved}${adapt}</span>
+              <span class="day-label">${esc(fmtDayShort(raw.date))} ${stChip(raw)}${moved}${adapt}${extraTag(raw)}</span>
               <span class="day-title" style="display:block">${esc(s.title)}</span>
               <span class="day-dur num">${esc(s.dur)}${raw.feel ? ` · ${FEEL[raw.feel]}` : ''}${tzTag}</span>
             </span>
@@ -244,6 +245,7 @@
           <button type="button" class="done-btn" data-act="done" aria-pressed="${todayS.done}">${icon('check')} ${todayS.done ? 'Realizada' : 'Marcar como realizada'}</button>
           <button type="button" class="btn" data-act="open">Ver sesión</button>
         </div>` : '') + `<button type="button" class="link-btn copy-today" data-coach="copy">${icon('edit')} Copiar resumen de hoy</button>`;
+      renderTodayExtra();
 
       // Descanso
       const sleepToday = D.sleep.date === T ? D.sleep.bad : null;
@@ -366,7 +368,7 @@
       html += '<div class="cal-day empty"></div>'.repeat(firstWd);
       for (let d = 1; d <= daysInMonth(calView); d++) {
         const k = `${calView}-${pad(d)}`;
-        const s = m ? m.sessions.find(x => x.date === k) : null;
+        const all = m ? dayList(k) : [], s = all[0] || null;
         const cls = ['cal-day'];
         let mk = '', label = `${d} de ${fmtMonth(calView)}`;
         if (s) {
@@ -375,6 +377,7 @@
           if (st === 'done' || st === 'late') { cls.push('s-done'); mk = icon('check', 'mk'); }
           if (st === 'missed') { cls.push('s-missed'); mk = icon('x', 'mk'); }
           label += `: ${s.title}, ${ST_LABEL[st].toLowerCase()}${s.feel ? `, sensación ${FEEL[s.feel]}` : ''}`;
+          if (all.length > 1) label += `; ${all.length} entrenos ese día`;
         }
         if (!s && pausedOn(k)) { cls.push('paused'); label += ': plan en pausa'; }
         if (s && m.forecast) cls.push('fc');
@@ -383,7 +386,7 @@
         const tz = s ? targetZones(s) : [];
         if (tz.length) label += `, zona objetivo ${tz.map(z => ZONES[z].name).join(' a ')}`;
         html += `<button type="button" class="${cls.join(' ')}" data-day="${k}" aria-label="${esc(label)}" aria-pressed="${k === calSel}">
-          ${mk}<span>${d}</span>${s ? '<i class="dot"></i>' : '<i></i>'}${s && s.feel ? `<span class="fb fc${s.feel}"></span>` : ''}${tz.length ? `<b class="cz zc${ZONES[tz[tz.length - 1]].n}"></b>` : ''}</button>`;
+          ${mk}<span>${d}</span>${s ? '<i class="dot"></i>' : '<i></i>'}${all.length > 1 ? `<b class="cnt num" aria-hidden="true">${all.length}</b>` : ''}${s && s.feel ? `<span class="fb fc${s.feel}"></span>` : ''}${tz.length ? `<b class="cz zc${ZONES[tz[tz.length - 1]].n}"></b>` : ''}</button>`;
       }
       $('cal-grid').innerHTML = html;
 
@@ -425,12 +428,13 @@
       // Día elegido
       const day = $('cal-day');
       if (!calSel) { day.innerHTML = ''; return; }
-      const s = m ? m.sessions.find(x => x.date === calSel) : null;
-      const loose = D.activities.filter(a => a.date === calSel && !(s && s.act === a.id));
+      const list = m ? dayList(calSel) : [], s = list.find(x => !x.extra) || null;
+      const loose = D.activities.filter(a => a.date === calSel && !list.some(x => x.act === a.id));
       const looseHtml = loose.map(a => `<div class="card act-card"><div class="act-box">${icon('activity')}<div><b>Actividad del reloj · ${esc(SPORTS[a.sport])} a las ${esc(fmtTime(a.start))}</b>
         <span class="num">${esc(actSummary(a))}</span>${a.zones ? `<div class="zps">${zoneLine(a)}</div>` : ''}<span class="tiny muted">Sin sesión del plan vinculada</span></div></div></div>`).join('');
       day.innerHTML = (s ? sessionCard(s, { open: true })
-        : `<div class="card"><h3>${esc(cap(fmtDay(calSel)))}</h3><p class="hint" style="margin:6px 0 0">${loose.length ? 'Sin sesión del plan.' : pausedOn(calSel) ? 'Plan en pausa.' : !m ? 'Sin plan.' : calSel < m.from ? 'Antes del inicio del plan.' : !runOpen() && calSel >= (D.run.finishedAt || '9999') ? 'Sin plan en curso.' : 'Descanso.'}</p></div>`) + looseHtml;
+        : `<div class="card"><h3>${esc(cap(fmtDay(calSel)))}</h3><p class="hint" style="margin:6px 0 0">${loose.length || list.length ? 'Sin sesión del plan.' : pausedOn(calSel) ? 'Plan en pausa.' : !m ? 'Sin plan.' : calSel < m.from ? 'Antes del inicio del plan.' : !runOpen() && calSel >= (D.run.finishedAt || '9999') ? 'Sin plan en curso.' : 'Descanso.'}</p></div>`)
+        + dayExtrasHtml(calSel, { open: !s }) + (m ? `<div class="btn-row" style="margin-top:10px">${addBtn(calSel, list.length ? 'Añadir otro entreno' : 'Añadir entreno')}</div>` : '') + looseHtml;
     }
 
     /* ================= Vista: progreso ================= */
@@ -586,7 +590,7 @@
       let html = DAY_ABBR.map(d => `<div class="cal-dow">${d}</div>`).join('') + '<div class="cal-day empty"></div>'.repeat(firstWd);
       for (let d = 1; d <= daysInMonth(m.key); d++) {
         const k = `${m.key}-${pad(d)}`;
-        const o = m.sessions.find(x => x.date === k);
+        const o = m.sessions.find(x => x.date === k && !x.extra);
         const blocked = k === s.date || (s.done && k > T) || (o && o.done && s.date > T);
         const cls = ['cal-day'];
         if (o) cls.push('has', `k-${o.kind}`);
@@ -604,7 +608,7 @@
       if (!f || monthOf(target) !== f.m.key) return;
       const { m, s } = f;
       if (target === s.date) return;
-      const other = m.sessions.find(x => x.date === target);
+      const other = s.extra ? null : m.sessions.find(x => x.date === target && !x.extra);
       const from = s.date;
       if (other) { other.date = from; other.mt = Date.now(); }
       s.date = target; s.mt = Date.now();

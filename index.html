@@ -996,6 +996,18 @@
     .method summary { cursor: pointer; font-weight: 800; font-size: 13px; display: flex; gap: 6px; align-items: center; }
     .method summary .icon { width: 15px; height: 15px; }
     .method ul { margin: 8px 0 0; padding-left: 18px; display: grid; gap: 8px; font-size: 13px; color: #cbd5e1; }
+    /* Formato 10: varios entrenos por día, propuesta de +1 día */
+    .xtag { background: rgba(56,189,248,.14); color: #7dd3fc; }
+    .cal-day .cnt { position: absolute; top: 3px; right: 4px; min-width: 15px; height: 15px; padding: 0 3px; border-radius: 8px; background: #38bdf8; color: #0b1220; font-size: 10px; line-height: 15px; font-weight: 800; text-align: center; }
+    .cal-day { position: relative; }
+    .btn-row .xadd, .xadd { flex: 1 1 100%; width: 100%; justify-content: center; white-space: nowrap; }
+    .day-risk { margin-top: 10px; }
+    .xt-preview .exercises { margin: 4px 0 0; }
+    .more-days { margin-top: 14px; align-items: flex-start; }
+    .more-days > div { display: grid; gap: 4px; }
+    #today-extra .day { margin-top: 8px; }
+    .x-ctl { display: flex; gap: 8px; }
+    .x-ctl .btn.danger { padding-left: 12px; padding-right: 12px; }
   </style>
 </head>
 <body>
@@ -1173,6 +1185,8 @@
         <div id="today-meta" class="today-meta"></div>
         <div id="today-heat"></div>
         <div id="today-actions"></div>
+        <div id="today-extra"></div>
+        <div id="more-days" hidden></div>
       </section>
 
       <section class="card" id="sleep-card" aria-labelledby="sleep-title">
@@ -1747,6 +1761,38 @@
     </form>
   </dialog>
 
+  <!-- AÑADIR ENTRENO (varios en el mismo día) -->
+  <dialog id="extra-dialog" class="sheet" aria-labelledby="xt-h">
+    <form id="extra-form" class="sheet-panel" novalidate>
+      <div class="sheet-head">
+        <div><h3 id="xt-h">Añadir entreno</h3><p id="xt-sub">Se suma al día sin tocar el plan: doble sesión, fuerza o movilidad extra, una carrera o lo que quieras.</p></div>
+        <button type="button" class="icon-btn" data-close aria-label="Cerrar"><svg class="icon"><use href="#i-x"/></svg></button>
+      </div>
+      <div class="sheet-body">
+        <div class="grid2">
+          <div class="field"><label for="xt-date">Fecha</label><input type="date" id="xt-date" /><span class="err" id="err-xt-date"></span></div>
+          <div class="field"><label for="xt-slot">Franja</label><select id="xt-slot"><option value="">Sin franja</option><option value="am">Mañana</option><option value="pm">Tarde</option><option value="night">Noche</option></select></div>
+        </div>
+        <div class="field" style="margin-top:10px"><label for="xt-type">Tipo de entreno</label><select id="xt-type"></select></div>
+        <div id="xt-custom" hidden>
+          <div class="field" style="margin-top:10px"><label for="xt-title">Título</label><input type="text" id="xt-title" maxlength="60" autocomplete="off" placeholder="Por ejemplo: bici suave, pádel, rodaje con amigos" /></div>
+          <div class="grid2" style="margin-top:10px">
+            <div class="field"><label for="xt-dur">Duración (min)</label><input type="number" id="xt-dur" inputmode="numeric" min="5" max="600" step="5" value="45" /><span class="err" id="err-xt-dur"></span></div>
+            <div class="field"><label for="xt-zone">Zona</label><select id="xt-zone"></select></div>
+            <div class="field"><label for="xt-km">Km</label><input type="number" id="xt-km" inputmode="decimal" min="0" max="300" step="0.1" placeholder="Opcional" /></div>
+            <div class="field" id="xt-up-f"><label for="xt-up">D+ (m)</label><input type="number" id="xt-up" inputmode="numeric" min="0" max="11000" step="10" placeholder="Opcional" /></div>
+          </div>
+        </div>
+        <div id="xt-preview" class="xt-preview"></div>
+        <p class="note warn" id="xt-warn" hidden></p>
+      </div>
+      <div class="sheet-foot">
+        <button type="button" class="btn danger" id="xt-del" hidden>Borrar</button>
+        <button type="submit" class="btn-primary" id="xt-submit">Añadir</button>
+      </div>
+    </form>
+  </dialog>
+
   <!-- ASISTENTE -->
   <button type="button" class="chat-fab" id="chat-fab" data-coach="chat" aria-label="Abrir el asistente" hidden><svg class="icon"><use href="#i-info"/></svg><span>Asistente</span></button>
   <dialog id="chat-dialog" class="sheet" aria-labelledby="chat-h">
@@ -1926,7 +1972,7 @@
     // Claves del almacenamiento local: producción conserva las de siempre.
     const LS = name => (CONFIG.tag ? `guason-${CONFIG.tag}-${name}` : `guason-${name}`);
     // Formato de los datos. Si el servidor tiene datos de un formato más nuevo, esta app está desfasada.
-    const DATA_V = 9; // 4: plan en curso y semana a medida · 5: actividades del reloj · 6: carreras encadenadas y pausa con motivo · 7: plan completo hasta la carrera · 8: 6 zonas, plan continuo, eficiencia y briefing · 9: guía FC/ritmo/mixto, tirada en llano, perfil GPX de la carrera
+    const DATA_V = 10; // 4: plan en curso y semana a medida · 5: actividades del reloj · 6: carreras encadenadas y pausa con motivo · 7: plan completo hasta la carrera · 8: 6 zonas, plan continuo, eficiencia y briefing · 9: guía FC/ritmo/mixto, tirada en llano, perfil GPX de la carrera · 10: varios entrenos por día, fuerza A/B/C y progresión continua
 
     /* ================= Utilidades ================= */
     const $ = id => document.getElementById(id);
@@ -2386,8 +2432,17 @@
         act: typeof s.act === 'string' ? s.act.slice(0, 40) : null, doneBy: s.doneBy === 'act' ? 'act' : null,
         dplus: Number(s.dplus) > 0 ? Math.round(Number(s.dplus)) : 0, capped: Boolean(s.capped),
         pw: Number(s.pw) > 0 ? Math.round(Number(s.pw)) : 0, pwN: Number(s.pwN) > 0 ? Math.round(Number(s.pwN)) : 0, blk: MACRO[s.blk] ? s.blk : '',
-        log: normalizeLog(s.log), flat: Boolean(s.flat), mt: Number(s.mt) || 0
+        log: normalizeLog(s.log), flat: Boolean(s.flat), mt: Number(s.mt) || 0,
+        extra: Boolean(s.extra), slot: SLOTS[s.slot] ? s.slot : '', km: Number(s.km) > 0 && Number(s.km) <= 300 ? Math.round(Number(s.km) * 10) / 10 : 0,
+        strengthPack: normalizePack(s.strengthPack)
       };
+    }
+    // Franja opcional de los entrenos extra (varios en el mismo día).
+    const SLOTS = { am: 'Mañana', pm: 'Tarde', night: 'Noche' };
+    const SLOT_ORDER = { am: 1, '': 2, pm: 3, night: 4 };
+    function normalizePack(x) {
+      if (!x || typeof x !== 'object' || !['A', 'B', 'C'].includes(x.v)) return null;
+      return { v: x.v, stage: clamp(Number(x.stage) || 0, 0, 3), focus: ['full', 'upper', 'maint'].includes(x.focus) ? x.focus : 'full', clash: Boolean(x.clash) };
     }
     // Datos opcionales anotados a mano al hacer la sesión: tiempo, km, FC media, D+ y calor.
     function normalizeLog(l) {
@@ -2405,7 +2460,7 @@
         sessions: (Array.isArray(m.sessions) ? m.sessions : []).map(normalizeSession).filter(Boolean).sort((a, b) => a.date.localeCompare(b.date)),
         closed: Boolean(m.closed), closedAt: m.closedAt || null, evaluation: m.evaluation || null, basedOn: m.basedOn || null,
         redoneAt: m.redoneAt || null, planName: typeof m.planName === 'string' ? m.planName.slice(0, 60) : '',
-        forecast: Boolean(m.forecast), adj: clamp(Number(m.adj) || 0, -3, 0), gen: Number(m.gen) || 1
+        forecast: Boolean(m.forecast), adj: clamp(Number(m.adj) || 0, -3, 0), gen: Number(m.gen) || 1, bump: m.bump ? 1 : 0
       };
     }
     function normalizeRun(r, profile, library, months) {
@@ -2515,7 +2570,7 @@
       if (p.ltPace) return { sec: p.ltPace, src: 'own', provisional: false, why: [] };
       const t = pace10k(p);
       if (!t) return { sec: null, src: null, provisional: true, why: [] };
-      let k = 1.05;
+      let k = 1.04;
       const why = [];
       const dated = (typeof D !== 'undefined' && D && D.marks) ? D.marks.map(m => m.date).sort().pop() : null;
       if (!dated || dated < addDays(todayKey(), -365)) { k += 0.02; why.push('marca de hace más de un año'); }
@@ -2593,11 +2648,77 @@
           : 'Perfil corredor: intenta mantener la carrera en los repechos cortos.',
         impact: (bmi >= 27 || p.weight >= 85) ? 'Ajuste por peso: prioriza superficie blanda y baja con control.'
           : 'Controla el impacto y mantén una cadencia estable.',
-        pace: pace10k(p), v: x.v || 0, blk: x.blk || '', deload: Boolean(x.deload)
+        pace: pace10k(p), v: x.v || 0, blk: x.blk || '', deload: Boolean(x.deload),
+        cyc: x.cyc || 0, sv: x.sv == null ? (x.v || 0) : x.sv, bump: x.bump ? 1 : 0, clash: Boolean(x.clash)
       };
     }
     const lvPick = (c, alto, inter, base) => ({ alto, intermedio: inter, base }[c.lv]);
     const paceHint = (c, factor) => (c.pace ? ` (≈${fmtPace(c.pace * factor)}/km)` : '');
+
+    /* ================= Fuerza de cuerpo entero (rotación A/B/C por módulo) ================= */
+    // Patrones (Dicharry; Uphill Athlete en trail): rodilla/unilateral, cadera/posterior, pie, empuje, tirón, tronco e integrado.
+    const STR = {
+      trail: { knee: ['Sentadilla búlgara', 'Step-up alto', 'Zancada atrás'], hip: ['Peso muerto rumano', 'Puente de glúteo a una pierna', 'Peso muerto a una pierna'],
+        foot: ['Gemelo excéntrico', 'Sóleo con rodilla flexionada', 'Tibial anterior'], push: ['Flexiones', 'Press de hombros con mancuernas', 'Flexiones con pausa abajo'],
+        pull: ['Remo con mancuerna', 'Remo invertido', 'Remo con goma'], core: ['Plancha lateral + antirrotación', 'Pallof press', 'Dead bug'],
+        whole: ['Descenso controlado en cajón', 'Paseo del granjero', 'Subida al cajón con mochila'] },
+      road: { knee: ['Sentadilla goblet', 'Zancada atrás', 'Step-up alto'], hip: ['Peso muerto rumano', 'Puente de glúteo a una pierna', 'Hip thrust'],
+        foot: ['Saltos de comba (pogo)', 'Gemelo excéntrico', 'Sóleo con rodilla flexionada'], push: ['Flexiones', 'Press de hombros con mancuernas', 'Flexiones con pausa abajo'],
+        pull: ['Remo invertido', 'Remo con mancuerna', 'Remo con goma'], core: ['Dead bug', 'Plancha lateral + antirrotación', 'Pallof press'],
+        whole: ['Skipping y talones', 'Paseo del granjero', 'Saltos al cajón'] },
+      opos: { knee: ['Sentadilla goblet', 'Zancada atrás', 'Sentadilla búlgara'], hip: ['Peso muerto rumano', 'Hip thrust', 'Puente de glúteo a una pierna'],
+        foot: ['Gemelo excéntrico', 'Saltos de comba (pogo)', 'Sóleo con rodilla flexionada'], push: ['Flexiones', 'Fondos en banco', 'Press de hombros con mancuernas'],
+        pull: ['Remo invertido', 'Remo con mancuerna', 'Dominadas negativas'], core: ['Plancha', 'Pallof press', 'Dead bug'],
+        whole: ['Paseo del granjero', 'Burpees controlados', 'Saltos al cajón'] }
+    };
+    const STR_STAGE = ['técnica y control', 'más carga', 'control excéntrico (bajadas en 3″)', 'densidad (superseries)'];
+    const ECC = /excéntric|descenso|zancada|búlgara|peso muerto|pogo|saltos|burpees|step-up|subida al cajón/i;
+    function strDose(name, st, sets, light) {
+      const s = light ? Math.max(2, sets - 1) : st >= 2 ? sets + 1 : sets;
+      const tail = light ? ', ligero y sin llegar al fallo' : [', controladas', ', con más carga', ', bajada en 3″', ', en superserie'][st];
+      if (/paseo del granjero/i.test(name)) return `${s}×${[30, 40, 40, 50][st]} m`;
+      if (/pogo|comba/i.test(name)) return `${s}×${[20, 25, 30, 30][st]} contactos suaves`;
+      if (/skipping/i.test(name)) return '4×20 m';
+      if (/saltos al cajón/i.test(name)) return `${s}×5, aterrizaje silencioso`;
+      if (/burpees/i.test(name)) return `${s}×${[6, 8, 10, 10][st]} controlados`;
+      if (/dominadas negativas/i.test(name)) return `${s}×${[4, 5, 5, 6][st]}, bajada en 4″`;
+      if (/plancha/i.test(name)) return `${s}×${[30, 35, 40, 45][st]}″`;
+      if (/dead bug|pallof/i.test(name)) return `${s}×${[8, 10, 12, 12][st]} / lado`;
+      if (/gemelo|sóleo|tibial/i.test(name)) return `${s}×${[12, 15, 15, 12][st]}${st >= 2 && !light ? ', bajada lenta' : ''}`;
+      if (/flexiones|press|fondos|remo/i.test(name)) return `${s}×${[10, 12, 8, 8][st]}${light ? '' : tail}`;
+      if (/búlgara|zancada|step-up|una pierna|subida al cajón|descenso/i.test(name)) return `${s}×${[10, 8, 6, 6][st]} / pierna${tail}`;
+      return `${s}×${[10, 8, 6, 6][st]}${tail}`;
+    }
+    // Si al día siguiente hay calidad, tirada larga o carrera, nada de daño muscular excéntrico de pierna.
+    function strengthClash(k, p) {
+      const n = addDays(k, 1), t = layoutFor(p)[weekdayIdx(n)];
+      return raceList().some(r => r.date === n) || QUALITY.has(t) || t === 'long';
+    }
+    // Paquete de fuerza: variante A/B/C determinista por (semana + bloque), progresión por bloques y descarga en afinado/transición.
+    function strengthPack(type, c) {
+      const p = c.p, mod = STR[p.module] || STR.trail, vi = ((c.sv || 0) % 3 + 3) % 3, v = 'ABC'[vi];
+      const focus = c.reload || c.blk === 'afinamiento' || c.blk === 'transicion' ? 'maint' : c.clash ? 'upper' : 'full';
+      const st = focus === 'maint' ? 0 : Math.min(3, (c.cyc || 0) + (c.bump || 0)), sets = c.reload ? 2 : 3, light = focus === 'maint' || c.deload;
+      const pick = k => mod[k][vi], safeFoot = mod.foot.find((x, i) => i >= vi && !ECC.test(x)) || mod.foot.find(x => !ECC.test(x));
+      const mob = 'Movilidad de tobillo y cadera';
+      let names;
+      if (type === 'ostrength') names = focus === 'full' ? [pick('knee'), pick('core'), pick('whole')] : [pick('push'), pick('core'), mob];
+      else if (focus === 'maint') names = [pick('core'), pick('pull'), safeFoot, mob];
+      else if (focus === 'upper') names = [pick('push'), pick('pull'), pick('core'), safeFoot, mob];
+      else if (type === 'strength2') names = p.module === 'trail' ? [['Descenso controlado en cajón', 'Zancada atrás', 'Peso muerto a una pierna'][vi], ['Gemelo excéntrico', 'Tibial anterior', 'Sóleo con rodilla flexionada'][vi], pick('core'), pick('pull'), mob]
+        : p.module === 'road' ? [pick('foot'), pick('hip'), pick('core'), pick('push'), mob] : [pick('push'), pick('pull'), pick('core'), pick('foot'), mob];
+      else names = ['knee', 'hip', 'foot', 'push', 'pull', 'core', 'whole'].map(pick);
+      const items = names.map(n => [n, n === mob ? '10′' : strDose(n, st, sets, light)]);
+      const what = type === 'strength2' ? (p.module === 'trail' ? 'excéntrica y pies' : p.module === 'road' ? 'reactividad y tendón' : 'tren superior y core') : 'cuerpo entero';
+      const title = focus === 'maint' ? 'Fuerza de mantenimiento y movilidad' : focus === 'upper' ? `Fuerza ${v} · tren superior y estabilidad` : type === 'strength2' ? `Fuerza suave ${v} · ${what}` : `Fuerza ${v} · ${what}`;
+      const why = p.module === 'trail' ? 'Unilateral y excéntrica para las bajadas, tobillo, cadera y core estables.'
+        : p.module === 'road' ? 'Economía de carrera y tendón reactivo, sin daño muscular: 2 repeticiones en reserva y nada al fallo antes de series.'
+        : 'Fuerza relativa de cuerpo entero, empuje y tirón con transferencia a las pruebas; llega fresco a las series.';
+      const note = focus === 'maint' ? `Afinamiento, transición o reenganche: se mantiene la fuerza sin fatigar.${cite('friel')}`
+        : focus === 'upper' ? `Mañana toca calidad o tirada larga: hoy sin excéntricos de pierna; tren superior, estabilidad y movilidad.${cite('dicharry')}`
+        : `${why} Variante ${v} (rotan A/B/C); bloque ${(c.cyc || 0) + 1}: ${STR_STAGE[st]}.${c.deload ? ' Semana de descarga: una serie menos.' : ''}${cite('dicharry')}`;
+      return { items, title, note, pack: { v, stage: st, focus, clash: Boolean(c.clash) } };
+    }
 
     function makeSession(type, c) {
       const q = c.q, p = c.p, sets = c.reload ? 2 : 3;
@@ -2669,7 +2790,7 @@
           let min = clamp(round5(c.cat.longMin * q), 60, 390);
           // Uphill Athlete: en trail largo la descarga recorta tiempo pero conserva casi todo el D+ específico.
           const keepD = c.deload && (p.dist >= 42 || p.elev >= 2000) ? 0.92 / 0.82 : 1;
-          let dplus = clamp(Math.round((c.longDplus * q * keepD) / 50) * 50, 150, 2800);
+          let dplus = clamp(Math.round((c.longDplus * q * keepD * (c.reload ? 1 : 1 + 0.03 * Math.min(c.cyc, 5))) / 50) * 50, 150, 2800);
           let capped = false;
           if (c.cap && min > c.cap.longMin) { min = Math.max(60, c.cap.longMin); capped = true; }
           if (c.cap && dplus > c.cap.dplus) { dplus = Math.max(150, c.cap.dplus); capped = true; }
@@ -2732,20 +2853,22 @@
             items: [['Giros y cambios de dirección', '6 repeticiones por lado'], ['Paso de valla', '8 repeticiones'], ['Voltereta / colchoneta', '6 repeticiones'], ['Tramos del circuito al 70 %', '4 repeticiones']] };
         }
         case 'ostrength': {
-          const s = c.reload ? 3 : 5;
+          const s = c.reload ? 3 : 5, pk = strengthPack(type, c);
           const items = p.oposType === 'bomberos'
             ? [['Press banca (técnica, peso de la prueba)', `${s}×5`], ['Dominadas', `${s} series al 70 % de tu máximo`], ['Trepa o remo con toalla', `${sets + 1}×6`], ['Peso muerto rumano', `${sets}×6`]]
             : p.oposType === 'local'
               ? [['Dominadas o flexiones (según bases)', `${s} series al 70 % de tu máximo`], ['Sentadilla con salto', `${sets}×8`], ['Abdominales', `${sets}×20`], ['Plancha', `${sets}×40″`]]
               : [['Dominadas (o suspensión en barra)', `${s} series al 70 % de tu máximo`], ['Remo invertido', `${sets}×10`], ['Saltos al cajón', `${sets}×6`], ['Plancha lateral', `${sets}×30″`]];
-          return { type, kind: 'strength', load: 'mid', icon: 'dumbbell', label: 'Fuerza', title: 'Fuerza específica de la oposición', durMin: 50, items };
+          // Los ejercicios de la prueba se mantienen; los complementos rotan A/B/C y progresan por bloques.
+          if (pk.stage) items[0] = [items[0][0], items[0][1].replace('70 %', `${70 + 5 * Math.min(pk.stage, 2)} %`)];
+          items.splice(2, 2, ...pk.items.slice(0, 3));
+          return { type, kind: 'strength', load: 'mid', icon: 'dumbbell', label: 'Fuerza', title: `Fuerza de la oposición ${pk.pack.v}`, durMin: 50, items, strengthPack: pk.pack, note: pk.note };
         }
-        case 'strength':
-          return { type, kind: 'strength', load: 'mid', icon: 'dumbbell', label: 'Fuerza', title: 'Tren inferior y core', durMin: 50,
-            items: [['Sentadilla búlgara', `${sets}×8 / pierna`], ['Peso muerto rumano', `${sets}×8`], ['Step-up alto', `${sets}×10`], ['Plancha lateral + antirrotación', `${sets}×35″`]] };
-        case 'strength2':
-          return { type, kind: 'strength', load: 'low', icon: 'dumbbell', label: 'Fuerza', title: 'Excéntrica y movilidad', durMin: 45,
-            items: [['Descenso controlado en cajón', `${sets}×6`], ['Gemelo excéntrico', `${sets}×12`], ['Tibial anterior', `${sets}×15`], ['Movilidad de tobillo y cadera', '10′']] };
+        case 'strength': case 'strength2': {
+          const pk = strengthPack(type, c);
+          return { type, kind: 'strength', load: type === 'strength' && pk.pack.focus === 'full' ? 'mid' : 'low', icon: 'dumbbell', label: 'Fuerza', title: pk.title, durMin: pk.pack.focus === 'maint' ? 40 : type === 'strength' ? 50 : 45,
+            items: pk.items, strengthPack: pk.pack, note: pk.note };
+        }
         case 'technique':
           return { type, kind: 'strength', load: 'low', icon: 'leaf', label: 'Técnica', title: 'Técnica y movilidad', durMin: 45,
             steps: [['Calentamiento', "10′ en {Z1}"], ['Bloque principal', p.module === 'trail' ? "15′ de técnica de bajada y pasos cortos en {Z1}–{Z2}" : "4×20″ skipping, talones y zancada + 4 rectas suaves", true], ['Final', "10′ en {Z2} + 10′ de movilidad"]],
@@ -2848,10 +2971,10 @@
       const j = Math.max(0, Math.round(diffDays(mondayOf(from), mondayOf(k)) / 7));
       const lv = startStep(p), lo = stepFactor(lv) * 0.85, hi = stepFactor(Math.min(6, lv + 3));
       const tw = prev && prev.date >= start ? (isLongRace(prev, p) ? 2 : 1) : 0;
-      if (j < tw) return { race: null, j, n: 0, phase: 'transicion', load: Math.min(hi, lo * 1.1) * 0.85, deload: false };
+      if (j < tw) return { race: null, j, n: 0, phase: 'transicion', load: Math.min(hi, lo * 1.1) * 0.85, deload: false, cyc: 0 };
       const c = j - tw, cyc = Math.floor(c / 4), wk = c % 4;
       const base = Math.min(hi, (tw ? Math.min(hi, lo * 1.1) : lo) * (1 + 0.03 * cyc));
-      return { race: null, j, n: 0, phase: 'continuo', load: base * [1, 1.04, 1.08, 1][wk], deload: wk === 3 };
+      return { race: null, j, n: 0, phase: 'continuo', load: base * [1, 1.04, 1.08, 1][wk], deload: wk === 3, cyc };
     }
     function macroWeek(k, p) {
       const leg = legOf(k);
@@ -2889,7 +3012,7 @@
     }
     const adjFactor = adj => 1 + 0.06 * clamp(adj || 0, -3, 0);
 
-    function generateSessions(mk, p, phase, step, fromKey, adj = 0) {
+    function generateSessions(mk, p, phase, step, fromKey, adj = 0, bump = 0) {
       const reload = phase === 'reload';
       const f = stepFactor(step) * (reload ? 0.75 : 1);
       const firstWd = weekdayIdx(`${mk}-01`);
@@ -2910,9 +3033,13 @@
         // Simulacro de oposición en la 3.ª semana de los meses normales.
         if (p.module === 'opos' && type === 'speed' && wi === 2 && weeks >= 4 && ['build', 'consolidate', 'plan'].includes(phase)) type = 'mock';
         const cap = projectCap(cap0, k, T);
-        const vx = { v: (mw ? mw.j : wi) % 3, blk: mw ? mw.phase : '', deload: Boolean(mw ? mw.deload : weekMult(wi, phase) < 0.9) };
-        const c = mw ? ctxFor(pk, mw.load * adjFactor(adj) * (reload ? 0.75 : 1) * taperMult(k, pk), mw.deload ? 0.82 : 1, reload, cap, vx)
-          : ctxFor(pk, f * taperMult(k, pk), weekMult(wi, phase), reload, cap, vx);
+        const cyc = mw ? (mw.cyc != null ? mw.cyc : Math.floor(mw.j / 4)) : step;
+        const vx = { v: (mw ? mw.j : wi) % 3, blk: mw ? mw.phase : '', deload: Boolean(mw ? mw.deload : weekMult(wi, phase) < 0.9),
+          cyc, sv: ((mw ? mw.j : wi) + cyc) % 3, bump, clash: strengthClash(k, pk) };
+        // Progresión continua (sin estancarse): cada bloque de 4 semanas la calidad gana densidad aunque el volumen llegue a su techo.
+        const dens = QUALITY.has(type) && !reload && !(mw && (mw.deload || mw.phase === 'afinamiento' || mw.phase === 'transicion')) ? (1 + 0.03 * Math.min(cyc, 6)) * (bump ? 1.05 : 1) : 1;
+        const c = mw ? ctxFor(pk, mw.load * adjFactor(adj) * (reload ? 0.75 : 1) * taperMult(k, pk) * dens, mw.deload ? 0.82 : 1, reload, cap, vx)
+          : ctxFor(pk, f * taperMult(k, pk) * dens, weekMult(wi, phase), reload, cap, vx);
         const s = makeSession(type, c);
         if (vx.deload && s.kind !== 'strength' && s.type !== 'race') s.note = (s.note ? s.note + ' ' : '') + deloadNote(s, pk);
         s.dur = s.type === 'race' ? '' : s.kind === 'strength' ? `${s.durMin}′` : `≈ ${hm(s.durMin)}`;
@@ -2937,14 +3064,14 @@
       if (run && run.startedAt && monthOf(run.startedAt) === mk && run.startedAt > (fromKey || `${mk}-01`)) fromKey = run.startedAt;
       if (run && run.startedAt && mk >= monthOf(run.startedAt)) run.fresh = false;
       const adj = clamp(prog.adj || 0, -3, 0);
-      const sessions = generateSessions(mk, p, prog.phase, prog.step, fromKey, adj);
+      const sessions = generateSessions(mk, p, prog.phase, prog.step, fromKey, adj, prog.bump ? 1 : 0);
       addStepTest(sessions, prog);
       D.months[mk] = {
         key: mk, createdAt: Date.now(), from: fromKey || `${mk}-01`, phase: prog.phase, step: prog.step,
         factor: +(stepFactor(prog.step) * (prog.phase === 'reload' ? 0.75 : 1)).toFixed(2),
         module: p.module, goal: goalLabel(p), days: p.days, sessions,
         closed: false, closedAt: null, evaluation: null, basedOn: prog.basedOn || null, redoneAt: null, planName: runName(),
-        forecast: Boolean(prog.forecast), adj, gen: 2
+        forecast: Boolean(prog.forecast), adj, gen: 2, bump: prog.bump ? 1 : 0
       };
       if (!prog.forecast) logEvent('month_new', { month: mk, phase: prog.phase, sessions: sessions.length });
       return D.months[mk];
@@ -2960,11 +3087,11 @@
       const m = D.months[mk];
       if (!m) return 0;
       const from = addDays(todayKey(), 1);
-      const fresh = generateSessions(mk, D.profile, m.phase, m.step, from > `${mk}-01` ? from : `${mk}-01`, m.adj);
-      const keep = m.sessions.filter(s => s.date < from || s.done);
+      const fresh = generateSessions(mk, D.profile, m.phase, m.step, from > `${mk}-01` ? from : `${mk}-01`, m.adj, m.bump);
+      const keep = m.sessions.filter(s => s.date < from || s.done || s.extra);
       keepFlat(m.sessions.filter(s => !keep.includes(s)), fresh);
       m.sessions.forEach(s => { if (!keep.includes(s)) D.deleted[s.id] = Date.now(); });
-      const taken = new Set(keep.map(s => s.date));
+      const taken = new Set(keep.filter(s => !s.extra).map(s => s.date));
       m.sessions = [...keep, ...fresh.filter(s => !taken.has(s.date))].sort((a, b) => a.date.localeCompare(b.date));
       m.module = D.profile.module; m.goal = goalLabel(); m.days = D.profile.days; m.redoneAt = Date.now(); m.gen = 2;
       logEvent('plan_redo', { month: mk });
@@ -2974,14 +3101,15 @@
     /* ================= Evaluación del mes ================= */
     // Vencidas: las anteriores a upTo; la del propio día solo cuenta si ya está hecha.
     function monthStats(m, upTo = todayKey()) {
-      const due = m.sessions.filter(s => s.date < upTo || (s.date === upTo && s.done));
-      const done = m.sessions.filter(s => s.done);
-      const feels = [...m.sessions].filter(s => s.feel).sort((a, b) => a.date.localeCompare(b.date));
+      const plan = m.sessions.filter(s => !s.extra);
+      const due = plan.filter(s => s.date < upTo || (s.date === upTo && s.done));
+      const done = plan.filter(s => s.done);
+      const feels = [...plan].filter(s => s.feel).sort((a, b) => a.date.localeCompare(b.date));
       let streak = 0, maxStreak = 0;
       feels.forEach(s => { streak = s.feel <= 2 ? streak + 1 : 0; maxStreak = Math.max(maxStreak, streak); });
       const neg = feels.filter(s => s.feel <= 2).length;
       return {
-        total: m.sessions.length, due: due.length, done: done.length,
+        total: plan.length, extra: m.sessions.length - plan.length, due: due.length, done: done.length,
         doneOnTime: done.filter(s => !s.late).length, late: done.filter(s => s.late).length,
         compliance: due.length ? Math.min(1, done.length / due.length) : null,
         feels: feels.length, avgFeel: feels.length ? feels.reduce((a, s) => a + s.feel, 0) / feels.length : null,
@@ -3002,6 +3130,21 @@
     }
     const feelWord = v => (v == null ? '—' : FEEL[clamp(Math.round(v), 1, 5)]);
     const dec1 = v => v.toLocaleString('es-ES', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+
+    // Detector de «demasiado cómodo» (últimas 4 semanas): cumple mucho, sensaciones fáciles y sin mejora ni fatiga.
+    // Nunca con tope estricto (parón >14 días), pausa o vuelta de lesión.
+    function comfortCheck(upTo = todayKey()) {
+      const from = addDays(upTo, -28);
+      const list = Object.values(D.months).flatMap(m => m.sessions).filter(s => !s.extra && s.date >= from && s.date < upTo && s.type !== 'race');
+      const done = list.filter(s => s.done), feels = list.filter(s => s.feel);
+      const out = { ok: false, compliance: list.length ? done.length / list.length : null, easy: feels.length ? feels.filter(s => s.feel >= 4).length / feels.length : null };
+      if (list.length < 6 || feels.length < 3) return out;
+      const cap = safetyCap(D.profile, upTo), ef = typeof effSummary === 'function' ? (() => { try { return effSummary(upTo).k; } catch (e) { return null; } })() : null;
+      const recentPr = D.marks.some(m => m.date >= addDays(upTo, -56) && D.marks.some(o => o.key === m.key && o.date < m.date && m.sec < o.sec));
+      const blocked = (cap && cap.strict) || D.run.status !== 'active' || (D.run.easeUntil && D.run.easeUntil >= addDays(upTo, -14)) || feels.some(s => s.feel <= 2 && s.date >= addDays(upTo, -10));
+      out.ok = !blocked && out.compliance >= 0.88 && out.easy >= 0.7 && ef !== 'fatigue' && ef !== 'up' && !recentPr;
+      return out;
+    }
 
     function decide(st) {
       const r = [];
@@ -3026,6 +3169,11 @@
       const tired = (st.tailNeg || 0) >= 2 || (st.avgFeel != null && st.avgFeel < 2.8) || ef === 'fatigue';
       if (c >= 0.78 && st.negShare <= 0.25 && keyOk && !tired) {
         r.push('Buen cumplimiento, sesiones clave hechas y sin fatiga acumulada: subimos un escalón (≈ +6 % de volumen), sin saltos bruscos.' + cite('friel'));
+        const cf = st.upTo && D && D.run ? comfortCheck(st.upTo) : null;
+        if (cf && cf.ok) {
+          r.push('Además vas muy cómodo (casi todo hecho, sensaciones Bien o Muy bien) y la eficiencia no mejora: subimos un punto el estímulo, con calidad algo más densa y un escalón más de fuerza, siempre dentro de los topes de seguridad.' + cite('daniels'));
+          return { decision: 'build', reasons: r, bump: 1 };
+        }
         return { decision: 'build', reasons: r };
       }
       if (c >= 0.78 && st.negShare <= 0.25) {
@@ -3042,9 +3190,9 @@
 
     function closeMonth(m, upTo) {
       const st = { ...monthStats(m, upTo), upTo };
-      const { decision, reasons } = decide(st);
+      const { decision, reasons, bump } = decide(st);
       m.closed = true; m.closedAt = new Date().toISOString();
-      m.evaluation = { ...st, decision, reasons, upTo };
+      m.evaluation = { ...st, decision, reasons, upTo, bump: bump ? 1 : 0 };
       logEvent('month_close', { month: m.key, compliance: st.compliance == null ? null : Math.round(st.compliance * 100), decision });
     }
     function nextProg(m, gap) {
@@ -3069,7 +3217,7 @@
       if (planHorizon()) reasons.push(adj < 0
         ? `El resto del plan ${toRace} se rehace un ${Math.round(-adj * 6)} % por debajo de lo previsto, con la misma estructura de semanas.`
         : `El resto del plan ${toRace} sigue la progresión prevista.`);
-      return { phase, step, adj, basedOn: { key: m.key, decision: phase, reasons, stats } };
+      return { phase, step, adj, bump: phase === 'build' && ev.bump ? 1 : 0, basedOn: { key: m.key, decision: phase, reasons, stats } };
     }
 
     // Se llama al abrir la app: congela el mes en curso, cierra el que vence y
@@ -3082,13 +3230,13 @@
       const cur0 = D.months[K];
       if (!cur0 || cur0.forecast) {
         // Meses previstos que pasaron sin abrir la app (nunca se confirmaron): cuentan como meses sin plan.
-        Object.keys(D.months).filter(k => k < K && D.months[k].forecast && !D.months[k].sessions.some(s => s.done || s.feel)).forEach(k => {
+        Object.keys(D.months).filter(k => k < K && D.months[k].forecast && !D.months[k].sessions.some(s => s.done || s.feel || s.extra)).forEach(k => {
           D.months[k].sessions.forEach(s => { D.deleted[s.id] = Date.now(); });
           D.deleted[`month:${k}`] = Date.now(); delete D.months[k];
         });
         // Lo previsto para los días ya pasados de este mes no se llegó a ver: el mes empieza hoy.
         if (cur0) {
-          cur0.sessions = cur0.sessions.filter(s => { const drop = s.date < T && !s.done && !s.feel; if (drop) D.deleted[s.id] = Date.now(); return !drop; });
+          cur0.sessions = cur0.sessions.filter(s => { const drop = s.date < T && !s.done && !s.feel && !s.extra; if (drop) D.deleted[s.id] = Date.now(); return !drop; });
           if (cur0.from < T && (!D.run.startedAt || D.run.startedAt < T)) cur0.from = T;
         }
         const past = Object.keys(D.months).filter(k => k < K).sort();
@@ -3146,7 +3294,7 @@
       }
       Object.keys(D.months).forEach(k => {
         const m = D.months[k];
-        if (k > K && m.forecast && (!H || k > monthOf(H)) && !m.sessions.some(s => s.done || s.feel)) {
+        if (k > K && m.forecast && (!H || k > monthOf(H)) && !m.sessions.some(s => s.done || s.feel || s.extra)) {
           m.sessions.forEach(s => { D.deleted[s.id] = Date.now(); });
           D.deleted[`month:${k}`] = Date.now(); delete D.months[k]; changed = true;
         }
@@ -3240,21 +3388,21 @@
     function regenMonth(m, prog, from, keepEval = false, keepSeen = false) {
       const ev = keepEval ? { closed: m.closed, closedAt: m.closedAt, evaluation: m.evaluation } : null;
       const adj = clamp(prog.adj == null ? m.adj || 0 : prog.adj, -3, 0);
-      const fresh = generateSessions(m.key, D.profile, prog.phase, prog.step, from, adj);
+      const fresh = generateSessions(m.key, D.profile, prog.phase, prog.step, from, adj, prog.bump ? 1 : 0);
       addStepTest(fresh, prog);
-      const keep = m.sessions.filter(s => s.date < from || s.done || s.feel);
+      const keep = m.sessions.filter(s => s.date < from || s.done || s.feel || s.extra);
       keepFlat(m.sessions.filter(s => !keep.includes(s)), fresh);
       // En los meses previstos, la sesión nueva del mismo día conserva el id (no se acumulan borrados).
       const old = new Map(prog.forecast ? m.sessions.filter(s => !keep.includes(s)).map(s => [s.date, s.id]) : []);
       fresh.forEach(s => { if (old.has(s.date)) { s.id = old.get(s.date); old.delete(s.date); } });
       const reused = new Set(fresh.map(s => s.id));
       m.sessions.forEach(s => { if (!keep.includes(s) && !reused.has(s.id)) D.deleted[s.id] = Date.now(); });
-      const taken = new Set(keep.map(s => s.date));
+      const taken = new Set(keep.filter(s => !s.extra).map(s => s.date));
       m.sessions = [...keep, ...fresh.filter(s => !taken.has(s.date))].sort((a, b) => a.date.localeCompare(b.date));
       Object.assign(m, {
         phase: prog.phase, step: prog.step, factor: +(stepFactor(prog.step) * (prog.phase === 'reload' ? 0.75 : 1)).toFixed(2),
         module: D.profile.module, goal: goalLabel(), days: D.profile.days, closed: false, closedAt: null, evaluation: null,
-        redoneAt: Date.now(), planName: runName(), forecast: Boolean(prog.forecast), adj, gen: 2
+        redoneAt: Date.now(), planName: runName(), forecast: Boolean(prog.forecast), adj, gen: 2, bump: prog.bump ? 1 : 0
       });
       if (prog.basedOn) m.basedOn = prog.basedOn;
       if (ev) Object.assign(m, ev);
@@ -3264,7 +3412,7 @@
     // Sesiones del plan en curso (o de uno ya terminado) hasta «upTo».
     function runStats(run, upTo = todayKey()) {
       const from = run.startedAt || '0000-00-00', to = run.finishedAt || '9999-12-31';
-      const list = Object.values(D.months).flatMap(m => m.sessions).filter(s => s.date >= from && s.date <= to);
+      const list = Object.values(D.months).flatMap(m => m.sessions).filter(s => s.date >= from && s.date <= to && !s.extra);
       const due = list.filter(s => s.date < upTo || (s.date === upTo && s.done));
       const done = list.filter(s => s.done).length;
       const pausedDays = run.pauses.reduce((a, p) => a + diffDays(p.from, p.to) + 1, 0) + (run.status === 'paused' && run.pausedAt ? diffDays(run.pausedAt, upTo) : 0);
@@ -3463,7 +3611,7 @@
 
     // Balance de un tramo [from, to): ticks, sensaciones y días de lesión o enfermedad.
     function legStats(from, to) {
-      const list = Object.values(D.months).flatMap(m => m.sessions).filter(s => s.date >= from && s.date < to && s.kind !== 'race');
+      const list = Object.values(D.months).flatMap(m => m.sessions).filter(s => s.date >= from && s.date < to && s.kind !== 'race' && !s.extra);
       const done = list.filter(s => s.done).length, feels = list.filter(s => s.feel);
       return {
         due: list.length, done, compliance: list.length ? Math.min(1, done / list.length) : null,
@@ -3583,14 +3731,17 @@
         const base = clone(a.createdAt <= b.createdAt ? a : b), other = a.createdAt <= b.createdAt ? b : a;
         const byId = new Map(other.sessions.map(s => [s.id, s]));
         base.sessions = base.sessions.map(s => {
-          const o = byId.get(s.id) || other.sessions.find(x => x.orig === s.orig && x.type === s.type);
+          const o = byId.get(s.id) || (!s.extra && other.sessions.find(x => !x.extra && x.orig === s.orig && x.type === s.type));
           return o && o.mt > s.mt ? { ...clone(o), id: s.id } : s;
         });
-        other.sessions.forEach(s => { if (!base.sessions.some(x => x.id === s.id || (x.orig === s.orig && x.type === s.type))) base.sessions.push(clone(s)); });
+        other.sessions.forEach(s => { if (!base.sessions.some(x => x.id === s.id || (!s.extra && !x.extra && x.orig === s.orig && x.type === s.type))) base.sessions.push(clone(s)); });
         // Un día, una sesión: si quedan dos, gana la modificada más tarde.
+        // Los entreno extra (varios por día) no compiten: se mezclan por id.
         const byDate = new Map();
-        base.sessions.forEach(s => { const x = byDate.get(s.date); if (!x || s.mt > x.mt) byDate.set(s.date, s); });
-        base.sessions = [...byDate.values()].sort((x, y) => x.date.localeCompare(y.date));
+        base.sessions.filter(s => !s.extra).forEach(s => { const x = byDate.get(s.date); if (!x || s.mt > x.mt) byDate.set(s.date, s); });
+        const extras = new Map();
+        base.sessions.filter(s => s.extra).forEach(s => { const x = extras.get(s.id); if (!x || s.mt > x.mt) extras.set(s.id, s); });
+        base.sessions = [...byDate.values(), ...extras.values()].sort((x, y) => x.date.localeCompare(y.date));
         base.closed = a.closed || b.closed;
         base.evaluation = base.evaluation || other.evaluation;
         base.closedAt = base.closedAt || other.closedAt;
@@ -3640,7 +3791,7 @@
     }
     function sessionOn(dateKey) {
       const m = D.months[monthOf(dateKey)];
-      return m ? m.sessions.find(s => s.date === dateKey) || null : null;
+      return m ? m.sessions.find(s => s.date === dateKey && !s.extra) || null : null;
     }
     function status(s, T = todayKey()) {
       if (s.done) return s.late ? 'late' : 'done';
@@ -3740,7 +3891,8 @@
         <div class="controls">
           <div class="ctl-row">
             <button type="button" class="done-btn" data-act="done" aria-pressed="${s.done}"${future ? ' disabled' : ''}>${icon('check')} ${s.done ? 'Realizada' : 'Marcar como realizada'}</button>
-            <button type="button" class="btn" data-act="move" aria-label="Mover o intercambiar día">${icon('swap')} Mover</button>
+            ${s.extra ? `<span class="x-ctl"><button type="button" class="btn" data-x="edit">${icon('edit')} Editar</button><button type="button" class="btn danger" data-x="del" aria-label="Borrar entreno extra">${icon('trash')}</button></span>`
+              : `<button type="button" class="btn" data-act="move" aria-label="Mover o intercambiar día">${icon('swap')} Mover</button>`}
           </div>
           ${canFlat(s) && !s.done ? `<button type="button" class="btn flat-btn" data-act="flat" aria-pressed="${s.flat}">${icon(s.flat ? 'mountain' : 'run')} ${s.flat ? 'Volver a montaña (con D+)' : 'Hoy en llano / asfalto sin D+'}</button>` : ''}
           <div>
@@ -3754,7 +3906,7 @@
     function sessionCard(raw, { open = false } = {}) {
       const s = displaySession(raw);
       const st = status(raw);
-      const moved = raw.date !== raw.orig ? `<span class="st pending">${icon('swap')}Movida</span>` : '';
+      const moved = raw.date !== raw.orig && !raw.extra ? `<span class="st pending">${icon('swap')}Movida</span>` : '';
       const adapt = s.adapted ? '<span class="tag warn">Ajustada</span>' : '';
       const tz = targetZones(s), tzTag = tz.length ? `<span class="ztag zc${ZONES[tz[tz.length - 1]].n}" title="Zona objetivo">${esc(tz.map(z => ZONES[z].short).join(' → '))}</span>` : '';
       return `
@@ -3762,7 +3914,7 @@
           <summary>
             <span class="day-ico k-${raw.kind === 'race' ? 'hard' : raw.kind}">${icon(s.icon)}</span>
             <span class="day-main">
-              <span class="day-label">${esc(fmtDayShort(raw.date))} ${stChip(raw)}${moved}${adapt}</span>
+              <span class="day-label">${esc(fmtDayShort(raw.date))} ${stChip(raw)}${moved}${adapt}${extraTag(raw)}</span>
               <span class="day-title" style="display:block">${esc(s.title)}</span>
               <span class="day-dur num">${esc(s.dur)}${raw.feel ? ` · ${FEEL[raw.feel]}` : ''}${tzTag}</span>
             </span>
@@ -3874,6 +4026,7 @@
           <button type="button" class="done-btn" data-act="done" aria-pressed="${todayS.done}">${icon('check')} ${todayS.done ? 'Realizada' : 'Marcar como realizada'}</button>
           <button type="button" class="btn" data-act="open">Ver sesión</button>
         </div>` : '') + `<button type="button" class="link-btn copy-today" data-coach="copy">${icon('edit')} Copiar resumen de hoy</button>`;
+      renderTodayExtra();
 
       // Descanso
       const sleepToday = D.sleep.date === T ? D.sleep.bad : null;
@@ -3996,7 +4149,7 @@
       html += '<div class="cal-day empty"></div>'.repeat(firstWd);
       for (let d = 1; d <= daysInMonth(calView); d++) {
         const k = `${calView}-${pad(d)}`;
-        const s = m ? m.sessions.find(x => x.date === k) : null;
+        const all = m ? dayList(k) : [], s = all[0] || null;
         const cls = ['cal-day'];
         let mk = '', label = `${d} de ${fmtMonth(calView)}`;
         if (s) {
@@ -4005,6 +4158,7 @@
           if (st === 'done' || st === 'late') { cls.push('s-done'); mk = icon('check', 'mk'); }
           if (st === 'missed') { cls.push('s-missed'); mk = icon('x', 'mk'); }
           label += `: ${s.title}, ${ST_LABEL[st].toLowerCase()}${s.feel ? `, sensación ${FEEL[s.feel]}` : ''}`;
+          if (all.length > 1) label += `; ${all.length} entrenos ese día`;
         }
         if (!s && pausedOn(k)) { cls.push('paused'); label += ': plan en pausa'; }
         if (s && m.forecast) cls.push('fc');
@@ -4013,7 +4167,7 @@
         const tz = s ? targetZones(s) : [];
         if (tz.length) label += `, zona objetivo ${tz.map(z => ZONES[z].name).join(' a ')}`;
         html += `<button type="button" class="${cls.join(' ')}" data-day="${k}" aria-label="${esc(label)}" aria-pressed="${k === calSel}">
-          ${mk}<span>${d}</span>${s ? '<i class="dot"></i>' : '<i></i>'}${s && s.feel ? `<span class="fb fc${s.feel}"></span>` : ''}${tz.length ? `<b class="cz zc${ZONES[tz[tz.length - 1]].n}"></b>` : ''}</button>`;
+          ${mk}<span>${d}</span>${s ? '<i class="dot"></i>' : '<i></i>'}${all.length > 1 ? `<b class="cnt num" aria-hidden="true">${all.length}</b>` : ''}${s && s.feel ? `<span class="fb fc${s.feel}"></span>` : ''}${tz.length ? `<b class="cz zc${ZONES[tz[tz.length - 1]].n}"></b>` : ''}</button>`;
       }
       $('cal-grid').innerHTML = html;
 
@@ -4055,12 +4209,13 @@
       // Día elegido
       const day = $('cal-day');
       if (!calSel) { day.innerHTML = ''; return; }
-      const s = m ? m.sessions.find(x => x.date === calSel) : null;
-      const loose = D.activities.filter(a => a.date === calSel && !(s && s.act === a.id));
+      const list = m ? dayList(calSel) : [], s = list.find(x => !x.extra) || null;
+      const loose = D.activities.filter(a => a.date === calSel && !list.some(x => x.act === a.id));
       const looseHtml = loose.map(a => `<div class="card act-card"><div class="act-box">${icon('activity')}<div><b>Actividad del reloj · ${esc(SPORTS[a.sport])} a las ${esc(fmtTime(a.start))}</b>
         <span class="num">${esc(actSummary(a))}</span>${a.zones ? `<div class="zps">${zoneLine(a)}</div>` : ''}<span class="tiny muted">Sin sesión del plan vinculada</span></div></div></div>`).join('');
       day.innerHTML = (s ? sessionCard(s, { open: true })
-        : `<div class="card"><h3>${esc(cap(fmtDay(calSel)))}</h3><p class="hint" style="margin:6px 0 0">${loose.length ? 'Sin sesión del plan.' : pausedOn(calSel) ? 'Plan en pausa.' : !m ? 'Sin plan.' : calSel < m.from ? 'Antes del inicio del plan.' : !runOpen() && calSel >= (D.run.finishedAt || '9999') ? 'Sin plan en curso.' : 'Descanso.'}</p></div>`) + looseHtml;
+        : `<div class="card"><h3>${esc(cap(fmtDay(calSel)))}</h3><p class="hint" style="margin:6px 0 0">${loose.length || list.length ? 'Sin sesión del plan.' : pausedOn(calSel) ? 'Plan en pausa.' : !m ? 'Sin plan.' : calSel < m.from ? 'Antes del inicio del plan.' : !runOpen() && calSel >= (D.run.finishedAt || '9999') ? 'Sin plan en curso.' : 'Descanso.'}</p></div>`)
+        + dayExtrasHtml(calSel, { open: !s }) + (m ? `<div class="btn-row" style="margin-top:10px">${addBtn(calSel, list.length ? 'Añadir otro entreno' : 'Añadir entreno')}</div>` : '') + looseHtml;
     }
 
     /* ================= Vista: progreso ================= */
@@ -4216,7 +4371,7 @@
       let html = DAY_ABBR.map(d => `<div class="cal-dow">${d}</div>`).join('') + '<div class="cal-day empty"></div>'.repeat(firstWd);
       for (let d = 1; d <= daysInMonth(m.key); d++) {
         const k = `${m.key}-${pad(d)}`;
-        const o = m.sessions.find(x => x.date === k);
+        const o = m.sessions.find(x => x.date === k && !x.extra);
         const blocked = k === s.date || (s.done && k > T) || (o && o.done && s.date > T);
         const cls = ['cal-day'];
         if (o) cls.push('has', `k-${o.kind}`);
@@ -4234,7 +4389,7 @@
       if (!f || monthOf(target) !== f.m.key) return;
       const { m, s } = f;
       if (target === s.date) return;
-      const other = m.sessions.find(x => x.date === target);
+      const other = s.extra ? null : m.sessions.find(x => x.date === target && !x.extra);
       const from = s.date;
       if (other) { other.date = from; other.mt = Date.now(); }
       s.date = target; s.mt = Date.now();
@@ -5996,7 +6151,8 @@
     function todayText(T = todayKey()) {
       const raw = sessionOn(T), s = displaySession(raw);
       const day = parseKey(T).toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' });
-      if (!s) return `Guasón · ${cap(day)}\nDescanso. Recupera, hidrátate y duerme bien.`;
+      const ex = dayList(T).filter(x => x.extra).map(x => `+ ${x.slot ? SLOTS[x.slot] + ': ' : ''}${x.title}${x.dur ? ` · ${x.dur}` : ''}${x.done ? ' · hecha' : ''}`);
+      if (!s) return [`Guasón · ${cap(day)}`, ex.length ? 'Sin sesión del plan; entreno extra:' : 'Descanso. Recupera, hidrátate y duerme bien.', ...ex].join('\n');
       const out = [`Guasón · ${cap(day)}`, `${s.title}${s.dur ? ` · ${s.dur}` : ''}${raw.done ? ' · hecha' : ''}`];
       if (s.items) s.items.forEach(([n, r]) => out.push(`- ${n}: ${r}`));
       else (s.steps || []).forEach(([k, v]) => out.push(`- ${k}: ${plain(v)}`));
@@ -6005,6 +6161,7 @@
       const t = heatOn(T);
       if (t != null && t >= 27) out.push(`Calor previsto: ${t} °C. Sal temprano, guíate por FC/sensaciones y bebe con sales.`);
       if (s.fuel && s.fuel.length) out.push(`Comida: ${s.fuel[0]}`);
+      if (ex.length) out.push('Además:', ...ex);
       return out.join('\n');
     }
     async function copyText(txt) {
@@ -6046,6 +6203,16 @@
       boxjump: { h: [50, 54], n: [44, 62], p: [30, 82], ka: [46, 92], fa: [36, 107], kb: [48, 94], fb: [38, 107], ea: [28, 70], ha: [18, 78], eb: [30, 72], hb: [20, 80], x: [['rect', 72, 76, 32, 32], ['arrow', 50, 40, 82, 62]] },
       skipping: { h: [58, 22], n: [58, 32], p: [58, 64], ka: [74, 64], fa: [70, 86], kb: [58, 86], fb: [56, 107], ea: [66, 46], ha: [70, 36], eb: [50, 46], hb: [46, 58], x: [['arrow', 92, 92, 92, 66]] },
       broadjump: { h: [74, 34], n: [68, 42], p: [52, 62], ka: [70, 66], fa: [80, 84], kb: [68, 70], fb: [78, 88], ea: [82, 44], ha: [94, 40], eb: [80, 48], hb: [92, 46], x: [['arrow', 14, 98, 46, 98]] },
+      pushup: { h: [20, 62], n: [30, 68], p: [66, 80], ka: [86, 92], fa: [104, 104], kb: [86, 93], fb: [104, 105], ea: [30, 86], ha: [30, 106], eb: [32, 86], hb: [32, 106], x: [['arrow', 50, 98, 50, 74]] },
+      overhead: { h: [60, 22], n: [60, 32], p: [60, 66], ka: [56, 86], fa: [56, 107], kb: [64, 86], fb: [64, 107], ea: [46, 30], ha: [46, 10], eb: [74, 30], hb: [74, 10], x: [['circle', 46, 10, 5], ['circle', 74, 10, 5], ['arrow', 98, 40, 98, 16]] },
+      squat: { h: [58, 40], n: [58, 50], p: [52, 76], ka: [72, 80], fa: [66, 107], kb: [74, 82], fb: [68, 107], ea: [66, 58], ha: [64, 50], eb: [66, 60], hb: [64, 52], x: [['circle', 66, 52, 6], ['arrow', 98, 60, 98, 86]] },
+      bridge: { h: [16, 100], n: [26, 100], p: [62, 80], ka: [82, 76], fa: [90, 107], kb: [84, 70], fb: [104, 56], ea: [34, 106], ha: [46, 106], eb: [36, 106], hb: [48, 106], x: [['arrow', 62, 102, 62, 82]] },
+      lunge: { h: [58, 30], n: [58, 40], p: [58, 72], ka: [44, 82], fa: [42, 107], kb: [74, 96], fb: [90, 107], ea: [58, 56], ha: [56, 70], eb: [60, 56], hb: [60, 70], x: [['arrow', 26, 60, 26, 86]] },
+      pallof: { h: [60, 22], n: [60, 32], p: [60, 66], ka: [56, 86], fa: [54, 107], kb: [64, 86], fb: [66, 107], ea: [70, 44], ha: [86, 46], eb: [72, 46], hb: [88, 48], x: [['line', 88, 47, 112, 40], ['rect', 112, 20, 4, 88], ['arrow', 70, 60, 94, 60]] },
+      deadbug: { h: [16, 96], n: [24, 96], p: [58, 98], ka: [66, 78], fa: [84, 80], kb: [78, 98], fb: [100, 100], ea: [30, 82], ha: [30, 66], eb: [16, 92], hb: [6, 92], x: [['arrow', 100, 70, 100, 92]] },
+      carry: { h: [60, 18], n: [60, 28], p: [60, 62], ka: [52, 84], fa: [50, 107], kb: [68, 84], fb: [72, 107], ea: [48, 44], ha: [46, 62], eb: [72, 44], hb: [74, 62], x: [['rect', 40, 62, 12, 10], ['rect', 68, 62, 12, 10], ['arrow', 88, 98, 112, 98]] },
+      pogo: { h: [58, 16], n: [58, 26], p: [58, 58], ka: [57, 80], fa: [56, 100], kb: [61, 80], fb: [62, 100], ea: [50, 40], ha: [48, 56], eb: [66, 40], hb: [68, 56], x: [['arrow', 90, 104, 90, 84]] },
+      dips: { h: [40, 40], n: [40, 50], p: [46, 80], ka: [76, 80], fa: [96, 107], kb: [76, 82], fb: [96, 106], ea: [30, 64], ha: [26, 80], eb: [32, 64], hb: [28, 80], x: [['rect', 10, 80, 30, 6], ['line', 14, 86, 14, 108], ['arrow', 60, 94, 60, 72]] },
       downhill: { h: [52, 30], n: [52, 40], p: [50, 68], ka: [62, 80], fa: [64, 94], kb: [42, 84], fb: [38, 90], ea: [40, 50], ha: [32, 60], eb: [62, 50], hb: [70, 58], x: [['line', 6, 72, 114, 108], ['arrow', 86, 84, 104, 96]] }
     };
     function poseSvg(name) {
@@ -6066,11 +6233,11 @@
     const TECH = [
       { re: /búlgara/i, pose: 'bulgarian', name: 'Sentadilla búlgara', steps: ['Pie de atrás sobre un banco a la altura de la rodilla; el de delante, a un paso largo.', 'Baja recto hasta que la rodilla de atrás casi toque el suelo, tronco ligeramente adelantado.', 'Sube empujando con el talón de la pierna delantera.'], errors: ['La rodilla de delante se va hacia dentro.', 'Pie delantero demasiado cerca del banco: el talón se levanta.'], warn: 'Si duele la rodilla, reduce el recorrido; nunca dolor articular.' },
       { re: /peso muerto/i, pose: 'rdl', name: 'Peso muerto rumano', steps: ['De pie, rodillas un poco flexionadas y la barra o las mancuernas pegadas a los muslos.', 'Lleva la cadera atrás con la espalda recta hasta notar estiramiento en los isquios.', 'Vuelve arriba apretando glúteos, sin echar el tronco atrás.'], errors: ['Redondear la espalda.', 'Convertirlo en sentadilla doblando mucho las rodillas.'], warn: 'Espalda neutra siempre; si notas la zona lumbar, baja el peso.' },
-      { re: /step-up/i, pose: 'stepup', name: 'Step-up alto', steps: ['Pie entero sobre un cajón alto (rodilla a 90° o algo más).', 'Sube empujando con la pierna de arriba, sin impulsarte con la de abajo.', 'Baja despacio, controlando 2–3 segundos.'], errors: ['Empujar con el pie del suelo.', 'Rodilla hacia dentro al subir.'], warn: 'Empieza con un cajón más bajo si pierdes el control al bajar.' },
+      { re: /step-up|subida al cajón/i, pose: 'stepup', name: 'Step-up alto', steps: ['Pie entero sobre un cajón alto (rodilla a 90° o algo más).', 'Sube empujando con la pierna de arriba, sin impulsarte con la de abajo.', 'Baja despacio, controlando 2–3 segundos.'], errors: ['Empujar con el pie del suelo.', 'Rodilla hacia dentro al subir.'], warn: 'Empieza con un cajón más bajo si pierdes el control al bajar.' },
       { re: /plancha lateral|antirrotación/i, pose: 'sideplank', name: 'Plancha lateral', steps: ['Codo bajo el hombro y pies juntos (o rodillas, para empezar).', 'Sube la cadera hasta que el cuerpo quede en línea recta.', 'Respira normal y aguanta el tiempo indicado.'], errors: ['Cadera caída o adelantada.', 'Hombro hundido sobre el codo.'], warn: 'Si molesta el hombro, apóyate con la mano o haz la versión con rodillas.' },
       { re: /^plancha|plancha$/i, pose: 'plank', name: 'Plancha', steps: ['Antebrazos en el suelo, codos bajo los hombros.', 'Cuerpo recto de cabeza a talones, abdomen y glúteos activos.', 'Respira y aguanta sin perder la línea.'], errors: ['Cadera alta o lumbar hundida.', 'Aguantar la respiración.'], warn: 'Mejor menos tiempo bien hecho que más con la lumbar hundida.' },
       { re: /descenso controlado/i, pose: 'boxdown', name: 'Descenso controlado en cajón', steps: ['De pie sobre un cajón bajo, apoyado en una pierna.', 'Baja el otro talón hacia el suelo en 3 segundos, flexionando la rodilla de apoyo.', 'Toca suave y vuelve a subir.'], errors: ['Dejarse caer al final.', 'Rodilla de apoyo hacia dentro.'], warn: 'Fortalece las bajadas (excéntrico); empieza con poca altura.' },
-      { re: /gemelo/i, pose: 'calf', name: 'Gemelo excéntrico', steps: ['Puntas de los pies en el borde de un escalón, con la mano en la pared.', 'Sube con las dos piernas.', 'Baja con una sola, despacio (3 segundos), hasta que el talón quede por debajo del escalón.'], errors: ['Bajar de golpe.', 'Rodilla bloqueada con tensión.'], warn: 'Muy útil para el tendón de Aquiles; molestia leve vale, dolor no.' },
+      { re: /gemelo|sóleo/i, pose: 'calf', name: 'Gemelo excéntrico', steps: ['Puntas de los pies en el borde de un escalón, con la mano en la pared.', 'Sube con las dos piernas.', 'Baja con una sola, despacio (3 segundos), hasta que el talón quede por debajo del escalón.'], errors: ['Bajar de golpe.', 'Rodilla bloqueada con tensión.'], warn: 'Muy útil para el tendón de Aquiles; molestia leve vale, dolor no.' },
       { re: /tibial/i, pose: 'tibialis', name: 'Tibial anterior', steps: ['Espalda apoyada en la pared, pies un paso por delante.', 'Levanta las puntas de los pies hacia la espinilla sin despegar los talones.', 'Baja despacio.'], errors: ['Hacerlo a tirones.', 'Separar la espalda de la pared.'], warn: 'Previene la periostitis; si arde mucho, para y sacude las piernas.' },
       { re: /movilidad/i, pose: 'mobility', name: 'Movilidad de tobillo y cadera', steps: ['Rodilla al suelo y pie delantero a un palmo de la pared.', 'Lleva la rodilla delantera hacia la pared sin levantar el talón.', 'Después adelanta la cadera para estirar el flexor de la pierna de atrás.'], errors: ['Levantar el talón.', 'Arquear la zona lumbar.'], warn: 'Suave y sin rebotes.' },
       { re: /press banca/i, pose: 'bench', name: 'Press banca', steps: ['Tumbado, pies en el suelo y escápulas juntas.', 'Baja la barra al pecho controlando.', 'Empuja hacia arriba sin despegar la cadera.'], errors: ['Rebotar la barra en el pecho.', 'Codos muy abiertos.'], warn: 'Siempre con alguien que te ayude cuando pruebes cargas altas.' },
@@ -6081,6 +6248,17 @@
       { re: /saltos al cajón/i, pose: 'boxjump', name: 'Saltos al cajón', steps: ['Frente a un cajón estable, media sentadilla y brazos atrás.', 'Salta y aterriza en el cajón suave, con las rodillas flexionadas.', 'Baja andando, sin saltar hacia atrás.'], errors: ['Cajón demasiado alto.', 'Caer con las rodillas hacia dentro.'], warn: 'La altura es lo de menos: busca un aterrizaje silencioso.' },
       { re: /skipping|talones|rectas/i, pose: 'skipping', name: 'Skipping y técnica de carrera', steps: ['Rodilla alta y apoyo bajo la cadera, con el metatarso.', 'Brazos a 90° acompañando, hombros relajados.', 'Contactos cortos y rápidos.'], errors: ['Echar el tronco atrás.', 'Apoyar de talón por delante del cuerpo.'], warn: 'Mejor pocos metros bien hechos.' },
       { re: /salto horizontal|multisaltos/i, pose: 'broadjump', name: 'Salto horizontal', steps: ['Pies a la anchura de la cadera, brazos atrás.', 'Impulso de brazos y extensión completa hacia delante.', 'Aterriza con los dos pies a la vez, amortiguando.'], errors: ['Caer con las piernas rígidas.', 'Mirar al suelo.'], warn: 'Superficie que no resbale; para si molestan las rodillas.' },
+      { re: /zancada/i, pose: 'lunge', name: 'Zancada atrás', steps: ['De pie, da un paso largo hacia atrás.', 'Baja hasta que la rodilla de atrás casi toque el suelo, tronco recto.', 'Vuelve empujando con el talón de la pierna de delante.'], errors: ['Rodilla de delante hacia dentro.', 'Paso tan corto que el talón de delante se levanta.'], warn: 'Si molesta la rodilla, menos recorrido; dolor articular, nunca.' },
+      { re: /puente de glúteo|hip thrust/i, pose: 'bridge', name: 'Puente de glúteo / hip thrust', steps: ['Tumbado boca arriba (o con la espalda en un banco), pies apoyados.', 'Sube la cadera apretando glúteos hasta alinear rodilla, cadera y hombro.', 'Aguanta 1″ arriba y baja controlado.'], errors: ['Arquear la zona lumbar en lugar de usar el glúteo.', 'Empujar con la punta en vez de con el talón.'], warn: 'A una pierna es mucho más exigente: empieza con las dos.' },
+      { re: /flexiones/i, pose: 'pushup', name: 'Flexiones', steps: ['Manos algo más abiertas que los hombros, cuerpo recto de cabeza a talones.', 'Baja el pecho hacia el suelo con los codos a unos 45°.', 'Empuja hasta estirar los brazos sin perder la línea.'], errors: ['Cadera hundida.', 'Codos totalmente abiertos en cruz.'], warn: 'Con las rodillas apoyadas o en un banco si aún no salen bien.' },
+      { re: /press de hombros/i, pose: 'overhead', name: 'Press de hombros', steps: ['De pie, mancuernas a la altura de los hombros y abdomen activo.', 'Empuja hacia arriba hasta estirar los brazos junto a las orejas.', 'Baja controlado a los hombros.'], errors: ['Arquear la espalda para subir.', 'Bajar de golpe.'], warn: 'Si molesta el hombro, menos peso y menos recorrido.' },
+      { re: /fondos/i, pose: 'dips', name: 'Fondos en banco', steps: ['Manos en el borde de un banco, dedos hacia delante y piernas estiradas o flexionadas.', 'Baja doblando los codos hasta unos 90°.', 'Empuja hasta estirar los brazos.'], errors: ['Bajar demasiado: tensa el hombro.', 'Codos abiertos hacia fuera.'], warn: 'Con las rodillas dobladas es más fácil.' },
+      { re: /goblet/i, pose: 'squat', name: 'Sentadilla goblet', steps: ['Pesa al pecho sujeta con las dos manos, pies a la anchura de los hombros.', 'Baja llevando la cadera atrás y abajo, rodillas en la línea de los pies.', 'Sube empujando el suelo, pecho alto.'], errors: ['Talones que se levantan.', 'Rodillas hacia dentro.'], warn: 'Baja solo hasta donde mantengas la espalda recta.' },
+      { re: /pallof/i, pose: 'pallof', name: 'Pallof press (antirrotación)', steps: ['De lado a una goma o polea anclada a la altura del pecho.', 'Lleva las manos al pecho y empuja al frente sin dejar que el tronco gire.', 'Aguanta 2″ y vuelve.'], errors: ['Girar el tronco hacia el anclaje.', 'Encoger los hombros.'], warn: 'Más lejos del anclaje = más difícil.' },
+      { re: /dead bug/i, pose: 'deadbug', name: 'Dead bug', steps: ['Boca arriba, brazos al techo y rodillas a 90°.', 'Estira a la vez un brazo atrás y la pierna contraria, sin despegar la lumbar del suelo.', 'Vuelve y cambia de lado.'], errors: ['Arquear la lumbar.', 'Ir rápido.'], warn: 'Lento y respirando: es control, no fuerza.' },
+      { re: /granjero/i, pose: 'carry', name: 'Paseo del granjero', steps: ['Una pesa en cada mano (o solo en una, para más antirrotación).', 'Camina erguido, hombros abajo y pasos cortos.', 'Deja las pesas con la espalda recta.'], errors: ['Inclinarse hacia un lado.', 'Encoger los hombros.'], warn: 'Trabajo integrado: agarre, tronco y pies a la vez.' },
+      { re: /comba|pogo/i, pose: 'pogo', name: 'Saltos de comba (pogo)', steps: ['Saltos pequeños y rápidos sobre las puntas, rodillas casi estiradas.', 'Contacto corto y elástico, como un muelle.', 'Brazos relajados.'], errors: ['Caer de talón.', 'Saltos altos y lentos.'], warn: 'Reactividad suave del tendón: pocos contactos y nunca con molestias de Aquiles.' },
+      { re: /burpees/i, pose: 'jumpsquat', name: 'Burpees controlados', steps: ['De pie, baja y apoya las manos.', 'Lleva los pies atrás a plancha (sin dejar caer la cadera).', 'Recoge los pies y sube con un salto suave.'], errors: ['Lumbar hundida en la plancha.', 'Ir tan rápido que se pierde la técnica.'], warn: 'Calidad antes que cantidad.' },
       { re: /bajada|giros|cambios de dirección|valla|voltereta|circuito/i, pose: 'downhill', name: 'Técnica de bajada y agilidad', steps: ['Tronco un poco adelantado y mirada 3–4 m por delante.', 'Pasos cortos y rápidos, sin frenar con el talón.', 'Brazos abiertos para equilibrarte.'], errors: ['Echarse atrás frenando.', 'Zancadas largas.'], warn: 'Las bajadas son carga excéntrica: súbelas poco a poco.' }
     ];
     const techFor = name => TECH.find(t => t.re.test(name)) || null;
@@ -6152,11 +6330,12 @@
     }
 
     /* ================= Asistente (sin conexión, con confirmación) ================= */
-    const CHAT_CHIPS = ['Estoy cansado hoy', 'Hazlo en llano', 'Pásalo a ritmo', 'Explícame este entreno', 'Muévelo a mañana'];
+    const CHAT_CHIPS = ['Estoy cansado hoy', 'Hazlo en llano', 'Pásalo a ritmo', 'Explícame este entreno', 'Muévelo a mañana', 'Añade fuerza mañana'];
     let chatPending = null;
     const norm = t => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
     function chatIntent(text) {
       const t = norm(text);
+      if (/\b(anad|agreg|apil|mete|meter|meteme|suma|sumar)\w*|\bponme\b|\bpon (un|una)\b|doble sesion|otra sesion|otro entreno/.test(t)) return 'add';
       if (/cansad|agotad|fatig|reventad|sin fuerza|mal dormid|dormido mal|no he dormido|piernas cargadas|muy cargad/.test(t)) return 'tired';
       if (/llano|asfalto|sin desnivel|sin d\+|plano|sin cuestas|sin subidas/.test(t)) return 'flat';
       if (/explic|que (hago|toca)|como (lo )?(hago|ejecuto)|en que consiste|de que va|que significa/.test(t)) return 'explain';
@@ -6184,7 +6363,27 @@
       return '';
     }
     const brief = s => `«${esc(s.title)}»${s.dur ? ` · ${esc(s.dur)}` : ''}`;
-    function chatPropose(intent) {
+    // «Añade fuerza mañana», «mete un rodaje el jueves por la tarde»…
+    function chatAddParse(text) {
+      const T = todayKey(), mod = D.profile.module;
+      let t = norm(text);
+      const slot = /por la manana|de manana temprano|temprano/.test(t) ? 'am' : /tarde/.test(t) ? 'pm' : /noche/.test(t) ? 'night' : '';
+      t = t.replace(/por la manana|de manana temprano/g, ' ');
+      const type = /fuerza|gimnasio|gym|pesas/.test(t) ? (mod === 'opos' ? 'ostrength' : 'strength')
+        : /movilidad|estiramient|yoga|tecnica/.test(t) ? 'technique'
+        : /tirada|larga/.test(t) ? (mod === 'opos' ? 'fondo' : 'long')
+        : /regenerativ|recuperacion/.test(t) ? (mod === 'opos' ? 'aerobic' : 'recovery')
+        : /simulacro|prueba fisica/.test(t) && mod === 'opos' ? 'mock'
+        : /series|calidad|cuestas|umbral|intervalos/.test(t) ? { trail: 'hills', road: 'intervals', opos: 'series' }[mod]
+        : /rodaje|correr|trote|suave|carrera continua/.test(t) ? (mod === 'opos' ? 'aerobic' : 'easy') : null;
+      const days = ['lunes', 'martes', 'miercoles', 'jueves', 'viernes', 'sabado', 'domingo'];
+      let date = T;
+      if (/pasado manana/.test(t)) date = addDays(T, 2);
+      else if (/manana/.test(t)) date = addDays(T, 1);
+      else if (!/\bhoy\b/.test(t)) { const i = days.findIndex(d => t.includes(d)); if (i >= 0) { let k = addDays(T, 1); while (weekdayIdx(k) !== i) k = addDays(k, 1); date = k; } }
+      return { type, date, slot };
+    }
+    function chatPropose(intent, text = '') {
       const T = todayKey(), s = chatTarget(intent), frozen = '<span class="tiny muted">El plan del mes sigue congelado: solo cambia esta sesión.</span>';
       const none = { text: 'Hoy no tienes entreno: toca descanso. Si quieres, pregúntame por el de mañana desde su ficha.' };
       switch (intent) {
@@ -6231,8 +6430,16 @@
           const steps = v.items ? v.items.map(([n, r]) => `${esc(n)}: ${esc(r)}`) : (v.steps || []).map(([k, x]) => `${esc(k)}: ${fmt(x)}`);
           return { text: `<b>${esc(v.title)}</b>${v.dur ? ` · ${esc(v.dur)}` : ''}<ul class="chat-ul">${steps.map(x => `<li>${x}</li>`).join('')}</ul><b>Cómo ejecutarlo</b><ul class="chat-ul">${howTo(v).map(x => `<li>${zText(x)}</li>`).join('')}</ul>` };
         }
+        case 'add': {
+          const o = chatAddParse(text);
+          if (!o.type) return { text: '¿Qué entreno añado? Por ejemplo: «añade fuerza mañana», «mete un rodaje el jueves por la tarde» o «añade movilidad hoy». También puedes usar «Añadir entreno» en Hoy o en el calendario.' };
+          if (!D.months[monthOf(o.date)]) return { text: `Ese día está fuera del plan previsto (${PLAN_MONTHS} meses): no puedo añadirlo todavía.` };
+          const x = buildExtra(o), others = dayList(o.date), risk = dayRisk(o.date, [...others, x]);
+          return { text: `Añado ${brief(x)} el ${esc(fmtDayShort(o.date))}${x.slot ? ` (${esc(SLOTS[x.slot].toLowerCase())})` : ''}${others.length ? `, además de ${others.map(s => `«${esc(s.title)}»`).join(' y ')}` : ''}.${x.items ? `<ul class="chat-ul">${x.items.map(([n, r]) => `<li>${esc(n)}: ${esc(r)}</li>`).join('')}</ul>` : ''}${risk ? `<br><b>${zText(risk)}</b>` : ''}<br><span class="tiny muted">No toca el plan del mes: se apila como entreno extra y lo puedes editar o borrar.</span>`,
+            apply: () => { putExtra(x); return `Hecho: ${x.title} añadido el ${fmtDayShort(o.date)}.`; } };
+        }
         default:
-          return { text: 'Aún no entiendo eso. Prueba con: «estoy cansado hoy», «hazlo en llano», «pásalo a ritmo», «pásalo a FC», «explícame este entreno» o «muévelo a mañana».' };
+          return { text: 'Aún no entiendo eso. Prueba con: «estoy cansado hoy», «hazlo en llano», «pásalo a ritmo», «pásalo a FC», «explícame este entreno», «muévelo a mañana» o «añade fuerza mañana».' };
       }
     }
     function chatAdd(who, html, prop = null) {
@@ -6251,12 +6458,12 @@
       if (!t) return;
       if (chatPending) { chatPending.el.querySelector('.chat-btns')?.remove(); chatPending = null; }
       chatAdd('me', t);
-      const intent = chatIntent(t), prop = chatPropose(intent);
+      const intent = chatIntent(t), prop = chatPropose(intent, t);
       logEvent('chat_ask', { intent });
       chatAdd('bot', prop.text, prop);
     }
     function openChat() {
-      if (!$('chat-log').children.length) chatAdd('bot', 'Hola. Puedo ajustar la sesión de hoy, pasar una tirada a llano, cambiar la guía (FC, ritmo o mixto), moverla a mañana o explicarte el entreno. Siempre te enseño el cambio antes y tú decides si se aplica.');
+      if (!$('chat-log').children.length) chatAdd('bot', 'Hola. Puedo ajustar la sesión de hoy, pasar una tirada a llano, cambiar la guía (FC, ritmo o mixto), moverla a mañana, explicarte el entreno o añadir otro entreno a un día. Siempre te enseño el cambio antes y tú decides si se aplica.');
       $('chat-chips').innerHTML = CHAT_CHIPS.map(c => `<button type="button" class="chip" data-chat-chip="${esc(c)}">${esc(c)}</button>`).join('');
       $('chat-dialog').showModal();
     }
@@ -6285,6 +6492,188 @@
     $('chat-form').addEventListener('submit', e => { e.preventDefault(); chatAsk($('chat-in').value); $('chat-in').value = ''; });
     $('heat-on').addEventListener('change', e => heatEnable(e.target.checked));
     window.addEventListener('online', () => heatRefresh());
+
+    /* ================= Varios entrenos en el mismo día ================= */
+    // Los entrenos extra se guardan en sessions[] del mes (extra: true) con su propio id, franja, tick, sensación, log y mt:
+    // se mezclan por id entre dispositivos y se borran con «deleted», como el resto. No cuentan para el cumplimiento del plan.
+    const XTYPES = {
+      trail: ['easy', 'long', 'hills', 'threshold', 'recovery', 'strength', 'strength2', 'technique', 'xrace', 'custom'],
+      road: ['easy', 'long', 'intervals', 'tempo', 'recovery', 'strength', 'strength2', 'technique', 'xrace', 'custom'],
+      opos: ['aerobic', 'fondo', 'series', 'speed', 'mock', 'ostrength', 'circuit', 'technique', 'xrace', 'custom']
+    };
+    const XNAMES = { ...TYPE_NAMES, mock: 'Simulacro / prueba física', xrace: 'Carrera o prueba', custom: 'Personalizado (título, duración, km, D+ y zona)' };
+    function dayList(k) {
+      const m = D.months[monthOf(k)];
+      if (!m) return [];
+      return m.sessions.filter(s => s.date === k).sort((a, b) => (a.extra - b.extra) || (SLOT_ORDER[a.slot] - SLOT_ORDER[b.slot]) || (a.mt - b.mt));
+    }
+    const demanding = s => s && (s.load === 'high' || s.kind === 'hard' || s.kind === 'long' || s.type === 'race');
+    // Aviso antilesión discreto: dos sesiones exigentes el mismo día.
+    function dayRisk(k, list = dayList(k)) {
+      return list.filter(demanding).length >= 2 ? 'Dos sesiones exigentes el mismo día: sepáralas al menos 6 h y haz la segunda suave, o pasa una a otro día.' + cite('dicharry') : '';
+    }
+    const weekOfMonth = k => Math.floor((weekdayIdx(`${monthOf(k)}-01`) + parseKey(k).getDate() - 1) / 7);
+    function buildExtra(o) {
+      const p = D.profile, k = o.date;
+      const wk = Math.floor(diffDays('2024-01-01', mondayOf(k)) / 7);
+      const c = ctxFor(p, 1, 1, false, p.module === 'opos' ? null : safetyCap(p), { v: wk % 3, sv: wk % 3, clash: dayList(addDays(k, 1)).some(demanding) });
+      let s;
+      if (o.type === 'custom' || o.type === 'xrace') {
+        const race = o.type === 'xrace', z = ZONES[o.zone] ? o.zone : race ? 'Z4' : 'Z2', n = ZONES[z].n;
+        const dur = clamp(Math.round(Number(o.dur) || 45), 5, 600), km = Number(o.km) > 0 ? Math.round(Number(o.km) * 10) / 10 : 0, up = Number(o.up) > 0 ? Math.round(Number(o.up)) : 0;
+        const bits = [hm(dur), km ? `${String(km).replace('.', ',')} km` : '', up ? `+${up} m` : ''].filter(Boolean).join(' · ');
+        s = { type: o.type, kind: race || n >= 4 ? 'hard' : 'run', load: race || n >= 4 ? 'high' : n === 3 ? 'mid' : 'low', icon: race ? 'flag' : 'run',
+          label: race ? 'Carrera' : 'Libre', title: String(o.title || '').trim().slice(0, 60) || (race ? 'Carrera o prueba' : 'Entreno libre'), durMin: dur,
+          steps: [['Bloque principal', `${bits} en {${z}}`, true]], dplus: up, km,
+          note: race ? 'Fuera del plan: los 2 días siguientes, suaves.' : n >= 4 ? 'Intensidad alta fuera del plan: cuenta como sesión dura.' : '' };
+      } else s = makeSession(o.type, c);
+      if (o.type === 'technique') s.note = 'Técnica y movilidad extra: sin cronómetro, calidad de movimiento.';
+      s.dur = s.kind === 'strength' ? `${s.durMin}′` : `≈ ${hm(s.durMin)}`;
+      s.fuel = fuelFor(s, c);
+      return { id: o.id || newId(), date: k, orig: k, week: weekOfMonth(k), ...s, pw: 0, pwN: 0, blk: '', extra: true, slot: SLOTS[o.slot] ? o.slot : '',
+        done: false, doneAt: null, late: false, feel: null, feelAt: null, feelLate: false, log: null, flat: false, mt: Date.now() };
+    }
+    // Guarda (o reemplaza) un entreno extra; conserva tick, sensación y datos si se edita.
+    function putExtra(x) {
+      const m = D.months[monthOf(x.date)];
+      if (!m) return false;
+      const f = findSession(x.id);
+      if (f) {
+        ['done', 'doneAt', 'late', 'feel', 'feelAt', 'feelLate', 'log', 'act', 'doneBy'].forEach(k => { if (f.s[k] != null) x[k] = f.s[k]; });
+        f.m.sessions = f.m.sessions.filter(s => s.id !== x.id);
+      }
+      m.sessions.push(normalizeSession(x));
+      m.sessions.sort((a, b) => a.date.localeCompare(b.date));
+      logEvent(f ? 'extra_edit' : 'extra_add', { date: x.date, type: x.type, slot: x.slot });
+      save(); rerender();
+      return true;
+    }
+    function deleteExtra(id) {
+      const f = findSession(id);
+      if (!f || !f.s.extra) return;
+      const { m, s } = f, i = m.sessions.indexOf(s);
+      m.sessions.splice(i, 1);
+      D.deleted[id] = Date.now();
+      logEvent('extra_del', { date: s.date, type: s.type });
+      save(); rerender();
+      showToast('Entreno extra borrado', 'Deshacer', () => { delete D.deleted[id]; const mm = D.months[m.key] || m; mm.sessions.splice(i, 0, s); save(); rerender(); });
+    }
+
+    /* Diálogo «Añadir entreno» */
+    let xEdit = null;
+    function openExtra(date, id = null) {
+      const f = id ? findSession(id) : null, s = f ? f.s : null;
+      xEdit = s ? s.id : null;
+      const mod = D.profile.module;
+      $('xt-h').textContent = s ? 'Editar entreno extra' : 'Añadir entreno';
+      $('xt-type').innerHTML = XTYPES[mod].map(t => `<option value="${t}">${esc(XNAMES[t] || t)}</option>`).join('');
+      $('xt-zone').innerHTML = Object.keys(ZONES).map(z => `<option value="${z}">${esc(ZONES[z].short)} · ${esc(ZONES[z].name)}</option>`).join('');
+      $('xt-date').value = s ? s.date : date || todayKey();
+      $('xt-slot').value = s ? s.slot : '';
+      $('xt-type').value = s && XTYPES[mod].includes(s.type) ? s.type : mod === 'opos' ? 'ostrength' : 'strength';
+      $('xt-title').value = s && (s.type === 'custom' || s.type === 'xrace') ? s.title : '';
+      $('xt-dur').value = s && (s.type === 'custom' || s.type === 'xrace') ? s.durMin : 45;
+      $('xt-km').value = s && s.km ? s.km : '';
+      $('xt-up').value = s && s.dplus && (s.type === 'custom' || s.type === 'xrace') ? s.dplus : '';
+      const z = s && s.steps ? (String(s.steps[0][1]).match(/Z[1-6]/) || ['Z2'])[0] : 'Z2';
+      $('xt-zone').value = z;
+      $('xt-del').hidden = !s;
+      $('xt-submit').textContent = s ? 'Guardar' : 'Añadir';
+      setError($('xt-date'), 'err-xt-date', '');
+      xtPreview();
+      $('extra-dialog').showModal();
+    }
+    function xtRead() {
+      return { id: xEdit, date: $('xt-date').value, slot: $('xt-slot').value, type: $('xt-type').value, title: $('xt-title').value,
+        dur: $('xt-dur').value, km: $('xt-km').value, up: $('xt-up').value, zone: $('xt-zone').value };
+    }
+    const xtDateErr = d => (!isDateKey(d) ? 'Elige la fecha' : !D.months[monthOf(d)] ? `Solo en meses con plan (están previstos los próximos ${PLAN_MONTHS})` : '');
+    function xtPreview() {
+      const o = xtRead(), custom = o.type === 'custom' || o.type === 'xrace';
+      $('xt-custom').hidden = !custom;
+      $('xt-up-f').hidden = D.profile.module !== 'trail';
+      const err = xtDateErr(o.date), warn = $('xt-warn');
+      if (err) { $('xt-preview').innerHTML = ''; warn.hidden = true; return null; }
+      const x = buildExtra(o);
+      const others = dayList(o.date).filter(s => s.id !== x.id);
+      $('xt-preview').innerHTML = `<p class="small" style="margin:12px 0 4px"><b>${esc(x.title)}</b> · ${esc(x.dur)}${x.slot ? ` · ${esc(SLOTS[x.slot])}` : ''}</p>
+        ${x.items ? `<ul class="exercises">${x.items.map(([n, r]) => `<li><b>${esc(n)}</b><span>${esc(r)}</span></li>`).join('')}</ul>` : ''}
+        <p class="tiny muted" style="margin:4px 0 0">${others.length ? `Ese día ya tienes: ${others.map(s => `«${esc(s.title)}»`).join(', ')}.` : 'Ese día no tienes otro entreno.'} No cambia el plan del mes.</p>`;
+      const risk = dayRisk(o.date, [...others, x]);
+      warn.hidden = !risk;
+      if (risk) warn.innerHTML = `${icon('alert')}<span>${zText(risk)}</span>`;
+      return x;
+    }
+    $('extra-form').addEventListener('input', xtPreview);
+    $('extra-form').addEventListener('change', xtPreview);
+    $('extra-form').addEventListener('submit', e => {
+      e.preventDefault();
+      const o = xtRead(), err = xtDateErr(o.date);
+      if (!setError($('xt-date'), 'err-xt-date', err)) return;
+      const x = buildExtra(o), risk = dayRisk(o.date, [...dayList(o.date).filter(s => s.id !== x.id), x]), edit = Boolean(xEdit);
+      if (!putExtra(x)) return;
+      $('extra-dialog').close();
+      if (risk) showToast(risk.replace(/<[^>]+>/g, ''), null, null, true);
+      else showToast(edit ? 'Entreno extra guardado' : `Añadido el ${fmtDayShort(x.date)}: ${x.title}`);
+    });
+    $('xt-del').addEventListener('click', () => { const id = xEdit; $('extra-dialog').close(); if (id) deleteExtra(id); });
+
+    /* Hoy y calendario */
+    function extraTag(s) { return s.extra ? `<span class="tag xtag">Extra${s.slot ? ` · ${esc(SLOTS[s.slot])}` : ''}</span>` : ''; }
+    const addBtn = (k, label = 'Añadir entreno') => `<button type="button" class="btn xadd" data-xadd="${esc(k)}">${icon('plus')} ${label}</button>`;
+    function dayExtrasHtml(k, { open = false } = {}) {
+      const all = dayList(k), ex = all.filter(s => s.extra), risk = dayRisk(k), plan = all.some(s => !s.extra);
+      return (ex.length ? `<p class="section-t" style="margin:14px 0 6px">${plan ? `Además, ${ex.length === 1 ? 'otro entreno' : `${ex.length} entrenos más`}` : ex.length === 1 ? 'Entreno extra' : 'Entrenos extra'}</p>${ex.map(s => sessionCard(s, { open })).join('')}` : '')
+        + (risk ? `<p class="note warn day-risk">${icon('alert')}<span>${zText(risk)}</span></p>` : '');
+    }
+    function renderTodayExtra() {
+      const T = todayKey(), box = $('today-extra');
+      if (!box) return;
+      box.innerHTML = dayExtrasHtml(T) + (D.months[monthOf(T)] ? `<div class="btn-row" style="margin-top:10px">${addBtn(T)}</div>` : '');
+      renderMoreDays();
+    }
+
+    /* Propuesta de +1 día por semana (opcional; nunca automática) */
+    function moreDaysOffer() {
+      const p = D.profile, T = todayKey(), sn = D.seen.moreDays;
+      if (!D.run || D.run.status !== 'active' || p.days >= 7) return null;
+      if (sn && sn.at && diffDays(sn.at, T) < (sn.ans === 'yes' ? 28 : 42)) return null;
+      const cf = comfortCheck(T);
+      return cf.ok ? cf : null;
+    }
+    function renderMoreDays() {
+      const box = $('more-days'), cf = moreDaysOffer(), n = D.profile.days;
+      box.hidden = !cf;
+      box.innerHTML = cf ? `<div class="note more-days">${icon('chart')}<div><b>Vas muy cómodo: ¿un día más?</b>
+        <span>Últimas 4 semanas: ${pct(cf.compliance)} hecho y ${pct(cf.easy)} de las sensaciones Bien o Muy bien, sin fatiga ni mejora clara de eficiencia. Para seguir mejorando sin cargar más los días que ya tienes, puedes pasar de ${n} a ${n + 1} días por semana (los entrenos se rehacen desde mañana). Es opcional.</span>
+        <div class="btn-row" style="margin-top:8px"><button type="button" class="btn primary" data-moredays="yes">Sí, ${n + 1} días</button><button type="button" class="btn" data-moredays="no">Ahora no</button></div></div></div>` : '';
+    }
+    function answerMoreDays(yes) {
+      const T = todayKey(), p = D.profile;
+      D.seen.moreDays = { at: T, ans: yes ? 'yes' : 'no' };
+      if (!yes) { logEvent('moredays', { ans: 'no' }); save(); rerender(); showToast('De acuerdo: seguimos con los mismos días'); return; }
+      p.days = Math.min(7, p.days + 1); p.layout = null; p.updatedAt = Date.now();
+      const n = curMonth() ? redoFromTomorrow(monthOf(T)) : refreshForecast();
+      logEvent('moredays', { ans: 'yes', days: p.days });
+      save(); rerender();
+      showToast(`Ahora entrenas ${p.days} días por semana · ${n} entrenos rehechos desde mañana`);
+    }
+
+    document.addEventListener('click', e => {
+      const a = e.target.closest('[data-xadd]');
+      if (a) { e.preventDefault(); openExtra(a.dataset.xadd); return; }
+      const x = e.target.closest('[data-x]');
+      if (x) {
+        e.preventDefault();
+        const h = x.closest('[data-sid]');
+        if (!h) return;
+        if (x.dataset.x === 'edit') openExtra(null, h.dataset.sid);
+        else if (x.dataset.x === 'del') deleteExtra(h.dataset.sid);
+        return;
+      }
+      const md = e.target.closest('[data-moredays]');
+      if (md) { e.preventDefault(); answerMoreDays(md.dataset.moredays === 'yes'); }
+    });
 
     /* ================= Administración ================= */
     const ADM = { tab: 'users', users: [], invites: [], events: [], evKind: '', evUser: '', evMore: false, detailId: null, editing: null };

@@ -146,7 +146,7 @@ export default async function (api) {
 
   await synced();
   const sd = (await (await fetch(BASE + '__sql', { method: 'POST', body: `select data from app_private.user_state s join app_private.users u on u.id = s.user_id where u.username = 'jose'` })).json())[0].data;
-  ok(sd.v === 9 && Object.values(sd.months).some(m => m.sessions.some(s => s.log && s.log.hr === 142)), 'servidor en formato 9 con los datos del entreno');
+  ok(sd.v === 10 && Object.values(sd.months).some(m => m.sessions.some(s => s.log && s.log.hr === 142)), 'servidor en formato 10 con los datos del entreno');
   console.log('errores JS:', JSON.stringify(api.errors));
   ok(!api.errors.length, 'sin errores de JS');
   console.log(`${pass} OK, ${fail} FAIL`);

@@ -73,7 +73,8 @@
     function todayText(T = todayKey()) {
       const raw = sessionOn(T), s = displaySession(raw);
       const day = parseKey(T).toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' });
-      if (!s) return `Guasón · ${cap(day)}\nDescanso. Recupera, hidrátate y duerme bien.`;
+      const ex = dayList(T).filter(x => x.extra).map(x => `+ ${x.slot ? SLOTS[x.slot] + ': ' : ''}${x.title}${x.dur ? ` · ${x.dur}` : ''}${x.done ? ' · hecha' : ''}`);
+      if (!s) return [`Guasón · ${cap(day)}`, ex.length ? 'Sin sesión del plan; entreno extra:' : 'Descanso. Recupera, hidrátate y duerme bien.', ...ex].join('\n');
       const out = [`Guasón · ${cap(day)}`, `${s.title}${s.dur ? ` · ${s.dur}` : ''}${raw.done ? ' · hecha' : ''}`];
       if (s.items) s.items.forEach(([n, r]) => out.push(`- ${n}: ${r}`));
       else (s.steps || []).forEach(([k, v]) => out.push(`- ${k}: ${plain(v)}`));
@@ -82,6 +83,7 @@
       const t = heatOn(T);
       if (t != null && t >= 27) out.push(`Calor previsto: ${t} °C. Sal temprano, guíate por FC/sensaciones y bebe con sales.`);
       if (s.fuel && s.fuel.length) out.push(`Comida: ${s.fuel[0]}`);
+      if (ex.length) out.push('Además:', ...ex);
       return out.join('\n');
     }
     async function copyText(txt) {
@@ -123,6 +125,16 @@
       boxjump: { h: [50, 54], n: [44, 62], p: [30, 82], ka: [46, 92], fa: [36, 107], kb: [48, 94], fb: [38, 107], ea: [28, 70], ha: [18, 78], eb: [30, 72], hb: [20, 80], x: [['rect', 72, 76, 32, 32], ['arrow', 50, 40, 82, 62]] },
       skipping: { h: [58, 22], n: [58, 32], p: [58, 64], ka: [74, 64], fa: [70, 86], kb: [58, 86], fb: [56, 107], ea: [66, 46], ha: [70, 36], eb: [50, 46], hb: [46, 58], x: [['arrow', 92, 92, 92, 66]] },
       broadjump: { h: [74, 34], n: [68, 42], p: [52, 62], ka: [70, 66], fa: [80, 84], kb: [68, 70], fb: [78, 88], ea: [82, 44], ha: [94, 40], eb: [80, 48], hb: [92, 46], x: [['arrow', 14, 98, 46, 98]] },
+      pushup: { h: [20, 62], n: [30, 68], p: [66, 80], ka: [86, 92], fa: [104, 104], kb: [86, 93], fb: [104, 105], ea: [30, 86], ha: [30, 106], eb: [32, 86], hb: [32, 106], x: [['arrow', 50, 98, 50, 74]] },
+      overhead: { h: [60, 22], n: [60, 32], p: [60, 66], ka: [56, 86], fa: [56, 107], kb: [64, 86], fb: [64, 107], ea: [46, 30], ha: [46, 10], eb: [74, 30], hb: [74, 10], x: [['circle', 46, 10, 5], ['circle', 74, 10, 5], ['arrow', 98, 40, 98, 16]] },
+      squat: { h: [58, 40], n: [58, 50], p: [52, 76], ka: [72, 80], fa: [66, 107], kb: [74, 82], fb: [68, 107], ea: [66, 58], ha: [64, 50], eb: [66, 60], hb: [64, 52], x: [['circle', 66, 52, 6], ['arrow', 98, 60, 98, 86]] },
+      bridge: { h: [16, 100], n: [26, 100], p: [62, 80], ka: [82, 76], fa: [90, 107], kb: [84, 70], fb: [104, 56], ea: [34, 106], ha: [46, 106], eb: [36, 106], hb: [48, 106], x: [['arrow', 62, 102, 62, 82]] },
+      lunge: { h: [58, 30], n: [58, 40], p: [58, 72], ka: [44, 82], fa: [42, 107], kb: [74, 96], fb: [90, 107], ea: [58, 56], ha: [56, 70], eb: [60, 56], hb: [60, 70], x: [['arrow', 26, 60, 26, 86]] },
+      pallof: { h: [60, 22], n: [60, 32], p: [60, 66], ka: [56, 86], fa: [54, 107], kb: [64, 86], fb: [66, 107], ea: [70, 44], ha: [86, 46], eb: [72, 46], hb: [88, 48], x: [['line', 88, 47, 112, 40], ['rect', 112, 20, 4, 88], ['arrow', 70, 60, 94, 60]] },
+      deadbug: { h: [16, 96], n: [24, 96], p: [58, 98], ka: [66, 78], fa: [84, 80], kb: [78, 98], fb: [100, 100], ea: [30, 82], ha: [30, 66], eb: [16, 92], hb: [6, 92], x: [['arrow', 100, 70, 100, 92]] },
+      carry: { h: [60, 18], n: [60, 28], p: [60, 62], ka: [52, 84], fa: [50, 107], kb: [68, 84], fb: [72, 107], ea: [48, 44], ha: [46, 62], eb: [72, 44], hb: [74, 62], x: [['rect', 40, 62, 12, 10], ['rect', 68, 62, 12, 10], ['arrow', 88, 98, 112, 98]] },
+      pogo: { h: [58, 16], n: [58, 26], p: [58, 58], ka: [57, 80], fa: [56, 100], kb: [61, 80], fb: [62, 100], ea: [50, 40], ha: [48, 56], eb: [66, 40], hb: [68, 56], x: [['arrow', 90, 104, 90, 84]] },
+      dips: { h: [40, 40], n: [40, 50], p: [46, 80], ka: [76, 80], fa: [96, 107], kb: [76, 82], fb: [96, 106], ea: [30, 64], ha: [26, 80], eb: [32, 64], hb: [28, 80], x: [['rect', 10, 80, 30, 6], ['line', 14, 86, 14, 108], ['arrow', 60, 94, 60, 72]] },
       downhill: { h: [52, 30], n: [52, 40], p: [50, 68], ka: [62, 80], fa: [64, 94], kb: [42, 84], fb: [38, 90], ea: [40, 50], ha: [32, 60], eb: [62, 50], hb: [70, 58], x: [['line', 6, 72, 114, 108], ['arrow', 86, 84, 104, 96]] }
     };
     function poseSvg(name) {
@@ -143,11 +155,11 @@
     const TECH = [
       { re: /búlgara/i, pose: 'bulgarian', name: 'Sentadilla búlgara', steps: ['Pie de atrás sobre un banco a la altura de la rodilla; el de delante, a un paso largo.', 'Baja recto hasta que la rodilla de atrás casi toque el suelo, tronco ligeramente adelantado.', 'Sube empujando con el talón de la pierna delantera.'], errors: ['La rodilla de delante se va hacia dentro.', 'Pie delantero demasiado cerca del banco: el talón se levanta.'], warn: 'Si duele la rodilla, reduce el recorrido; nunca dolor articular.' },
       { re: /peso muerto/i, pose: 'rdl', name: 'Peso muerto rumano', steps: ['De pie, rodillas un poco flexionadas y la barra o las mancuernas pegadas a los muslos.', 'Lleva la cadera atrás con la espalda recta hasta notar estiramiento en los isquios.', 'Vuelve arriba apretando glúteos, sin echar el tronco atrás.'], errors: ['Redondear la espalda.', 'Convertirlo en sentadilla doblando mucho las rodillas.'], warn: 'Espalda neutra siempre; si notas la zona lumbar, baja el peso.' },
-      { re: /step-up/i, pose: 'stepup', name: 'Step-up alto', steps: ['Pie entero sobre un cajón alto (rodilla a 90° o algo más).', 'Sube empujando con la pierna de arriba, sin impulsarte con la de abajo.', 'Baja despacio, controlando 2–3 segundos.'], errors: ['Empujar con el pie del suelo.', 'Rodilla hacia dentro al subir.'], warn: 'Empieza con un cajón más bajo si pierdes el control al bajar.' },
+      { re: /step-up|subida al cajón/i, pose: 'stepup', name: 'Step-up alto', steps: ['Pie entero sobre un cajón alto (rodilla a 90° o algo más).', 'Sube empujando con la pierna de arriba, sin impulsarte con la de abajo.', 'Baja despacio, controlando 2–3 segundos.'], errors: ['Empujar con el pie del suelo.', 'Rodilla hacia dentro al subir.'], warn: 'Empieza con un cajón más bajo si pierdes el control al bajar.' },
       { re: /plancha lateral|antirrotación/i, pose: 'sideplank', name: 'Plancha lateral', steps: ['Codo bajo el hombro y pies juntos (o rodillas, para empezar).', 'Sube la cadera hasta que el cuerpo quede en línea recta.', 'Respira normal y aguanta el tiempo indicado.'], errors: ['Cadera caída o adelantada.', 'Hombro hundido sobre el codo.'], warn: 'Si molesta el hombro, apóyate con la mano o haz la versión con rodillas.' },
       { re: /^plancha|plancha$/i, pose: 'plank', name: 'Plancha', steps: ['Antebrazos en el suelo, codos bajo los hombros.', 'Cuerpo recto de cabeza a talones, abdomen y glúteos activos.', 'Respira y aguanta sin perder la línea.'], errors: ['Cadera alta o lumbar hundida.', 'Aguantar la respiración.'], warn: 'Mejor menos tiempo bien hecho que más con la lumbar hundida.' },
       { re: /descenso controlado/i, pose: 'boxdown', name: 'Descenso controlado en cajón', steps: ['De pie sobre un cajón bajo, apoyado en una pierna.', 'Baja el otro talón hacia el suelo en 3 segundos, flexionando la rodilla de apoyo.', 'Toca suave y vuelve a subir.'], errors: ['Dejarse caer al final.', 'Rodilla de apoyo hacia dentro.'], warn: 'Fortalece las bajadas (excéntrico); empieza con poca altura.' },
-      { re: /gemelo/i, pose: 'calf', name: 'Gemelo excéntrico', steps: ['Puntas de los pies en el borde de un escalón, con la mano en la pared.', 'Sube con las dos piernas.', 'Baja con una sola, despacio (3 segundos), hasta que el talón quede por debajo del escalón.'], errors: ['Bajar de golpe.', 'Rodilla bloqueada con tensión.'], warn: 'Muy útil para el tendón de Aquiles; molestia leve vale, dolor no.' },
+      { re: /gemelo|sóleo/i, pose: 'calf', name: 'Gemelo excéntrico', steps: ['Puntas de los pies en el borde de un escalón, con la mano en la pared.', 'Sube con las dos piernas.', 'Baja con una sola, despacio (3 segundos), hasta que el talón quede por debajo del escalón.'], errors: ['Bajar de golpe.', 'Rodilla bloqueada con tensión.'], warn: 'Muy útil para el tendón de Aquiles; molestia leve vale, dolor no.' },
       { re: /tibial/i, pose: 'tibialis', name: 'Tibial anterior', steps: ['Espalda apoyada en la pared, pies un paso por delante.', 'Levanta las puntas de los pies hacia la espinilla sin despegar los talones.', 'Baja despacio.'], errors: ['Hacerlo a tirones.', 'Separar la espalda de la pared.'], warn: 'Previene la periostitis; si arde mucho, para y sacude las piernas.' },
       { re: /movilidad/i, pose: 'mobility', name: 'Movilidad de tobillo y cadera', steps: ['Rodilla al suelo y pie delantero a un palmo de la pared.', 'Lleva la rodilla delantera hacia la pared sin levantar el talón.', 'Después adelanta la cadera para estirar el flexor de la pierna de atrás.'], errors: ['Levantar el talón.', 'Arquear la zona lumbar.'], warn: 'Suave y sin rebotes.' },
       { re: /press banca/i, pose: 'bench', name: 'Press banca', steps: ['Tumbado, pies en el suelo y escápulas juntas.', 'Baja la barra al pecho controlando.', 'Empuja hacia arriba sin despegar la cadera.'], errors: ['Rebotar la barra en el pecho.', 'Codos muy abiertos.'], warn: 'Siempre con alguien que te ayude cuando pruebes cargas altas.' },
@@ -158,6 +170,17 @@
       { re: /saltos al cajón/i, pose: 'boxjump', name: 'Saltos al cajón', steps: ['Frente a un cajón estable, media sentadilla y brazos atrás.', 'Salta y aterriza en el cajón suave, con las rodillas flexionadas.', 'Baja andando, sin saltar hacia atrás.'], errors: ['Cajón demasiado alto.', 'Caer con las rodillas hacia dentro.'], warn: 'La altura es lo de menos: busca un aterrizaje silencioso.' },
       { re: /skipping|talones|rectas/i, pose: 'skipping', name: 'Skipping y técnica de carrera', steps: ['Rodilla alta y apoyo bajo la cadera, con el metatarso.', 'Brazos a 90° acompañando, hombros relajados.', 'Contactos cortos y rápidos.'], errors: ['Echar el tronco atrás.', 'Apoyar de talón por delante del cuerpo.'], warn: 'Mejor pocos metros bien hechos.' },
       { re: /salto horizontal|multisaltos/i, pose: 'broadjump', name: 'Salto horizontal', steps: ['Pies a la anchura de la cadera, brazos atrás.', 'Impulso de brazos y extensión completa hacia delante.', 'Aterriza con los dos pies a la vez, amortiguando.'], errors: ['Caer con las piernas rígidas.', 'Mirar al suelo.'], warn: 'Superficie que no resbale; para si molestan las rodillas.' },
+      { re: /zancada/i, pose: 'lunge', name: 'Zancada atrás', steps: ['De pie, da un paso largo hacia atrás.', 'Baja hasta que la rodilla de atrás casi toque el suelo, tronco recto.', 'Vuelve empujando con el talón de la pierna de delante.'], errors: ['Rodilla de delante hacia dentro.', 'Paso tan corto que el talón de delante se levanta.'], warn: 'Si molesta la rodilla, menos recorrido; dolor articular, nunca.' },
+      { re: /puente de glúteo|hip thrust/i, pose: 'bridge', name: 'Puente de glúteo / hip thrust', steps: ['Tumbado boca arriba (o con la espalda en un banco), pies apoyados.', 'Sube la cadera apretando glúteos hasta alinear rodilla, cadera y hombro.', 'Aguanta 1″ arriba y baja controlado.'], errors: ['Arquear la zona lumbar en lugar de usar el glúteo.', 'Empujar con la punta en vez de con el talón.'], warn: 'A una pierna es mucho más exigente: empieza con las dos.' },
+      { re: /flexiones/i, pose: 'pushup', name: 'Flexiones', steps: ['Manos algo más abiertas que los hombros, cuerpo recto de cabeza a talones.', 'Baja el pecho hacia el suelo con los codos a unos 45°.', 'Empuja hasta estirar los brazos sin perder la línea.'], errors: ['Cadera hundida.', 'Codos totalmente abiertos en cruz.'], warn: 'Con las rodillas apoyadas o en un banco si aún no salen bien.' },
+      { re: /press de hombros/i, pose: 'overhead', name: 'Press de hombros', steps: ['De pie, mancuernas a la altura de los hombros y abdomen activo.', 'Empuja hacia arriba hasta estirar los brazos junto a las orejas.', 'Baja controlado a los hombros.'], errors: ['Arquear la espalda para subir.', 'Bajar de golpe.'], warn: 'Si molesta el hombro, menos peso y menos recorrido.' },
+      { re: /fondos/i, pose: 'dips', name: 'Fondos en banco', steps: ['Manos en el borde de un banco, dedos hacia delante y piernas estiradas o flexionadas.', 'Baja doblando los codos hasta unos 90°.', 'Empuja hasta estirar los brazos.'], errors: ['Bajar demasiado: tensa el hombro.', 'Codos abiertos hacia fuera.'], warn: 'Con las rodillas dobladas es más fácil.' },
+      { re: /goblet/i, pose: 'squat', name: 'Sentadilla goblet', steps: ['Pesa al pecho sujeta con las dos manos, pies a la anchura de los hombros.', 'Baja llevando la cadera atrás y abajo, rodillas en la línea de los pies.', 'Sube empujando el suelo, pecho alto.'], errors: ['Talones que se levantan.', 'Rodillas hacia dentro.'], warn: 'Baja solo hasta donde mantengas la espalda recta.' },
+      { re: /pallof/i, pose: 'pallof', name: 'Pallof press (antirrotación)', steps: ['De lado a una goma o polea anclada a la altura del pecho.', 'Lleva las manos al pecho y empuja al frente sin dejar que el tronco gire.', 'Aguanta 2″ y vuelve.'], errors: ['Girar el tronco hacia el anclaje.', 'Encoger los hombros.'], warn: 'Más lejos del anclaje = más difícil.' },
+      { re: /dead bug/i, pose: 'deadbug', name: 'Dead bug', steps: ['Boca arriba, brazos al techo y rodillas a 90°.', 'Estira a la vez un brazo atrás y la pierna contraria, sin despegar la lumbar del suelo.', 'Vuelve y cambia de lado.'], errors: ['Arquear la lumbar.', 'Ir rápido.'], warn: 'Lento y respirando: es control, no fuerza.' },
+      { re: /granjero/i, pose: 'carry', name: 'Paseo del granjero', steps: ['Una pesa en cada mano (o solo en una, para más antirrotación).', 'Camina erguido, hombros abajo y pasos cortos.', 'Deja las pesas con la espalda recta.'], errors: ['Inclinarse hacia un lado.', 'Encoger los hombros.'], warn: 'Trabajo integrado: agarre, tronco y pies a la vez.' },
+      { re: /comba|pogo/i, pose: 'pogo', name: 'Saltos de comba (pogo)', steps: ['Saltos pequeños y rápidos sobre las puntas, rodillas casi estiradas.', 'Contacto corto y elástico, como un muelle.', 'Brazos relajados.'], errors: ['Caer de talón.', 'Saltos altos y lentos.'], warn: 'Reactividad suave del tendón: pocos contactos y nunca con molestias de Aquiles.' },
+      { re: /burpees/i, pose: 'jumpsquat', name: 'Burpees controlados', steps: ['De pie, baja y apoya las manos.', 'Lleva los pies atrás a plancha (sin dejar caer la cadera).', 'Recoge los pies y sube con un salto suave.'], errors: ['Lumbar hundida en la plancha.', 'Ir tan rápido que se pierde la técnica.'], warn: 'Calidad antes que cantidad.' },
       { re: /bajada|giros|cambios de dirección|valla|voltereta|circuito/i, pose: 'downhill', name: 'Técnica de bajada y agilidad', steps: ['Tronco un poco adelantado y mirada 3–4 m por delante.', 'Pasos cortos y rápidos, sin frenar con el talón.', 'Brazos abiertos para equilibrarte.'], errors: ['Echarse atrás frenando.', 'Zancadas largas.'], warn: 'Las bajadas son carga excéntrica: súbelas poco a poco.' }
     ];
     const techFor = name => TECH.find(t => t.re.test(name)) || null;
@@ -229,11 +252,12 @@
     }
 
     /* ================= Asistente (sin conexión, con confirmación) ================= */
-    const CHAT_CHIPS = ['Estoy cansado hoy', 'Hazlo en llano', 'Pásalo a ritmo', 'Explícame este entreno', 'Muévelo a mañana'];
+    const CHAT_CHIPS = ['Estoy cansado hoy', 'Hazlo en llano', 'Pásalo a ritmo', 'Explícame este entreno', 'Muévelo a mañana', 'Añade fuerza mañana'];
     let chatPending = null;
     const norm = t => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
     function chatIntent(text) {
       const t = norm(text);
+      if (/\b(anad|agreg|apil|mete|meter|meteme|suma|sumar)\w*|\bponme\b|\bpon (un|una)\b|doble sesion|otra sesion|otro entreno/.test(t)) return 'add';
       if (/cansad|agotad|fatig|reventad|sin fuerza|mal dormid|dormido mal|no he dormido|piernas cargadas|muy cargad/.test(t)) return 'tired';
       if (/llano|asfalto|sin desnivel|sin d\+|plano|sin cuestas|sin subidas/.test(t)) return 'flat';
       if (/explic|que (hago|toca)|como (lo )?(hago|ejecuto)|en que consiste|de que va|que significa/.test(t)) return 'explain';
@@ -261,7 +285,27 @@
       return '';
     }
     const brief = s => `«${esc(s.title)}»${s.dur ? ` · ${esc(s.dur)}` : ''}`;
-    function chatPropose(intent) {
+    // «Añade fuerza mañana», «mete un rodaje el jueves por la tarde»…
+    function chatAddParse(text) {
+      const T = todayKey(), mod = D.profile.module;
+      let t = norm(text);
+      const slot = /por la manana|de manana temprano|temprano/.test(t) ? 'am' : /tarde/.test(t) ? 'pm' : /noche/.test(t) ? 'night' : '';
+      t = t.replace(/por la manana|de manana temprano/g, ' ');
+      const type = /fuerza|gimnasio|gym|pesas/.test(t) ? (mod === 'opos' ? 'ostrength' : 'strength')
+        : /movilidad|estiramient|yoga|tecnica/.test(t) ? 'technique'
+        : /tirada|larga/.test(t) ? (mod === 'opos' ? 'fondo' : 'long')
+        : /regenerativ|recuperacion/.test(t) ? (mod === 'opos' ? 'aerobic' : 'recovery')
+        : /simulacro|prueba fisica/.test(t) && mod === 'opos' ? 'mock'
+        : /series|calidad|cuestas|umbral|intervalos/.test(t) ? { trail: 'hills', road: 'intervals', opos: 'series' }[mod]
+        : /rodaje|correr|trote|suave|carrera continua/.test(t) ? (mod === 'opos' ? 'aerobic' : 'easy') : null;
+      const days = ['lunes', 'martes', 'miercoles', 'jueves', 'viernes', 'sabado', 'domingo'];
+      let date = T;
+      if (/pasado manana/.test(t)) date = addDays(T, 2);
+      else if (/manana/.test(t)) date = addDays(T, 1);
+      else if (!/\bhoy\b/.test(t)) { const i = days.findIndex(d => t.includes(d)); if (i >= 0) { let k = addDays(T, 1); while (weekdayIdx(k) !== i) k = addDays(k, 1); date = k; } }
+      return { type, date, slot };
+    }
+    function chatPropose(intent, text = '') {
       const T = todayKey(), s = chatTarget(intent), frozen = '<span class="tiny muted">El plan del mes sigue congelado: solo cambia esta sesión.</span>';
       const none = { text: 'Hoy no tienes entreno: toca descanso. Si quieres, pregúntame por el de mañana desde su ficha.' };
       switch (intent) {
@@ -308,8 +352,16 @@
           const steps = v.items ? v.items.map(([n, r]) => `${esc(n)}: ${esc(r)}`) : (v.steps || []).map(([k, x]) => `${esc(k)}: ${fmt(x)}`);
           return { text: `<b>${esc(v.title)}</b>${v.dur ? ` · ${esc(v.dur)}` : ''}<ul class="chat-ul">${steps.map(x => `<li>${x}</li>`).join('')}</ul><b>Cómo ejecutarlo</b><ul class="chat-ul">${howTo(v).map(x => `<li>${zText(x)}</li>`).join('')}</ul>` };
         }
+        case 'add': {
+          const o = chatAddParse(text);
+          if (!o.type) return { text: '¿Qué entreno añado? Por ejemplo: «añade fuerza mañana», «mete un rodaje el jueves por la tarde» o «añade movilidad hoy». También puedes usar «Añadir entreno» en Hoy o en el calendario.' };
+          if (!D.months[monthOf(o.date)]) return { text: `Ese día está fuera del plan previsto (${PLAN_MONTHS} meses): no puedo añadirlo todavía.` };
+          const x = buildExtra(o), others = dayList(o.date), risk = dayRisk(o.date, [...others, x]);
+          return { text: `Añado ${brief(x)} el ${esc(fmtDayShort(o.date))}${x.slot ? ` (${esc(SLOTS[x.slot].toLowerCase())})` : ''}${others.length ? `, además de ${others.map(s => `«${esc(s.title)}»`).join(' y ')}` : ''}.${x.items ? `<ul class="chat-ul">${x.items.map(([n, r]) => `<li>${esc(n)}: ${esc(r)}</li>`).join('')}</ul>` : ''}${risk ? `<br><b>${zText(risk)}</b>` : ''}<br><span class="tiny muted">No toca el plan del mes: se apila como entreno extra y lo puedes editar o borrar.</span>`,
+            apply: () => { putExtra(x); return `Hecho: ${x.title} añadido el ${fmtDayShort(o.date)}.`; } };
+        }
         default:
-          return { text: 'Aún no entiendo eso. Prueba con: «estoy cansado hoy», «hazlo en llano», «pásalo a ritmo», «pásalo a FC», «explícame este entreno» o «muévelo a mañana».' };
+          return { text: 'Aún no entiendo eso. Prueba con: «estoy cansado hoy», «hazlo en llano», «pásalo a ritmo», «pásalo a FC», «explícame este entreno», «muévelo a mañana» o «añade fuerza mañana».' };
       }
     }
     function chatAdd(who, html, prop = null) {
@@ -328,12 +380,12 @@
       if (!t) return;
       if (chatPending) { chatPending.el.querySelector('.chat-btns')?.remove(); chatPending = null; }
       chatAdd('me', t);
-      const intent = chatIntent(t), prop = chatPropose(intent);
+      const intent = chatIntent(t), prop = chatPropose(intent, t);
       logEvent('chat_ask', { intent });
       chatAdd('bot', prop.text, prop);
     }
     function openChat() {
-      if (!$('chat-log').children.length) chatAdd('bot', 'Hola. Puedo ajustar la sesión de hoy, pasar una tirada a llano, cambiar la guía (FC, ritmo o mixto), moverla a mañana o explicarte el entreno. Siempre te enseño el cambio antes y tú decides si se aplica.');
+      if (!$('chat-log').children.length) chatAdd('bot', 'Hola. Puedo ajustar la sesión de hoy, pasar una tirada a llano, cambiar la guía (FC, ritmo o mixto), moverla a mañana, explicarte el entreno o añadir otro entreno a un día. Siempre te enseño el cambio antes y tú decides si se aplica.');
       $('chat-chips').innerHTML = CHAT_CHIPS.map(c => `<button type="button" class="chip" data-chat-chip="${esc(c)}">${esc(c)}</button>`).join('');
       $('chat-dialog').showModal();
     }

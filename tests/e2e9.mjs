@@ -59,7 +59,7 @@ export default async function (api) {
 
   /* ===== Criterios del motor ===== */
   const lt = await J(`ltPaceInfo()`);
-  ok(lt.provisional && lt.src === 'est' && lt.sec === Math.round(270 * 1.05), 'ritmo umbral estimado con margen (+5 %) y provisional: ' + JSON.stringify(lt));
+  ok(lt.provisional && lt.src === 'est' && lt.sec === Math.round(270 * 1.04), 'ritmo umbral estimado (10K + 4 %) y provisional: ' + JSON.stringify(lt));
   await ev(`location.hash = '#progreso'`);
   await wait(`!document.getElementById('v-prog').hidden`);
   await click('[data-zv=pace]');
@@ -120,7 +120,7 @@ export default async function (api) {
   /* ===== Asistente ===== */
   ok(await ev(`!document.getElementById('chat-fab').hidden`), 'botón flotante del asistente');
   await click('#chat-fab');
-  ok(await wait(`document.getElementById('chat-dialog').open && document.querySelectorAll('#chat-chips .chip').length === 5`), 'asistente con chips rápidos');
+  ok(await wait(`document.getElementById('chat-dialog').open && document.querySelectorAll('#chat-chips .chip').length === 6`), 'asistente con chips rápidos');
   await click('[data-chat-chip="Estoy cansado hoy"]');
   ok(await wait(`document.querySelector('#chat-log .msg.bot:last-child [data-chat=apply]') && document.querySelector('#chat-log .msg.bot:last-child').textContent.includes('Regenerativo')`), 'cansado: vista previa con Aplicar y Descartar');
   ok(await ev(`!D.sleep.bad`), 'sin aplicar no cambia nada');
@@ -200,7 +200,7 @@ export default async function (api) {
   await synced();
   const sd = (await (await fetch(BASE + '__sql', { method: 'POST', body: `select data from app_private.user_state s join app_private.users u on u.id = s.user_id where u.username = 'jose'` })).json())[0].data;
   console.log('srv', JSON.stringify({ v: sd.v, prof: !!sd.run.races[0].prof, flat: (sd.months['2027-01'].sessions.find(s => s.date === '2027-01-09') || {}).flat, g: sd.profile.guide }));
-  ok(sd.v === 9 && sd.run.races[0].prof && sd.run.races[0].prof.pts.length > 40 && sd.months['2027-01'].sessions.find(s => s.date === '2027-01-09').flat === true && sd.profile.guide === 'hr', 'servidor en formato 9: perfil GPX, tirada en llano y guía');
+  ok(sd.v === 10 && sd.run.races[0].prof && sd.run.races[0].prof.pts.length > 40 && sd.months['2027-01'].sessions.find(s => s.date === '2027-01-09').flat === true && sd.profile.guide === 'hr', 'servidor en formato 10: perfil GPX, tirada en llano y guía');
   ok(JSON.stringify(sd).length < 300000, 'datos razonables: ' + JSON.stringify(sd).length);
   console.log('errores JS:', JSON.stringify(api.errors));
   ok(!api.errors.length, 'sin errores de JS');

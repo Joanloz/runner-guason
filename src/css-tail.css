@@ -245,5 +245,17 @@
     .method summary { cursor: pointer; font-weight: 800; font-size: 13px; display: flex; gap: 6px; align-items: center; }
     .method summary .icon { width: 15px; height: 15px; }
     .method ul { margin: 8px 0 0; padding-left: 18px; display: grid; gap: 8px; font-size: 13px; color: #cbd5e1; }
+    /* Formato 10: varios entrenos por día, propuesta de +1 día */
+    .xtag { background: rgba(56,189,248,.14); color: #7dd3fc; }
+    .cal-day .cnt { position: absolute; top: 3px; right: 4px; min-width: 15px; height: 15px; padding: 0 3px; border-radius: 8px; background: #38bdf8; color: #0b1220; font-size: 10px; line-height: 15px; font-weight: 800; text-align: center; }
+    .cal-day { position: relative; }
+    .btn-row .xadd, .xadd { flex: 1 1 100%; width: 100%; justify-content: center; white-space: nowrap; }
+    .day-risk { margin-top: 10px; }
+    .xt-preview .exercises { margin: 4px 0 0; }
+    .more-days { margin-top: 14px; align-items: flex-start; }
+    .more-days > div { display: grid; gap: 4px; }
+    #today-extra .day { margin-top: 8px; }
+    .x-ctl { display: flex; gap: 8px; }
+    .x-ctl .btn.danger { padding-left: 12px; padding-right: 12px; }
   </style>
 </head>

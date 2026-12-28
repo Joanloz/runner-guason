@@ -173,6 +173,8 @@
         <div id="today-meta" class="today-meta"></div>
         <div id="today-heat"></div>
         <div id="today-actions"></div>
+        <div id="today-extra"></div>
+        <div id="more-days" hidden></div>
       </section>
 
       <section class="card" id="sleep-card" aria-labelledby="sleep-title">
@@ -743,6 +745,38 @@
       <div class="sheet-foot">
         <button type="button" class="btn danger" id="rc-del" hidden>Quitar</button>
         <button type="submit" class="btn-primary" id="rc-submit">Guardar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- AÑADIR ENTRENO (varios en el mismo día) -->
+  <dialog id="extra-dialog" class="sheet" aria-labelledby="xt-h">
+    <form id="extra-form" class="sheet-panel" novalidate>
+      <div class="sheet-head">
+        <div><h3 id="xt-h">Añadir entreno</h3><p id="xt-sub">Se suma al día sin tocar el plan: doble sesión, fuerza o movilidad extra, una carrera o lo que quieras.</p></div>
+        <button type="button" class="icon-btn" data-close aria-label="Cerrar"><svg class="icon"><use href="#i-x"/></svg></button>
+      </div>
+      <div class="sheet-body">
+        <div class="grid2">
+          <div class="field"><label for="xt-date">Fecha</label><input type="date" id="xt-date" /><span class="err" id="err-xt-date"></span></div>
+          <div class="field"><label for="xt-slot">Franja</label><select id="xt-slot"><option value="">Sin franja</option><option value="am">Mañana</option><option value="pm">Tarde</option><option value="night">Noche</option></select></div>
+        </div>
+        <div class="field" style="margin-top:10px"><label for="xt-type">Tipo de entreno</label><select id="xt-type"></select></div>
+        <div id="xt-custom" hidden>
+          <div class="field" style="margin-top:10px"><label for="xt-title">Título</label><input type="text" id="xt-title" maxlength="60" autocomplete="off" placeholder="Por ejemplo: bici suave, pádel, rodaje con amigos" /></div>
+          <div class="grid2" style="margin-top:10px">
+            <div class="field"><label for="xt-dur">Duración (min)</label><input type="number" id="xt-dur" inputmode="numeric" min="5" max="600" step="5" value="45" /><span class="err" id="err-xt-dur"></span></div>
+            <div class="field"><label for="xt-zone">Zona</label><select id="xt-zone"></select></div>
+            <div class="field"><label for="xt-km">Km</label><input type="number" id="xt-km" inputmode="decimal" min="0" max="300" step="0.1" placeholder="Opcional" /></div>
+            <div class="field" id="xt-up-f"><label for="xt-up">D+ (m)</label><input type="number" id="xt-up" inputmode="numeric" min="0" max="11000" step="10" placeholder="Opcional" /></div>
+          </div>
+        </div>
+        <div id="xt-preview" class="xt-preview"></div>
+        <p class="note warn" id="xt-warn" hidden></p>
+      </div>
+      <div class="sheet-foot">
+        <button type="button" class="btn danger" id="xt-del" hidden>Borrar</button>
+        <button type="submit" class="btn-primary" id="xt-submit">Añadir</button>
       </div>
     </form>
   </dialog>
