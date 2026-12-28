@@ -23,7 +23,10 @@
       else if (view === 'biblioteca') renderLibrary();
       else if (view === 'disenar') openDesigner(routeArg() || null);
     }
-    function rerender() { if (D && D.profile.onboarded) renderView(currentView()); }
+    function rerender() {
+      $('chat-fab').hidden = !(D && D.profile.onboarded);
+      if (D && D.profile.onboarded) { renderView(currentView()); heatRefresh(); }
+    }
     function route() {
       const ready = D && D.profile.onboarded;
       const view = currentView();
@@ -245,6 +248,8 @@
         else if (a === 'feel') setFeel(id, Number(act.dataset.v));
         else if (a === 'move') openMove(id);
         else if (a === 'log-save') saveLog(id, holder);
+        else if (a === 'flat') toggleFlat(id);
+        else if (a === 'tech') openTech(act.dataset.ex, act.dataset.dose);
         else if (a === 'open') {
           const el = document.querySelector(`#weeks details[data-sid="${CSS.escape(id)}"]`);
           if (el) { el.open = true; const w = el.closest('details.week'); if (w) w.open = true; el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
@@ -404,6 +409,9 @@
     $('pause-form').addEventListener('submit', submitPause);
     $('race-form').addEventListener('submit', submitRace);
     $('rc-date').addEventListener('input', raceWarn);
+    $('rc-gpx').addEventListener('change', e => readRaceGpx(e.target.files[0]));
+    $('rc-gpx-clear').addEventListener('click', () => { raceProf = null; $('rc-gpx').value = ''; rcProfInfo(); });
+    $('dz-free').addEventListener('change', dzFree);
     $('rc-del').addEventListener('click', removeRace);
 
     // Actividades del reloj

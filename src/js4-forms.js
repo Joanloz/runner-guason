@@ -60,6 +60,8 @@
       $('redo-now').checked = false;
       $('lthr-input').value = p.lthr || ''; $('ltpace-input').value = p.ltPace ? fmtPace(p.ltPace) : '';
       ['lthr-input', 'ltpace-input'].forEach(id => setError($(id), `err-${id.replace('-input', '')}`, ''));
+      setRadio('guide', guideOf(p));
+      heatStatus();
       $('hrz-on').checked = Boolean(p.hrZ || p.paceZ);
       $('err-hrz').textContent = '';
       buildZed(p.hrZ || hrBoundsStd(p), p.paceZ || paceBoundsStd(p));
@@ -184,6 +186,7 @@
       Object.assign(p, {
         age: Math.round(age.v), height: Math.round(height.v), weight: Math.round(weight.v * 2) / 2, hrMax: hr,
         days: newDays, zoneMethod: radio('zoneMethod') || p.zoneMethod, module, lthr, ltPace, hrZ, paceZ,
+        guide: GUIDES[radio('guide')] ? (radio('guide') === (module === 'road' ? 'mixed' : 'hr') && !p.guide ? null : radio('guide')) : p.guide,
         category: module === 'trail' ? categoryForDist(dist) : p.category, dist, elev,
         roadDist: radio('roadDist') || p.roadDist, oposType: radio('oposType') || p.oposType,
         raceName: $('race-name').value.trim().slice(0, 60), raceDate,
@@ -260,7 +263,7 @@
         name, race: str(o.race, 60), date: isDateKey(o.date) ? o.date : '', module,
         dist: clamp(dist, 10, 170), elev: clamp(elev, 300, 11000), category: categoryForDist(clamp(dist, 10, 170)),
         roadDist: ROAD[o.roadDist] ? o.roadDist : '10k', oposType: OPOS[o.oposType] ? o.oposType : 'cnp',
-        days, layout, archived: Boolean(o.archived), notes: str(o.notes, 500),
+        days, layout, archived: Boolean(o.archived), notes: str(o.notes, 500), free: Boolean(o.free), guide: GUIDES[o.guide] ? o.guide : null,
         createdAt: Number(o.createdAt) || now, updatedAt: Number(o.updatedAt) || now
       };
     }
@@ -416,6 +419,7 @@
       $('dz-h').textContent = pl ? 'Editar plan' : 'Diseñar plan';
       $('dz-sub').textContent = pl ? `Cambia «${pl.name}» y guarda.${inUse(pl) ? ' Es el plan en curso: podrás aplicar los cambios a lo pendiente.' : ''}` : 'Objetivo, semana tipo y vista previa. Se guarda en la biblioteca.';
       $('dz-name').value = src.name; $('dz-race').value = src.race || ''; $('dz-date').value = src.date || '';
+      $('dz-free').checked = Boolean(src.free); setRadio('dz-guide', src.guide || guideOf()); dzFree();
       $('dz-dist').value = src.dist; $('dz-elev').value = src.elev; $('dz-notes').value = src.notes || '';
       setRadio('dz-module', src.module); setRadio('dz-road', src.roadDist); setRadio('dz-opos', src.oposType);
       document.querySelectorAll('#dz-form [aria-invalid]').forEach(el => el.removeAttribute('aria-invalid'));
@@ -486,7 +490,7 @@
         id: prev ? prev.id : newId(), name, race: $('dz-race').value, date, module,
         dist: dist.ok ? dist.v : D.profile.dist, elev: elev.ok ? elev.v : D.profile.elev,
         roadDist: radio('dz-road'), oposType: radio('dz-opos'), days: layoutDays(dz.layout), layout: custom ? dz.layout : null,
-        archived: prev ? prev.archived : false, notes: $('dz-notes').value, createdAt: prev ? prev.createdAt : Date.now(), updatedAt: Date.now()
+        archived: prev ? prev.archived : false, notes: $('dz-notes').value, free: $('dz-free').checked, guide: radio('dz-guide') || null, createdAt: prev ? prev.createdAt : Date.now(), updatedAt: Date.now()
       });
     }
     async function saveDesigner(andStart) {
@@ -579,8 +583,39 @@
       $('rc-elev-f').hidden = p.module !== 'trail';
       $('rc-del').hidden = !x;
       $('rc-warn').hidden = true;
+      raceProf = x ? x.prof || null : null;
+      $('rc-gpx').value = ''; $('rc-gpx-f').hidden = opos; rcProfInfo();
+      $('rc-brief').hidden = !x || x.date < todayKey();
+      $('rc-brief').open = true;
+      $('rc-brief-body').innerHTML = x && x.date >= todayKey() ? briefHtml(x, true) : '';
       ['rc-date', 'rc-dist', 'rc-elev'].forEach(f => setError($(f), `err-${f}`, ''));
       $('race-dialog').showModal();
+    }
+    let raceProf = null;
+    function rcProfInfo(msg) {
+      const dv = Number($('rc-dist').value.replace(',', '.')), off = raceProf && dv > 0 && Math.abs(dv - raceProf.km) / dv > 0.15;
+      $('rc-gpx-info').textContent = msg || (raceProf ? `Perfil cargado: ${raceProf.km.toLocaleString('es-ES')} km, +${raceProf.up.toLocaleString('es-ES')} / −${raceProf.dn.toLocaleString('es-ES')} m, ${raceProf.cl.length} tramos.${off ? ` Ojo: la carrera dice ${dv.toLocaleString('es-ES')} km; revisa que sea el GPX correcto.` : ''}` : 'Opcional: con el GPX del recorrido, el briefing se hace por subidas, bajadas y llanos.');
+      $('rc-gpx-clear').hidden = !raceProf;
+    }
+    async function readRaceGpx(file) {
+      if (!file) return;
+      try {
+        if (file.size > 15e6) throw new Error('big');
+        raceProf = routeFromGpx(await file.text(), file.name.replace(/\.gpx$/i, ''));
+        if (!raceProf) throw new Error('bad');
+        if ($('rc-dist').value === '') $('rc-dist').value = String(Math.round(raceProf.km * 10) / 10);
+        if (D.profile.module === 'trail' && $('rc-elev').value === '') $('rc-elev').value = String(Math.round(raceProf.up / 10) * 10);
+        logEvent('race_gpx', { km: Math.round(raceProf.km), up: raceProf.up });
+        rcProfInfo();
+      } catch (e) {
+        raceProf = null;
+        rcProfInfo(e.message === 'noele' ? 'Ese GPX no trae altitud: no se puede sacar el perfil.' : e.message === 'big' ? 'Archivo demasiado grande.' : 'No se ha podido leer el GPX del recorrido.');
+      }
+    }
+    function dzFree() {
+      const on = $('dz-free').checked;
+      ['dz-race', 'dz-date'].forEach(id => { $(id).disabled = on; });
+      if (on) { $('dz-race').value = ''; $('dz-date').value = ''; }
     }
     function raceWarn() {
       const d = $('rc-date').value, w = $('rc-warn');
@@ -602,7 +637,9 @@
       }
       if (!ok) return;
       const prev = raceEdit ? D.run.races.find(y => y.id === raceEdit) : null;
-      const n = saveRace({ id: raceEdit || newId(), name: $('rc-name').value.trim(), date: d, dist, elev, legDone: false });
+      if (raceProf && dist == null) dist = Math.round(raceProf.km * 10) / 10;
+      if (raceProf && elev == null && p.module === 'trail') elev = Math.round(raceProf.up / 10) * 10;
+      const n = saveRace({ id: raceEdit || newId(), name: $('rc-name').value.trim(), date: d, dist, elev, legDone: false, prof: raceProf });
       save(); rerender();
       $('race-dialog').close();
       showToast(`${prev ? 'Carrera guardada' : 'Carrera añadida'}${n ? ' · entrenos ajustados desde mañana' : ''}`);

@@ -13,7 +13,7 @@
       const src = p.hrZ ? 'Rangos de FC introducidos por ti.' : p.lthr ? `Calculadas con tu FC de umbral (${p.lthr} ppm).`
         : `FC de umbral estimada en ${lthrOf()} ppm (≈90 % de tu FC máx. ${p.hrMax ? 'introducida' : 'estimada por edad'}, ${hrMax()}).`;
       const srcP = p.paceZ ? 'Ritmos introducidos por ti.' : p.ltPace ? `Calculados con tu ritmo umbral (${fmtPz(p.ltPace)}/km).`
-        : ltPaceOf() ? `Ritmo umbral estimado con tu mejor marca: ${fmtPz(ltPaceOf())}/km.` : 'Añade una marca o tu ritmo umbral en el perfil para ver los ritmos.';
+        : ltPaceOf() ? `Ritmo umbral estimado con tu mejor marca: ${fmtPz(ltPaceOf())}/km (provisional${ltPaceInfo().why.length ? `, con margen por ${ltPaceInfo().why.join(' y ')}` : ''}). Valídalo en campo: 30′ a tope en llano (el ritmo medio de los últimos 20′) o una carrera de 10K.` : 'Añade una marca o tu ritmo umbral en el perfil para ver los ritmos.';
       $('fc-box').innerHTML = `${esc(zoneView === 'hr' ? src : srcP)}<br><span class="tiny muted">Las cambias en tu perfil, en «Mis zonas».</span>`;
       $('zones-note').textContent = p.zoneMethod === 'talk'
         ? 'Entrenas por sensaciones (habla + RPE): las zonas quedan como referencia. En montaña mandan la FC y el RPE, no el ritmo.'
@@ -70,6 +70,7 @@
       else if (ch <= -0.03 && ((feel != null && feel <= 2.8) || (now.dec != null && now.dec > 8))) { k = 'fatigue'; text = `La eficiencia baja un ${pc(ch)}${now.dec != null && now.dec > 8 ? ` y el desacople sube a ${dec1(now.dec)} %` : ''}${feel != null && feel <= 2.8 ? ' con malas sensaciones' : ''}: señal de fatiga acumulada. Prioriza descanso y rodajes de verdad suaves.`; }
       else if (ch <= -0.03) { k = 'down'; text = `Eficiencia un ${pc(ch)} más baja que el mes anterior, sin calor ni malas sensaciones anotadas: revisa sueño y estrés, y que los rodajes sean suaves de verdad.`; }
       else text = `Eficiencia estable (${ch >= 0 ? '+' : '−'}${pc(ch)}). Es normal en semanas de carga: la mejora suele verse tras 6–8 semanas de base.`;
+      if (guideOf() === 'pace' && k !== 'none') text += ' Te guías por ritmo: aquí la FC solo sirve para ver la deriva, no cuenta para el cumplimiento.';
       if (k !== 'none' && now.dec != null && now.dec > 10 && k !== 'fatigue') text += ` Ojo: desacople alto en las largas (${dec1(now.dec)} %), sobre todo si fueron con calor o sin comer.`;
       return { pts, now, before, ch, k, text };
     }
@@ -101,6 +102,7 @@
           ${kpi(e.now.z2p ? fmtPz(e.now.z2p) + `<small class="tr">${arrow(e.now.z2p, e.before.z2p, true)}</small>` : '—', `ritmo en R. aeróbica (${esc(hrZones().Z2)} ppm)`)}
           ${kpi(e.now.dec == null ? '—' : `${dec1(e.now.dec)} %`, 'desacople en largas')}
         </div>` : ''}
+        ${effCharts(e.pts)}
         ${months.length ? `<div class="tbl-wrap" style="margin-top:12px"><table class="tbl">
           <thead><tr><th>Mes</th><th class="r">Salidas</th><th class="r">Ritmo</th><th class="r">FC</th><th class="r">m/latido</th><th class="r">En R. aeróbica</th></tr></thead>
           <tbody>${months.slice().reverse().map(({ mk, w }) => `<tr><td style="white-space:nowrap">${esc(fmtMonthYear(mk))}</td><td class="r">${w.n}</td>
@@ -125,7 +127,7 @@
     function raceEstimate(r) {
       const p = profileFor(r.date), T = todayKey(), kind = raceKind(r, p);
       const km = p.module === 'opos' ? 1 : r.dist || (p.module === 'road' ? ROAD[p.roadDist].km : p.dist);
-      const elev = p.module === 'trail' ? (r.elev != null ? r.elev : p.elev) : 0;
+      const elev = p.module === 'trail' ? (r.elev != null ? r.elev : r.prof ? r.prof.up : p.elev) : 0;
       const eff = effSummary(T), notes = [], basis = [];
       let t10 = null;
       const pr = pace10k(p);
@@ -155,6 +157,14 @@
       if (sick >= 7 || pauses >= 10) { adj += 0.05; notes.push(sick >= 7 ? `${sick} días de lesión o enfermedad en las últimas 6 semanas.` : `Parón reciente de ${pauses} días.`); }
       const cap0 = safetyCap(p), estMin = t * adj / 60;
       if (p.module !== 'opos' && estMin > 100 && cap0 && cap0.baseMin < estMin * 0.5) { adj += 0.05; notes.push(cap0.baseMin ? `Tu salida más larga reciente (${hm(cap0.baseMin)}) se queda corta para una carrera de ≈${hm(Math.round(estMin))}.` : 'No hay tiradas largas en las últimas 6 semanas.'); }
+      // Colchón extra: sin tiradas largas recientes, o ultra con bajadas técnicas exigentes (Koop).
+      if (p.module !== 'opos' && estMin > 60 && cap0 && !cap0.baseMin) {
+        adj += 0.03;
+        const i = notes.findIndex(x => x.startsWith('No hay tiradas largas'));
+        if (i >= 0) notes[i] = 'No hay tiradas largas en las últimas 6 semanas: se añade un colchón extra.'; else notes.push('Sin tiradas largas en las últimas 6 semanas: se añade un colchón extra.');
+      }
+      const dnKm = p.module === 'trail' ? (r.prof ? r.prof.dn : elev) / Math.max(1, km) : 0;
+      if (p.module === 'trail' && km >= 42 && dnKm >= 60) { adj += 0.04; notes.push(`Bajadas muy exigentes (≈${Math.round(dnKm)} m de bajada por km): se cuenta tiempo extra para bajar con control.`); }
       const lastMark = D.marks.map(m => m.date).sort().pop();
       if (pr && (!lastMark || lastMark < addDays(T, -365))) { adj += 0.03; notes.push('Tus marcas tienen más de un año.'); }
       if (['down', 'fatigue'].includes(eff.k)) { adj += 0.02; notes.push('La eficiencia ritmo/FC ha bajado este mes.'); }
@@ -223,7 +233,9 @@
     }
     function briefHtml(r, compact = false) {
       const est = raceEstimate(r), opos = D.profile.module === 'opos';
-      const segs = raceSegments(est), fuel = raceFuel(est);
+      const segs = r.prof && !opos ? profSegments(r.prof, est) : raceSegments(est), fuel = raceFuel(est);
+      if (r.prof && !opos) { const big = r.prof.cl.filter(c => c[2] >= 250);
+        if (big.length) fuel.push(['En el recorrido', `Come en la base de las subidas largas (${big.slice(0, 5).map(c => `km ${(c[0] / 10).toLocaleString('es-ES')}`).join(', ')}) y bebe al coronar; en las bajadas, solo sorbos.`]); }
       const head = `${est.kind === 'opos' ? 'Prueba de 1000 m' : `${(est.km || 0).toLocaleString('es-ES')} km`}${est.elev ? ` · +${est.elev.toLocaleString('es-ES')} m` : ''} · ${esc(MODULES[D.profile.module])}`;
       const time = est.t ? `<div class="brief-est">
           <div><span>Rango objetivo realista</span><b class="num">${fmtClock(est.lo)} – ${fmtClock(est.hi)}</b></div>
@@ -232,8 +244,9 @@
       const notes = est.notes.length ? `<p class="note${est.conservative ? ' warn' : ''}">${icon(est.conservative ? 'alert' : 'info')}<span>${est.conservative ? '<b>Estimación conservadora.</b> ' : ''}${esc(est.notes.join(' '))}${est.conservative ? ' Sal aún más controlado y usa el tiempo seguro como referencia.' : ''}</span></p>` : '';
       return `<div class="brief">
         ${compact ? '' : `<p class="brief-h"><b>${esc(r.name || (opos ? 'Examen' : 'Carrera'))}</b> · ${esc(cap(fmtDay(r.date)))}<br><span class="small muted">${head}</span></p>`}
-        ${time}${notes}
-        <p class="section-t">Estrategia por tramos</p>
+        ${time}${notes}${heatNote({ date: r.date, type: 'race', kind: 'race' })}
+        ${r.prof ? profSvg(r.prof) : ''}
+        <p class="section-t">Estrategia por tramos${r.prof ? ' · según el perfil' : ''}</p>
         <ol class="brief-segs">${segs.map(s => `<li><div class="bs-h"><b>${esc(s.name)}</b><span class="tiny muted">${esc(s.cap)}</span></div><div class="bs-z">${fmt(s.z)}</div><p>${esc(s.text)}</p></li>`).join('')}</ol>
         <p class="section-t">Avituallamiento</p>
         <div class="guide">${fuel.map(([t, d]) => `<div><b>${esc(t)}</b><p>${esc(d)}</p></div>`).join('')}</div>
@@ -251,4 +264,118 @@
       if (!briefSel || !list.some(r => r.id === briefSel)) briefSel = list[0].id;
       $('brief-races').innerHTML = list.length > 1 ? list.map(r => `<button type="button" class="chip" data-brief="${esc(r.id)}" aria-pressed="${r.id === briefSel}">${esc(r.name || fmtDate(r.date))}</button>`).join('') : '';
       $('race-brief').innerHTML = briefHtml(list.find(r => r.id === briefSel));
+    }
+
+    /* ================= Gráficos de eficiencia ================= */
+    // Dos gráficos separados (sin doble eje): metros por latido por semana y desacople de las tiradas largas.
+    function effCharts(pts) {
+      if (pts.length < 3) return '';
+      const wk = new Map();
+      pts.forEach(x => { const k = mondayOf(x.date); if (!wk.has(k)) wk.set(k, []); wk.get(k).push(x.ef); });
+      const ws = [...wk.entries()].sort((a, b) => a[0].localeCompare(b[0])).slice(-16).map(([k, v]) => ({ k, ef: avgN(v), n: v.length }));
+      const W = 320, H = 96, L = 34, R = 8, Tp = 10, B = 18;
+      let line = '';
+      if (ws.length >= 2) {
+        const lo = Math.min(...ws.map(w => w.ef)), hi = Math.max(...ws.map(w => w.ef)), pad2 = Math.max(0.02, (hi - lo) * 0.15);
+        const y0 = lo - pad2, y1 = hi + pad2, X = i => L + i * (W - L - R) / (ws.length - 1), Y = v => Tp + (1 - (v - y0) / (y1 - y0)) * (H - Tp - B);
+        const d = ws.map((w, i) => `${i ? 'L' : 'M'}${X(i).toFixed(1)} ${Y(w.ef).toFixed(1)}`).join(' ');
+        line = `<figure class="echart"><figcaption>Metros por latido, por semana <span class="muted">(más es mejor)</span></figcaption>
+          <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Evolución de los metros por latido">
+            <line class="eg" x1="${L}" x2="${W - R}" y1="${Y(y1 - pad2)}" y2="${Y(y1 - pad2)}"/><line class="eg" x1="${L}" x2="${W - R}" y1="${Y(y0 + pad2)}" y2="${Y(y0 + pad2)}"/>
+            <text class="et" x="${L - 4}" y="${Y(y1 - pad2) + 3}" text-anchor="end">${fmtEf(hi)}</text><text class="et" x="${L - 4}" y="${Y(y0 + pad2) + 3}" text-anchor="end">${fmtEf(lo)}</text>
+            <path class="el" d="${d}"/>
+            ${ws.map((w, i) => `<g class="ept"><circle cx="${X(i).toFixed(1)}" cy="${Y(w.ef).toFixed(1)}" r="4"/><circle class="hit" cx="${X(i).toFixed(1)}" cy="${Y(w.ef).toFixed(1)}" r="11"><title>Semana del ${fmtDate(w.k)}: ${fmtEf(w.ef)} m/latido (${w.n} ${w.n === 1 ? 'salida' : 'salidas'})</title></circle></g>`).join('')}
+            <text class="et" x="${L}" y="${H - 4}">${esc(fmtDate(ws[0].k))}</text><text class="et" x="${W - R}" y="${H - 4}" text-anchor="end">${esc(fmtDate(ws[ws.length - 1].k))}</text>
+          </svg></figure>`;
+      }
+      const longs = pts.filter(x => x.dec != null && x.min >= 60).slice(-8);
+      let bars = '';
+      if (longs.length) {
+        const mx = Math.max(12, ...longs.map(x => x.dec)), bw = (W - L - R) / longs.length, Y = v => Tp + (1 - Math.max(0, v) / mx) * (H - Tp - B);
+        bars = `<figure class="echart"><figcaption>Desacople en tiradas largas <span class="muted">(menos es mejor; &lt;5 % estable)</span></figcaption>
+          <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Desacople de las últimas tiradas largas">
+            ${[5, 10].map(v => `<line class="eg dash" x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}"/><text class="et" x="${L - 4}" y="${Y(v) + 3}" text-anchor="end">${v} %</text>`).join('')}
+            <line class="eg" x1="${L}" x2="${W - R}" y1="${Y(0)}" y2="${Y(0)}"/>
+            ${longs.map((x, i) => { const h = Y(0) - Y(x.dec), cls = x.dec < 5 ? 'ok' : x.dec <= 10 ? 'mid' : 'bad';
+              return `<rect class="eb ${cls}" x="${(L + i * bw + bw * 0.2).toFixed(1)}" y="${Y(x.dec).toFixed(1)}" width="${(bw * 0.6).toFixed(1)}" height="${Math.max(1, h).toFixed(1)}" rx="3"><title>${esc(fmtDate(x.date))} · ${hm(x.min)}: ${dec1(x.dec)} % (${decWord(x.dec)})${x.hot ? ', con calor' : ''}</title></rect>
+              <text class="et" x="${(L + i * bw + bw / 2).toFixed(1)}" y="${H - 4}" text-anchor="middle">${parseKey(x.date).getDate()}/${parseKey(x.date).getMonth() + 1}</text>`; }).join('')}
+          </svg></figure>`;
+      }
+      return line || bars ? `<div class="echarts">${line}${bars}</div>` : '';
+    }
+
+    /* ================= Perfil del recorrido (GPX) ================= */
+    function zigzag(sm, thr) {
+      const piv = [0];
+      let dir = 0, cand = 0;
+      for (let i = 1; i < sm.length; i++) {
+        const v = sm[i][1], c = sm[cand][1], last = sm[piv[piv.length - 1]][1];
+        if (dir === 0) { if (Math.abs(v - last) >= thr) { dir = v > last ? 1 : -1; cand = i; } else if ((v - last) * (c - last) <= 0 || Math.abs(v - last) > Math.abs(c - last)) cand = i; }
+        else if (dir === 1) { if (v >= c) cand = i; else if (c - v >= thr) { piv.push(cand); dir = -1; cand = i; } }
+        else { if (v <= c) cand = i; else if (v - c >= thr) { piv.push(cand); dir = 1; cand = i; } }
+      }
+      if (cand !== piv[piv.length - 1]) piv.push(cand);
+      if (piv[piv.length - 1] !== sm.length - 1) piv.push(sm.length - 1);
+      const out = [];
+      for (let i = 1; i < piv.length; i++) out.push([Math.round(sm[piv[i - 1]][0] / 100), Math.round(sm[piv[i]][0] / 100), Math.round(sm[piv[i]][1] - sm[piv[i - 1]][1])]);
+      return out.filter(x => x[1] > x[0]);
+    }
+    function routeFromGpx(text, name = '') {
+      const doc = xmlDoc(text);
+      let raw = xmlKids(doc, 'trkpt');
+      if (raw.length < 2) raw = xmlKids(doc, 'rtept');
+      const pts = raw.map(q => ({ lat: Number(q.getAttribute('lat')), lon: Number(q.getAttribute('lon')), alt: xmlText(q, 'ele') != null ? Number(xmlText(q, 'ele')) : NaN }))
+        .filter(q => Number.isFinite(q.lat) && Number.isFinite(q.lon));
+      if (pts.length < 2) throw new Error('empty');
+      if (!pts.some(q => Number.isFinite(q.alt))) throw new Error('noele');
+      let d = 0, last = pts.find(q => Number.isFinite(q.alt)).alt;
+      pts.forEach((q, i) => { if (i) d += haversine(pts[i - 1], q); q.d = d; if (Number.isFinite(q.alt)) last = q.alt; else q.alt = last; });
+      if (d < 500) throw new Error('short');
+      const N = Math.min(300, Math.max(40, Math.round(d / 100))), step = d / (N - 1), res = [];
+      let j = 0;
+      for (let k = 0; k < N; k++) {
+        const x = k * step;
+        while (j < pts.length - 2 && pts[j + 1].d < x) j++;
+        const a = pts[j], b = pts[j + 1], t = b.d > a.d ? clamp((x - a.d) / (b.d - a.d), 0, 1) : 0;
+        res.push([x, a.alt + (b.alt - a.alt) * t]);
+      }
+      const sm = res.map((q, i) => [q[0], avgN(res.slice(Math.max(0, i - 2), i + 3).map(z => z[1]))]);
+      let up = 0, dn = 0, ref = sm[0][1];
+      sm.forEach(q => { const dd = q[1] - ref; if (dd >= 2) { up += dd; ref = q[1]; } else if (dd <= -2) { dn -= dd; ref = q[1]; } });
+      let thr = Math.max(40, up * 0.04), cl = zigzag(sm, thr);
+      for (let it = 0; it < 10 && cl.length > 12; it++) { thr *= 1.4; cl = zigzag(sm, thr); }
+      return normalizeProf({ km: d / 1000, up, dn, pts: sm.map(q => [q[0] / 100, q[1]]), cl, name });
+    }
+    function profSvg(pr) {
+      const W = 320, H = 110, L = 30, R = 6, Tp = 8, B = 18, km = pr.pts[pr.pts.length - 1][0] || 1;
+      const lo = Math.min(...pr.pts.map(q => q[1])), hi = Math.max(...pr.pts.map(q => q[1])), span = Math.max(50, hi - lo);
+      const X = d => L + d / km * (W - L - R), Y = e => Tp + (1 - (e - lo) / span) * (H - Tp - B);
+      const line = pr.pts.map((q, i) => `${i ? 'L' : 'M'}${X(q[0]).toFixed(1)} ${Y(q[1]).toFixed(1)}`).join(' ');
+      const thr = 0.5 * Math.max(40, pr.up * 0.04);
+      const shade = pr.cl.filter(c => c[2] >= thr).map(c => `<rect class="pc" x="${X(c[0]).toFixed(1)}" y="${Tp}" width="${Math.max(1, X(c[1]) - X(c[0])).toFixed(1)}" height="${H - Tp - B}"><title>Km ${(c[0] / 10).toLocaleString('es-ES')}–${(c[1] / 10).toLocaleString('es-ES')}: +${c[2]} m</title></rect>`).join('');
+      return `<figure class="echart prof"><figcaption>Perfil del recorrido · ${pr.km.toLocaleString('es-ES')} km · +${pr.up.toLocaleString('es-ES')} / −${pr.dn.toLocaleString('es-ES')} m <span class="muted">(subidas sombreadas)</span></figcaption>
+        <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Perfil de altitud del recorrido">${shade}
+          <path class="pa" d="${line} L${X(km).toFixed(1)} ${H - B} L${L} ${H - B} Z"/><path class="pl" d="${line}"/>
+          <text class="et" x="${L - 3}" y="${Y(hi) + 3}" text-anchor="end">${Math.round(hi)}</text><text class="et" x="${L - 3}" y="${Y(lo) + 3}" text-anchor="end">${Math.round(lo)}</text>
+          <text class="et" x="${L}" y="${H - 4}">0</text><text class="et" x="${W - R}" y="${H - 4}" text-anchor="end">${pr.km.toLocaleString('es-ES')} km</text>
+        </svg></figure>`;
+    }
+    // Tramos a partir del perfil: subidas, bajadas y llanos con su zona, tope y paso estimado.
+    function profSegments(pr, est) {
+      const p = D.profile, b = hrBounds(), talk = p.zoneMethod === 'talk', ultra = est.kind === 'ultra';
+      const top = n => (talk ? `hasta «${ZONES[`Z${n}`].say}»` : `tope ${b[n - 1] - 1} ppm`);
+      const f = x => (Math.round(x) / 10).toLocaleString('es-ES'), thr = 0.5 * Math.max(40, pr.up * 0.04);
+      const ek = c => (c[1] - c[0]) / 10 + Math.max(0, c[2]) / 100, tot = pr.cl.reduce((a, c) => a + ek(c), 0) || 1;
+      let acc = 0;
+      const out = pr.cl.map((c, i) => {
+        acc += ek(c);
+        const pas = est.t ? ` · paso ≈${est.t * acc / tot >= 3600 ? fmtHm(est.t * acc / tot) : `${Math.round(est.t * acc / tot / 60)}′`}` : '';
+        const grade = Math.round(Math.abs(c[2]) / ((c[1] - c[0]) * 100) * 100), lastOne = i === pr.cl.length - 1, early = acc / tot < 0.3;
+        if (c[2] >= thr) return grade >= 12
+          ? { name: `Km ${f(c[0])}–${f(c[1])} · subida +${c[2]} m (${grade} %)${pas}`, z: ultra || early ? '{Z2}' : '{Z2}–{Z3}', cap: top(ultra || early ? 2 : 3), text: `Marcha potente${grade >= 18 ? ' con bastones si los llevas, manos en los muslos en lo más duro' : ''}. Come algo al empezar la subida.${lastOne ? ' Última subida: si vas entero, aprieta.' : ''}` }
+          : { name: `Km ${f(c[0])}–${f(c[1])} · subida +${c[2]} m (${grade} %)${pas}`, z: ultra || early ? '{Z2}' : '{Z3}', cap: top(ultra || early ? 2 : 4), text: `Corre con paso corto; si pasas del tope, camina sin dudarlo.${lastOne ? ' Última subida: si vas entero, aprieta.' : ''}` };
+        if (c[2] <= -thr) return { name: `Km ${f(c[0])}–${f(c[1])} · bajada ${c[2]} m (${grade} %)${pas}`, z: '{Z1}–{Z2}', cap: 'técnica', text: `Pasos cortos, cadencia alta y mirada 3–4 m por delante; no frenes con el talón, aquí se cargan las piernas${grade >= 15 ? ' (bajada fuerte: más prudente aún)' : ''}. Bebe al llegar abajo.` };
+        return { name: `Km ${f(c[0])}–${f(c[1])} · llano / rompepiernas${pas}`, z: '{Z2}', cap: top(ultra ? 2 : 3), text: `Ritmo cómodo y regular; aprovecha para comer y beber.${lastOne ? ' Final: si vas entero, sube el ritmo.' : ''}` };
+      });
+      return out.length ? out : raceSegments(est);
     }

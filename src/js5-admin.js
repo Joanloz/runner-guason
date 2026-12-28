@@ -90,7 +90,7 @@
           <div class="stat"><b class="num">${u.sessions}</b><span>sesiones abiertas</span></div>
           <div class="stat"><b class="num">${u.fails_30d}</b><span>accesos fallidos (30 d)</span></div>
         </div>
-        <p class="tiny muted" style="margin:0">Alta ${esc(fmtDate(dkey(new Date(u.created_at))))}${u.invited_by ? ` · invitado por ${esc(u.invited_by)}` : ''}${s.goal ? ` · ${esc(s.goal)}` : ''}${u.data_updated_at ? ` · datos guardados ${esc(ago(u.data_updated_at))}` : ''}</p>
+        <p class="tiny muted" style="margin:0">Alta ${esc(fmtDate(dkey(new Date(u.created_at))))}${u.invited_by ? ` · invitado por ${esc(u.invited_by)}` : ''}${s.goal ? ` · ${esc(s.goal)}` : ''}${s.guide ? ` · guía por ${esc({ hr: 'FC', pace: 'ritmo', mixed: 'ritmo y FC' }[s.guide] || s.guide)}` : ''}${u.data_updated_at ? ` · datos guardados ${esc(ago(u.data_updated_at))}` : ''}</p>
         <p class="section-t">Cumplimiento por mes</p>
         ${months.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Mes</th><th>Fase</th><th class="r">Hechas</th><th class="r">Cumpl.</th><th class="r">Sens.</th></tr></thead><tbody>
           ${months.map(m => `<tr><td style="white-space:nowrap">${esc(fmtMonthYear(m.key))}</td><td>${esc(PHASES[m.phase] ? PHASES[m.phase].name : '')}</td><td class="r">${m.done}/${m.due}</td>

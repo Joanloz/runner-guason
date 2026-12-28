@@ -170,5 +170,80 @@
     .brief-box[open] { padding-bottom: 12px; }
     #brief-races:empty { display: none; }
     .fp-w.b-transicion { --fpc: #94a3b8; } .fp-w.b-continuo { --fpc: var(--zn2); }
+
+    /* ---------- Formato 9: guía, asistente, técnica, gráficos, perfil y calor ---------- */
+    .rl-main { min-width: 0; flex: 1; display: grid; gap: 2px; }
+    .rl-main b, .rl-main span { white-space: normal; overflow-wrap: anywhere; }
+    .race-seq { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 8px 0 4px; }
+    .race-seq .chip { min-height: 32px; padding: 4px 12px; font-size: 13px; max-width: 100%; white-space: normal; text-align: left; }
+    .race-seq .chip.on { border-color: var(--brand); background: var(--brand-soft); color: var(--brand-2); }
+    .race-seq .rs-arr { color: var(--muted); font-weight: 800; }
+    .gbadge { display: inline-flex; align-items: center; gap: 5px; min-height: 30px; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface-3); color: var(--muted); font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
+    .gbadge b { color: var(--text); }
+    .gbadge .icon { width: 14px; height: 14px; color: var(--zn3); }
+    .sess-tools { display: flex; justify-content: flex-end; margin: 0 0 8px; }
+    .today-meta .gbadge { margin-left: 2px; }
+    .copy-today { display: inline-flex; align-items: center; gap: 6px; margin-top: 8px; }
+    .copy-today .icon { width: 15px; height: 15px; }
+    .howto { margin: 10px 0; padding: 10px 12px; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--line); }
+    .howto > b { display: flex; align-items: center; gap: 6px; font-size: 13px; }
+    .howto > b .icon { width: 15px; height: 15px; color: var(--brand-2); }
+    .howto ul { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 4px; font-size: 13.5px; color: #cbd5e1; }
+    .flat-btn { width: 100%; justify-content: center; }
+    .flat-btn[aria-pressed="true"] { border-color: var(--zn2); color: var(--zn2); }
+    .exercises li { flex-wrap: wrap; }
+    .tech-btn { padding: 2px 0; font-size: 12.5px; }
+    .tech-fig { display: block; width: 100%; max-width: 280px; margin: 0 auto 6px; background: var(--surface-2); border-radius: 14px; }
+    .tech-fig .tg { stroke: #475569; stroke-width: 1.5; }
+    .tech-fig .tl { stroke: #e2e8f0; stroke-width: 4; stroke-linecap: round; }
+    .tech-fig .tb { stroke: #64748b; stroke-width: 4; stroke-linecap: round; }
+    .tech-fig .th { fill: #e2e8f0; }
+    .tech-fig .tp { fill: #1e293b; stroke: #64748b; stroke-width: 1.5; }
+    .tech-fig .ta { stroke: var(--zn2); stroke-width: 2; stroke-dasharray: 4 3; }
+    .tech-fig .tah { fill: var(--zn2); }
+    .tech-steps { margin: 0 0 10px; padding-left: 20px; display: grid; gap: 4px; font-size: 14px; }
+    .tech-err { list-style: none; margin: 0 0 10px; padding: 0; display: grid; gap: 4px; font-size: 14px; }
+    .tech-err li { display: flex; gap: 6px; align-items: flex-start; }
+    .tech-err .icon { flex: none; width: 15px; height: 15px; color: var(--bad, #ef4444); margin-top: 2px; }
+    #tech-body .btn small { font-weight: 600; color: var(--muted); }
+    .chat-fab { position: fixed; right: 12px; bottom: calc(var(--tabbar-h) + var(--safe-b) + 12px); z-index: 25; display: inline-grid; place-items: center; width: 52px; height: 52px; padding: 0; border-radius: 999px; border: 1px solid rgba(14, 165, 233, .5); background: #0b2233; color: var(--brand-2); font: inherit; font-weight: 800; font-size: 14px; box-shadow: 0 8px 24px rgba(0, 0, 0, .45); }
+    .chat-fab .icon { width: 22px; height: 22px; }
+    .chat-fab span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+    @media (max-width: 719px) { main.app { padding-bottom: calc(var(--tabbar-h) + var(--safe-b) + 76px); } }
+    @media (min-width: 900px) { .chat-fab { bottom: 20px; } }
+    .chat-log { display: grid; gap: 8px; }
+    .msg { max-width: 88%; padding: 9px 12px; border-radius: 14px; font-size: 14px; line-height: 1.45; }
+    .msg.bot { background: var(--surface-2); border: 1px solid var(--line); justify-self: start; }
+    .msg.me { background: var(--brand-soft); border: 1px solid rgba(14, 165, 233, .35); justify-self: end; }
+    .msg .zp { margin: 2px 0; }
+    .chat-ul { margin: 4px 0 6px; padding-left: 18px; }
+    .chat-btns { margin-top: 8px; }
+    .chat-chips { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 8px; }
+    .chat-chips .chip { flex: none; min-height: 34px; padding: 4px 12px; font-size: 13px; }
+    .chat-form { display: flex; gap: 8px; }
+    .chat-form input { flex: 1; min-width: 0; }
+    .echarts { display: grid; gap: 10px; margin-top: 12px; }
+    .echart { margin: 0; padding: 10px; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--line); }
+    .echart figcaption { font-size: 12.5px; font-weight: 700; margin-bottom: 4px; }
+    .echart svg { display: block; width: 100%; height: auto; }
+    .echart .eg { stroke: #334155; stroke-width: 1; }
+    .echart .eg.dash { stroke-dasharray: 3 3; }
+    .echart .et { fill: #94a3b8; font-size: 9px; font-weight: 600; }
+    .echart .el { fill: none; stroke: var(--zn2); stroke-width: 2; stroke-linejoin: round; }
+    .echart .ept circle { fill: var(--zn2); stroke: var(--surface-2); stroke-width: 2; }
+    .echart .ept .hit { fill: transparent; stroke: none; }
+    .echart .ept:hover circle:first-child { r: 5.5; }
+    .echart .eb.ok { fill: var(--zn3); } .echart .eb.mid { fill: var(--zn4); } .echart .eb.bad { fill: var(--zn6); }
+    .echart.prof { margin: 10px 0 4px; }
+    .echart .pa { fill: rgba(34, 211, 238, .14); }
+    .echart .pl { fill: none; stroke: var(--zn2); stroke-width: 1.8; stroke-linejoin: round; }
+    .echart .pc { fill: rgba(249, 115, 22, .16); }
+    .note.heat .icon { color: var(--zn5); }
+    .fp-8020 { display: flex; gap: 6px; align-items: flex-start; }
+    .fp-8020 .icon { flex: none; width: 15px; height: 15px; margin-top: 2px; color: var(--zn3); }
+    .method { margin-top: 8px; border-top: 1px solid var(--line); padding-top: 8px; }
+    .method summary { cursor: pointer; font-weight: 800; font-size: 13px; display: flex; gap: 6px; align-items: center; }
+    .method summary .icon { width: 15px; height: 15px; }
+    .method ul { margin: 8px 0 0; padding-left: 18px; display: grid; gap: 8px; font-size: 13px; color: #cbd5e1; }
   </style>
 </head>

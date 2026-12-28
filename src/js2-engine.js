@@ -54,6 +54,16 @@
     };
     // Meses que el calendario tiene siempre previstos por delante, haya o no carreras.
     const PLAN_MONTHS = 12;
+    // Base metodológica: cada regla del motor cita de dónde sale.
+    const METHOD = {
+      physio:   { who: 'Wilmore, Costill y Kenney', title: 'Fisiología del ejercicio', what: 'Sistemas energéticos, lactato y recuperación: la adaptación ocurre al descansar, por eso cada carga va seguida de días suaves y cada 4 semanas hay descarga.' },
+      friel:    { who: 'Joe Friel', title: 'Periodización por fases', what: 'Base → Construcción (desarrollo) → Específico → Afinado → Transición, y sin carrera bloques de 3 semanas de carga + 1 de descarga.' },
+      seiler:   { who: 'Seiler · Fitzgerald (80/20)', title: 'Distribución polarizada', what: 'Alrededor del 80 % del tiempo en Recuperación y Resistencia aeróbica; la calidad es poca, concreta y de verdad.' },
+      daniels:  { who: 'Daniels · Pfitzinger', title: 'Ritmos y calidad', what: 'Cada sesión tiene un propósito (umbral, VO₂, económica) y los formatos rotan semana a semana para no repetir el mismo estímulo.' },
+      uphill:   { who: 'House, Johnston y Jornet (Uphill Athlete) · Koop', title: 'Montaña y durabilidad', what: 'El D+ es carga real (100 m ≈ 1 km), la deriva cardíaca mide la base aeróbica, las bajadas se entrenan y la especificidad crece al acercarse la carrera.' },
+      dicharry: { who: 'Jay Dicharry', title: 'Prevención y economía', what: 'Progresiones seguras (topes de la tirada larga y de la carga semanal), fuerza y excéntricos para tendones, y aviso si se juntan días duros.' }
+    };
+    const cite = k => ` (${METHOD[k].who})`;
     const LEVEL_LABEL = { alto: 'Perfil Alto', intermedio: 'Perfil Intermedio', base: 'Perfil Base' };
 
     // Semana tipo por módulo y días (0 = lunes). Nunca dos días seguidos de carga alta.
@@ -108,8 +118,11 @@
       onboarded: false, age: 38, height: 176, weight: 72, hrMax: null, days: 4, zoneMethod: 'hr',
       prs: { k1: '', k5: '', k10: '', k21: '', k42: '' },
       module: 'trail', category: 'gran_ultra', dist: 105, elev: 5800, roadDist: '10k', oposType: 'cnp',
-      raceName: '', raceDate: '', layout: null, lthr: null, ltPace: null, hrZ: null, paceZ: null, updatedAt: 0
+      raceName: '', raceDate: '', layout: null, lthr: null, ltPace: null, hrZ: null, paceZ: null, guide: null, updatedAt: 0
     };
+    // Guía de las sesiones: FC, ritmo o las dos (null = según el módulo).
+    const GUIDES = { hr: 'FC', pace: 'Ritmo', mixed: 'Mixto' };
+    const guideOf = (p = D.profile) => p.guide || (p.module === 'road' ? 'mixed' : 'hr');
     // Zonas propias de FC: pulsación a la que empieza cada zona de la 2 a la 6 (5 valores crecientes).
     function validHrZ(z) {
       if (!Array.isArray(z) || z.length !== 5) return null;
@@ -142,7 +155,15 @@
       if (!x || typeof x !== 'object' || !isDateKey(x.date)) return null;
       const n = (v, a, b) => (v !== null && v !== '' && Number.isFinite(Number(v)) && Number(v) >= a && Number(v) <= b ? Math.round(Number(v) * 10) / 10 : null);
       return { id: String(x.id || newId()).slice(0, 40), name: typeof x.name === 'string' ? x.name.slice(0, 60) : '', date: x.date,
-        dist: n(x.dist, 1, 250), elev: n(x.elev, 0, 11000), legDone: Boolean(x.legDone) };
+        dist: n(x.dist, 1, 250), elev: n(x.elev, 0, 11000), legDone: Boolean(x.legDone), prof: normalizeProf(x.prof) };
+    }
+    // Perfil del recorrido (de un GPX): puntos [km×10, altitud], subidas y bajadas.
+    function normalizeProf(o) {
+      if (!o || typeof o !== 'object' || !Array.isArray(o.pts) || o.pts.length < 2 || o.pts.length > 400) return null;
+      const pts = o.pts.filter(q => Array.isArray(q) && q.length === 2 && q.every(Number.isFinite)).map(q => [Math.round(q[0]), Math.round(q[1])]);
+      if (pts.length < 2) return null;
+      const cl = (Array.isArray(o.cl) ? o.cl : []).filter(q => Array.isArray(q) && q.length === 3 && q.every(Number.isFinite)).slice(0, 40).map(q => q.map(Math.round));
+      return { km: Math.round(Number(o.km) * 10) / 10 || pts[pts.length - 1][0] / 10, up: Math.round(Number(o.up)) || 0, dn: Math.round(Number(o.dn)) || 0, pts, cl, name: typeof o.name === 'string' ? o.name.slice(0, 60) : '' };
     }
     function normalizeLeg(x) {
       if (!x || typeof x !== 'object' || !isDateKey(x.from || '') || !isDateKey(x.to || '')) return null;
@@ -174,7 +195,7 @@
         raceName: typeof p.raceName === 'string' ? p.raceName.slice(0, 60) : '',
         raceDate: isDateKey(p.raceDate) ? p.raceDate : '',
         layout: null, lthr: p.lthr ? num(p.lthr, 100, 220, null) : null, ltPace: p.ltPace ? num(p.ltPace, 120, 900, null) : null,
-        hrZ: validHrZ(p.hrZ) || hrZFromOld(p.hrCustom), paceZ: validPaceZ(p.paceZ),
+        hrZ: validHrZ(p.hrZ) || hrZFromOld(p.hrCustom), paceZ: validPaceZ(p.paceZ), guide: GUIDES[p.guide] ? p.guide : null,
         updatedAt: Number(p.updatedAt) || 0
       };
       out.layout = validLayout(p.layout, out.module);
@@ -196,7 +217,7 @@
         act: typeof s.act === 'string' ? s.act.slice(0, 40) : null, doneBy: s.doneBy === 'act' ? 'act' : null,
         dplus: Number(s.dplus) > 0 ? Math.round(Number(s.dplus)) : 0, capped: Boolean(s.capped),
         pw: Number(s.pw) > 0 ? Math.round(Number(s.pw)) : 0, pwN: Number(s.pwN) > 0 ? Math.round(Number(s.pwN)) : 0, blk: MACRO[s.blk] ? s.blk : '',
-        log: normalizeLog(s.log), mt: Number(s.mt) || 0
+        log: normalizeLog(s.log), flat: Boolean(s.flat), mt: Number(s.mt) || 0
       };
     }
     // Datos opcionales anotados a mano al hacer la sesión: tiempo, km, FC media, D+ y calor.
@@ -268,7 +289,7 @@
         .map(x => ({ id: String(x.id || newId()).slice(0, 40), planId: typeof x.planId === 'string' ? x.planId : null, name: String(x.name || '').slice(0, 60),
           from: x.from, to: x.to, reason: x.reason === 'replaced' ? 'replaced' : 'finished', done: Number(x.done) || 0, due: Number(x.due) || 0,
           compliance: x.compliance == null ? null : Number(x.compliance), pausedDays: Number(x.pausedDays) || 0 })).slice(-100);
-      d.sleep = raw.sleep && typeof raw.sleep === 'object' ? { date: raw.sleep.date || null, bad: Boolean(raw.sleep.bad) } : d.sleep;
+      d.sleep = raw.sleep && typeof raw.sleep === 'object' ? { date: raw.sleep.date || null, bad: Boolean(raw.sleep.bad), ...(raw.sleep.why === 'tired' ? { why: 'tired' } : {}) } : d.sleep;
       d.warned = raw.warned && typeof raw.warned === 'object' ? raw.warned : {};
       d.seen = raw.seen && typeof raw.seen === 'object' ? raw.seen : {};
       d.updatedAt = Number(raw.updatedAt) || 0;
@@ -319,11 +340,20 @@
       return t.length ? Math.min(...t) / 10 : null;
     }
     // Ritmo umbral (s/km): el introducido o ≈ 4 % más lento que el ritmo de 10K equivalente.
-    function ltPaceOf(p = D.profile) {
-      if (p.ltPace) return p.ltPace;
+    // Sin dato propio se estima con prudencia: +5 % sobre el 10K equivalente, +2 % más si la marca
+    // es antigua y +2 % si solo hay marcas cortas (1–5 km, que exageran la resistencia). Queda como provisional.
+    function ltPaceInfo(p = D.profile) {
+      if (p.ltPace) return { sec: p.ltPace, src: 'own', provisional: false, why: [] };
       const t = pace10k(p);
-      return t ? Math.round(t * 1.04) : null;
+      if (!t) return { sec: null, src: null, provisional: true, why: [] };
+      let k = 1.05;
+      const why = [];
+      const dated = (typeof D !== 'undefined' && D && D.marks) ? D.marks.map(m => m.date).sort().pop() : null;
+      if (!dated || dated < addDays(todayKey(), -365)) { k += 0.02; why.push('marca de hace más de un año'); }
+      if (!['k10', 'k21', 'k42'].some(x => parseTimeToSec(p.prs[x]) > 0)) { k += 0.02; why.push('solo marcas cortas'); }
+      return { sec: Math.round(t * k), src: 'est', provisional: true, why };
     }
+    const ltPaceOf = (p = D.profile) => ltPaceInfo(p).sec;
     function paceBoundsStd(p = D.profile) {
       const t = ltPaceOf(p);
       return t ? PACE_LT.map((x, i) => (i === 3 ? t - 1 : i === 4 ? Math.floor(t / x) : Math.round(t / x))) : null;
@@ -355,8 +385,11 @@
     }
     function zonePill(z) {
       const info = ZONES[z], p = D.profile;
-      const hr = hrZones()[z] + ' ppm', pz = p.module === 'road' && zonePaces() ? ` · ${zonePaces()[z]}/km` : '';
-      const detail = p.zoneMethod === 'hr' ? hr + pz : p.zoneMethod === 'talk' ? `${info.say} · RPE ${info.rpe}` : `${info.say} · ≈${hr}`;
+      const g = guideOf(p), zp = zonePaces(), hr = hrZones()[z] + ' ppm', pace = zp ? `${zp[z]}/km` : '';
+      const pz = g === 'mixed' && pace ? ` · ${pace}` : '';
+      const detail = p.zoneMethod === 'talk' ? `${info.say} · RPE ${info.rpe}`
+        : g === 'pace' && pace ? `${pace}${p.module === 'trail' ? ' · en subida, RPE ' + info.rpe : ''}`
+        : p.zoneMethod === 'hr' ? hr + pz : `${info.say} · ≈${hr}${pz}`;
       return `<span class="zp zc${info.n}">${esc(info.short)}<small>${esc(detail)}</small></span>`;
     }
     // Textos del plan: {Zn} es una pastilla de zona; «Z2» suelto se escribe con su nombre.
@@ -378,7 +411,7 @@
 
     /* ================= Sesiones ================= */
     const hm = min => (min >= 60 ? `${Math.floor(min / 60)}h${min % 60 ? ' ' + pad(min % 60) + '′' : ''}` : `${min}′`);
-    function ctxFor(p, f = 1, w = 1, reload = false, cap = null) {
+    function ctxFor(p, f = 1, w = 1, reload = false, cap = null, x = {}) {
       const lv = levelKey(computeLevelIndex(p));
       const cat = CATS[p.category];
       const bmi = p.weight / Math.pow(p.height / 100, 2);
@@ -391,7 +424,7 @@
           : 'Perfil corredor: intenta mantener la carrera en los repechos cortos.',
         impact: (bmi >= 27 || p.weight >= 85) ? 'Ajuste por peso: prioriza superficie blanda y baja con control.'
           : 'Controla el impacto y mantén una cadencia estable.',
-        pace: pace10k(p)
+        pace: pace10k(p), v: x.v || 0, blk: x.blk || '', deload: Boolean(x.deload)
       };
     }
     const lvPick = (c, alto, inter, base) => ({ alto, intermedio: inter, base }[c.lv]);
@@ -402,12 +435,29 @@
       switch (type) {
         case 'hills': {
           const n = clamp(Math.round(lvPick(c, 12, 10, 8) * q), 5, 16);
+          // Daniels/Uphill Athlete: el estímulo rota (cuesta media, larga y corta) para no repetir lo mismo cada semana.
+          if (c.v === 1) { const k = clamp(Math.round(n / 2), 3, 8);
+            return { type, kind: 'hard', load: 'high', icon: 'bolt', label: 'Calidad', title: `${k}×3′ cuestas largas`, durMin: 25 + k * 6,
+              steps: [['Calentamiento', "15′ en {Z2}"], ['Bloque principal', `${k}×3′ subiendo en {Z4}–{Z5}, cadencia corta y tronco alto`, true], ['Recuperación', "3′ bajando al trote en {Z1}, con técnica de bajada"], ['Vuelta a la calma', "10′ en {Z1}"]],
+              note: c.impact }; }
+          if (c.v === 2) { const k = clamp(Math.round(n * 1.2), 6, 16);
+            return { type, kind: 'hard', load: 'high', icon: 'bolt', label: 'Calidad', title: `${k}×30″ cuestas cortas`, durMin: 25 + k * 2,
+              steps: [['Calentamiento', "15′ en {Z2}"], ['Bloque principal', `${k}×30″ muy rápidas en {Z6} con buena técnica`, true], ['Recuperación', "1′30″ bajando andando en {Z1}"], ['Vuelta a la calma', "10′ en {Z1}"]],
+              note: 'Potencia y economía: cada repetición explosiva pero relajada; si pierdes técnica, termina.' }; }
           return { type, kind: 'hard', load: 'high', icon: 'bolt', label: 'Calidad', title: `${n}×1′ cuestas`, durMin: 25 + n * 3,
             steps: [['Calentamiento', "15′ en {Z2}"], ['Bloque principal', `${n}×1′ subida progresiva en {Z5}–{Z6}`, true], ['Recuperación', "2′ bajando al trote en {Z1}"], ['Vuelta a la calma', "10′ en {Z1}"]],
             note: c.impact };
         }
         case 'threshold': {
           const n = clamp(Math.round(lvPick(c, 6, 5, 4) * q), 3, 8);
+          if (c.v === 1) { const k = clamp(Math.round(n / 2), 2, 4);
+            return { type, kind: 'hard', load: 'high', icon: 'bolt', label: 'Calidad', title: `${k}×8′ umbral`, durMin: 25 + k * 10,
+              steps: [['Calentamiento', "15′ en {Z2}"], ['Bloque principal', `${k}×8′ en {Z4}`, true], ['Recuperación', "2′ entre bloques en {Z1}"], ['Vuelta a la calma', "10′ en {Z1}"]],
+              note: 'Bloques de umbral «cómodamente duros»: el último igual que el primero.' + cite('daniels') }; }
+          if (c.v === 2) { const k = clamp(round5(n * 4 * 0.75), 12, 30);
+            return { type, kind: 'hard', load: 'high', icon: 'bolt', label: 'Calidad', title: `${k}′ continuos de umbral`, durMin: 25 + k,
+              steps: [['Calentamiento', "15′ en {Z2}"], ['Bloque principal', `${k}′ continuos en {Z3}–{Z4}, sin pasar del inicio de R. anaeróbica`, true], ['Vuelta a la calma', "10′ en {Z1}"]],
+              note: 'Tempo continuo: ritmo sostenido, respiración controlada.' + cite('daniels') }; }
           return { type, kind: 'hard', load: 'high', icon: 'bolt', label: 'Calidad', title: `${n}×4′ umbral`, durMin: 25 + n * 6,
             steps: [['Calentamiento', "15′ en {Z2}"], ['Bloque principal', `${n}×4′ en {Z4}`, true], ['Recuperación', "2′ entre series en {Z1}"], ['Vuelta a la calma', "10′ en {Z1}"]],
             note: 'Controla el último minuto de cada bloque para no fundirte.' };
@@ -415,9 +465,10 @@
         case 'intervals': {
           const short = p.roadDist === '5k' || p.roadDist === '10k';
           const n = clamp(Math.round(lvPick(c, 7, 6, 5) * q), 4, 10);
-          const rep = short ? '800 m' : '1000 m';
-          return { type, kind: 'hard', load: 'high', icon: 'bolt', label: 'Calidad', title: `${n}×${rep}`, durMin: 25 + n * 6,
-            steps: [['Calentamiento', "15′ en {Z2} + 4 rectas progresivas"], ['Bloque principal', `${n}×${rep} en ${short ? '{Z4}–{Z5}' : '{Z4}'}${paceHint(c, short ? 0.96 : 1.0)}`, true],
+          const rep = c.v === 1 ? (short ? '400 m' : '1200 m') : c.v === 2 ? (short ? '600 m' : '2000 m') : short ? '800 m' : '1000 m';
+          const nn = c.v === 1 ? (short ? clamp(Math.round(n * 1.6), 6, 14) : clamp(Math.round(n * 0.8), 3, 8)) : c.v === 2 ? (short ? clamp(Math.round(n * 1.2), 5, 12) : clamp(Math.round(n / 2), 2, 5)) : n;
+          return { type, kind: 'hard', load: 'high', icon: 'bolt', label: 'Calidad', title: `${nn}×${rep}`, durMin: 25 + Math.round(nn * (rep === '400 m' ? 3.5 : rep === '2000 m' ? 11 : rep === '1200 m' ? 7 : rep === '600 m' ? 4.5 : 6)),
+            steps: [['Calentamiento', "15′ en {Z2} + 4 rectas progresivas"], ['Bloque principal', `${nn}×${rep} en ${rep === '400 m' ? '{Z5}' : rep === '2000 m' ? '{Z3}–{Z4}' : short ? '{Z4}–{Z5}' : '{Z4}'}${paceHint(c, rep === '400 m' ? 0.92 : rep === '2000 m' ? 1.03 : short ? 0.96 : 1.0)}`, true],
               ['Recuperación', "2′ al trote en {Z1}"], ['Vuelta a la calma', "10′ en {Z1}"]],
             note: 'Todas las series al mismo ritmo: la última igual que la primera.' };
         }
@@ -447,13 +498,18 @@
           }
           if (p.module === 'opos') return makeSession('fondo', c);
           let min = clamp(round5(c.cat.longMin * q), 60, 390);
-          let dplus = clamp(Math.round((c.longDplus * q) / 50) * 50, 150, 2800);
+          // Uphill Athlete: en trail largo la descarga recorta tiempo pero conserva casi todo el D+ específico.
+          const keepD = c.deload && (p.dist >= 42 || p.elev >= 2000) ? 0.92 / 0.82 : 1;
+          let dplus = clamp(Math.round((c.longDplus * q * keepD) / 50) * 50, 150, 2800);
           let capped = false;
           if (c.cap && min > c.cap.longMin) { min = Math.max(60, c.cap.longMin); capped = true; }
           if (c.cap && dplus > c.cap.dplus) { dplus = Math.max(150, c.cap.dplus); capped = true; }
           return { type, kind: 'long', load: 'high', icon: 'mountain', label: 'Tirada larga', title: 'Tirada larga de montaña', durMin: min,
             steps: [['Calentamiento', "15′ en {Z1}"], ['Bloque principal', c.reload ? `${hm(min - 15)} solo en {Z1}–{Z2}` : `${hm(min - 15)} en {Z2} con repechos en {Z3}`, true],
-              ['Desnivel objetivo', `≈ ${dplus} m D+`], ['Avituallamiento', "Cada 35–45′: líquidos e hidratos"]],
+              ['Desnivel objetivo', `≈ ${dplus} m D+`],
+              ...(!c.reload && (c.blk === 'especifico' || c.blk === 'desarrollo') ? [['Bajadas', 'Baja con pasos cortos y cadencia alta, sin frenar con el talón: son carga excéntrica, controla las largas']] : []),
+              ...(!c.reload && c.blk === 'especifico' && min >= 120 ? [['Durabilidad', 'Si vas entero, la última subida en {Z3}: así se entrena llegar fuerte con fatiga']] : []),
+              ['Avituallamiento', "Cada 35–45′: líquidos e hidratos"]],
             note: (c.reload ? 'Mes de reenganche: tiempo en pie, sin apretar en las subidas.' : c.vertical) + (capped ? ' ' + capNote(c.cap) : ''), dplus, capped };
         }
         case 'recovery': {
@@ -476,9 +532,10 @@
         }
         case 'series': {
           const n = clamp(Math.round(lvPick(c, 8, 6, 6) * q), 4, 10);
-          const rep = c.lv === 'base' ? '300 m' : '400 m';
-          return { type, kind: 'hard', load: 'high', icon: 'bolt', label: 'Calidad', title: `${n}×${rep} (prueba de 1000 m)`, durMin: 25 + n * 3,
-            steps: [['Calentamiento', "15′ en {Z2} + movilidad y 3 rectas"], ['Bloque principal', `${n}×${rep} en {Z6} a ritmo de tu objetivo de 1000 m`, true],
+          const rep = c.v === 1 ? '600 m' : c.v === 2 ? '200 m' : c.lv === 'base' ? '300 m' : '400 m';
+          const ns = rep === '600 m' ? clamp(Math.round(n / 2), 3, 5) : rep === '200 m' ? clamp(n + 4, 8, 14) : n;
+          return { type, kind: 'hard', load: 'high', icon: 'bolt', label: 'Calidad', title: `${ns}×${rep} (prueba de 1000 m)`, durMin: 25 + ns * 3,
+            steps: [['Calentamiento', "15′ en {Z2} + movilidad y 3 rectas"], ['Bloque principal', `${ns}×${rep} en ${rep === '600 m' ? '{Z5}' : '{Z6}'} a ritmo de tu objetivo de 1000 m${rep === '600 m' ? ' o 1–2″/200 m más lento' : ''}`, true],
               ['Recuperación', "1′30″ andando o al trote en {Z1}"], ['Vuelta a la calma', "10′ en {Z1}"]],
             note: 'Apunta el tiempo de cada serie: deben salir parejas.' };
         }
@@ -555,16 +612,23 @@
         c.p.module === 'trail' && c.p.dist >= 42 ? 'Durante: 60–90 g de hidratos por hora y 400–800 ml de líquido con sales.' : 'Durante (si pasa de 60′): 30–60 g de hidratos por hora y agua a sorbos.'
       ];
       if (s.kind === 'long' || s.type === 'fondo' && s.durMin >= 60 || s.durMin >= 80) {
-        const during = c.p.module === 'trail' && c.p.dist >= 42 ? '60–90 g' : '30–60 g';
         return [
           `≈1 h antes (≈${clamp(Math.round(kg), 50, 80)} g de hidratos): tostada grande de pan blanco con miel o mermelada + medio plátano + 400 ml de agua. Ensaya aquí tu desayuno de carrera.`,
-          `Durante: a partir de los 60′, ${during} de hidratos por hora (gel, dátiles, membrillo) y bebe a sorbos; con calor, añade sales.`
+          duringFuel(s, c)
         ];
       }
       if (QUALITY.has(s.type) || s.type === 'steptest') return [
-        `≈1 h antes (≈${clamp(Math.round(kg * 0.5), 30, 45)} g de hidratos): 1 plátano maduro, o 2 biscotes con mermelada, o un yogur con miel. Poca grasa y poca fibra, y 300 ml de agua.`
+        `≈1 h antes (≈${clamp(Math.round(kg * 0.5), 30, 45)} g de hidratos): 1 plátano maduro, o 2 biscotes con mermelada, o un yogur con miel. Poca grasa y poca fibra, y 300 ml de agua. ${duringFuel(s, c)}`
       ];
       return null;
+    }
+    // Avituallamiento escalonado por duración e intensidad.
+    function duringFuel(s, c) {
+      const min = s.durMin || 0, hard = QUALITY.has(s.type), trailHard = c.p.module === 'trail' && (s.dplus || 0) >= 800;
+      if (min < 60 && !trailHard) return 'Durante: agua (y sales si hace calor); con menos de 60′ no hacen falta geles.';
+      if (min <= 90 && !trailHard) return `Durante: agua con electrolitos a sorbos; un gel solo si es calidad dura${hard ? ' (hoy sí puede venir bien)' : ''} o vas justo de energía.`;
+      const g = c.p.module === 'trail' && c.p.dist >= 42 ? '60–90 g' : '30–60 g';
+      return `Durante: ${g} de hidratos por hora repartidos cada 30–45′ (1 gel, dátiles o membrillo cada toma) y 300–600 mg de sodio por hora; bebe a sorbos, más con calor.`;
     }
 
     /* ================= Mes congelado ================= */
@@ -651,7 +715,8 @@
       if (!cap) return null;
       const wk = Math.max(0, Math.floor(diffDays(T, k) / 7));
       if (!wk) return cap;
-      return { ...cap, longMin: round5(cap.longMin * Math.pow(1.08, wk)), dplus: Math.round(cap.dplus * Math.pow(1.1, wk) / 50) * 50, projected: true };
+      const [gt, gd] = cap.strict ? [1.05, 1.06] : [1.08, 1.1];
+      return { ...cap, longMin: round5(cap.longMin * Math.pow(gt, wk)), dplus: Math.round(cap.dplus * Math.pow(gd, wk) / 50) * 50, projected: true };
     }
     const adjFactor = adj => 1 + 0.06 * clamp(adj || 0, -3, 0);
 
@@ -676,9 +741,11 @@
         // Simulacro de oposición en la 3.ª semana de los meses normales.
         if (p.module === 'opos' && type === 'speed' && wi === 2 && weeks >= 4 && ['build', 'consolidate', 'plan'].includes(phase)) type = 'mock';
         const cap = projectCap(cap0, k, T);
-        const c = mw ? ctxFor(pk, mw.load * adjFactor(adj) * (reload ? 0.75 : 1) * taperMult(k, pk), mw.deload ? 0.82 : 1, reload, cap)
-          : ctxFor(pk, f * taperMult(k, pk), weekMult(wi, phase), reload, cap);
+        const vx = { v: (mw ? mw.j : wi) % 3, blk: mw ? mw.phase : '', deload: Boolean(mw ? mw.deload : weekMult(wi, phase) < 0.9) };
+        const c = mw ? ctxFor(pk, mw.load * adjFactor(adj) * (reload ? 0.75 : 1) * taperMult(k, pk), mw.deload ? 0.82 : 1, reload, cap, vx)
+          : ctxFor(pk, f * taperMult(k, pk), weekMult(wi, phase), reload, cap, vx);
         const s = makeSession(type, c);
+        if (vx.deload && s.kind !== 'strength' && s.type !== 'race') s.note = (s.note ? s.note + ' ' : '') + deloadNote(s, pk);
         s.dur = s.type === 'race' ? '' : s.kind === 'strength' ? `${s.durMin}′` : `≈ ${hm(s.durMin)}`;
         s.fuel = fuelFor(s, c);
         out.push({ id: newId(), date: k, orig: k, week: wi, ...s, pw: mw ? mw.j + 1 : 0, pwN: mw ? mw.n : 0, blk: mw ? mw.phase : '',
@@ -715,12 +782,18 @@
     }
 
     // Rehace solo lo pendiente desde mañana, con la misma fase y nivel.
+    // Si una tirada se pasó a llano y se rehace el plan, la nueva del mismo día sigue en llano.
+    function keepFlat(oldList, fresh) {
+      const flats = new Set(oldList.filter(s => s.flat).map(s => s.date));
+      fresh.forEach(s => { if (flats.has(s.date) && s.kind === 'long') s.flat = true; });
+    }
     function redoFromTomorrow(mk) {
       const m = D.months[mk];
       if (!m) return 0;
       const from = addDays(todayKey(), 1);
       const fresh = generateSessions(mk, D.profile, m.phase, m.step, from > `${mk}-01` ? from : `${mk}-01`, m.adj);
       const keep = m.sessions.filter(s => s.date < from || s.done);
+      keepFlat(m.sessions.filter(s => !keep.includes(s)), fresh);
       m.sessions.forEach(s => { if (!keep.includes(s)) D.deleted[s.id] = Date.now(); });
       const taken = new Set(keep.map(s => s.date));
       m.sessions = [...keep, ...fresh.filter(s => !taken.has(s.date))].sort((a, b) => a.date.localeCompare(b.date));
@@ -744,8 +817,19 @@
         compliance: due.length ? Math.min(1, done.length / due.length) : null,
         feels: feels.length, avgFeel: feels.length ? feels.reduce((a, s) => a + s.feel, 0) / feels.length : null,
         neg, negShare: feels.length ? neg / feels.length : 0, negStreak: maxStreak,
-        missed: due.filter(s => !s.done && s.date < upTo).length
+        missed: due.filter(s => !s.done && s.date < upTo).length,
+        keyDue: due.filter(s => s.kind === 'hard' || s.kind === 'long').length,
+        keyMissed: due.filter(s => (s.kind === 'hard' || s.kind === 'long') && !s.done && s.date < upTo).length,
+        longMissed: due.filter(s => s.kind === 'long' && !s.done && s.date < upTo).length,
+        tailNeg: (() => { let n = 0; for (let i = feels.length - 1; i >= 0 && feels[i].feel <= 2; i--) n++; return n; })()
       };
+    }
+    // Nota de las semanas de descarga según el módulo (Friel; frescura neuromuscular en las pruebas cortas).
+    function deloadNote(s, p) {
+      if (p.module === 'opos' || (p.module === 'road' && ['5k', '10k'].includes(p.roadDist)))
+        return s.kind === 'hard' ? 'Semana de descarga: menos repeticiones a la misma calidad, para llegar fresco de piernas.' : 'Semana de descarga: menos volumen, mantén la chispa.';
+      if (p.module === 'trail' && (p.dist >= 42 || p.elev >= 2000) && s.kind === 'long') return 'Semana de descarga: menos tiempo pero casi el mismo desnivel, para no perder lo específico de montaña.';
+      return 'Semana de descarga: asimila lo entrenado.';
     }
     const feelWord = v => (v == null ? '—' : FEEL[clamp(Math.round(v), 1, 5)]);
     const dec1 = v => v.toLocaleString('es-ES', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
@@ -767,9 +851,19 @@
         r.push('Nunca se compensa lo perdido: mes de reenganche con un 25 % menos de volumen, sesiones más cortas, más base en Recuperación y Resistencia aeróbica y técnica en lugar de series.');
         return { decision: 'reload', reasons: r };
       }
-      if (c >= 0.78 && st.negShare <= 0.25) {
-        r.push('Buen cumplimiento sin exceso de malas sensaciones: subimos un escalón (≈ +6 % de volumen), sin saltos bruscos.');
+      // Subir un escalón exige también haber hecho las sesiones clave y no llegar con fatiga acumulada.
+      const keyOk = !st.keyDue || ((st.longMissed || 0) <= 1 && (st.keyMissed || 0) / st.keyDue <= 0.25);
+      const ef = typeof effSummary === 'function' && st.upTo ? (() => { try { return effSummary(st.upTo).k; } catch (e) { return null; } })() : null;
+      const tired = (st.tailNeg || 0) >= 2 || (st.avgFeel != null && st.avgFeel < 2.8) || ef === 'fatigue';
+      if (c >= 0.78 && st.negShare <= 0.25 && keyOk && !tired) {
+        r.push('Buen cumplimiento, sesiones clave hechas y sin fatiga acumulada: subimos un escalón (≈ +6 % de volumen), sin saltos bruscos.' + cite('friel'));
         return { decision: 'build', reasons: r };
+      }
+      if (c >= 0.78 && st.negShare <= 0.25) {
+        r.push(!keyOk
+          ? `Has cumplido, pero faltaron sesiones clave (${st.keyMissed} de ${st.keyDue} entre calidad y tiradas largas): repetimos el mismo nivel antes de subir.`
+          : 'Has cumplido, pero llegas con fatiga acumulada (malas sensaciones al final del mes o eficiencia a la baja): repetimos el nivel para asimilar.');
+        return { decision: 'consolidate', reasons: r };
       }
       r.push(c >= 0.78
         ? 'Has cumplido, pero con demasiadas malas sensaciones: repetimos el mismo nivel sin añadir carga.'
@@ -778,7 +872,7 @@
     }
 
     function closeMonth(m, upTo) {
-      const st = monthStats(m, upTo);
+      const st = { ...monthStats(m, upTo), upTo };
       const { decision, reasons } = decide(st);
       m.closed = true; m.closedAt = new Date().toISOString();
       m.evaluation = { ...st, decision, reasons, upTo };
@@ -923,10 +1017,23 @@
         const mon = mondayOf(ss[0].date);
         return { pw, n: ss[0].pwN || 0, blk: ss[0].blk, from: mon, to: addDays(mon, 6), sessions: ss, min: ss.reduce((a, s) => a + (s.type === 'race' ? 0 : s.durMin), 0),
           long, dplus: ss.reduce((a, s) => a + sessionDplus(s), 0), done: ss.filter(s => s.done).length, quality: ss.filter(s => s.kind === 'hard').length,
-          race: ss.some(s => s.type === 'race'), forecast: ss.some(s => D.months[monthOf(s.date)] && D.months[monthOf(s.date)].forecast) };
+          race: ss.some(s => s.type === 'race'), easy: easyShare(ss), forecast: ss.some(s => D.months[monthOf(s.date)] && D.months[monthOf(s.date)].forecast) };
       }) };
     }
 
+    // Reparto 80/20 (Seiler): minutos en Recuperación y Resistencia aeróbica frente al total de carrera.
+    function sessionHighMin(s) {
+      if (s.kind === 'strength' || s.type === 'race' || !s.durMin) return 0;
+      if (QUALITY.has(s.type)) return Math.round(s.durMin * (s.type === 'hills' || s.type === 'speed' ? 0.25 : 0.4));
+      if (s.type === 'fartlek' || s.type === 'activation') return Math.round(s.durMin * 0.15);
+      if (s.kind === 'long' && targetZones(s).includes('Z3')) return Math.round(s.durMin * 0.1);
+      return 0;
+    }
+    function easyShare(ss) {
+      const run = ss.filter(s => s.kind !== 'strength' && s.type !== 'race');
+      const tot = run.reduce((a, s) => a + (s.durMin || 0), 0);
+      return tot ? 1 - run.reduce((a, s) => a + sessionHighMin(s), 0) / tot : null;
+    }
     const statsUpTo = mk => (mk < monthOf(todayKey()) ? addDays(lastDayKey(mk), 1) : todayKey());
     // Si se marca algo del mes ya evaluado antes de que empiece el siguiente,
     // se repite la evaluación y se rehace el mes siguiente (aún no ha empezado).
@@ -967,6 +1074,7 @@
       const fresh = generateSessions(m.key, D.profile, prog.phase, prog.step, from, adj);
       addStepTest(fresh, prog);
       const keep = m.sessions.filter(s => s.date < from || s.done || s.feel);
+      keepFlat(m.sessions.filter(s => !keep.includes(s)), fresh);
       // En los meses previstos, la sesión nueva del mismo día conserva el id (no se acumulan borrados).
       const old = new Map(prog.forecast ? m.sessions.filter(s => !keep.includes(s)).map(s => [s.date, s.id]) : []);
       fresh.forEach(s => { if (old.has(s.date)) { s.id = old.get(s.date); old.delete(s.date); } });
@@ -997,7 +1105,8 @@
     function applyGoal(pl) {
       Object.assign(D.profile, {
         module: pl.module, category: pl.category, dist: pl.dist, elev: pl.elev, roadDist: pl.roadDist, oposType: pl.oposType,
-        days: pl.days, layout: validLayout(pl.layout, pl.module), raceName: pl.race, raceDate: pl.date, updatedAt: Date.now()
+        days: pl.days, layout: validLayout(pl.layout, pl.module), raceName: pl.free ? '' : pl.race, raceDate: pl.free ? '' : pl.date, updatedAt: Date.now(),
+        ...(GUIDES[pl.guide] ? { guide: pl.guide } : {})
       });
     }
     function finishRun(reason = 'finished') {
@@ -1134,6 +1243,7 @@
     // Tope de seguridad de la tirada larga: como mucho un 20 % (tiempo) y un 25 % (D+)
     // por encima de lo más largo hecho en las últimas 6 semanas (ticks y actividades del reloj).
     function sessionDplus(s) {
+      if (s.flat && s.kind === 'long') return 0;
       if (s.dplus) return s.dplus;
       const st = (s.steps || []).find(x => x[0] === 'Desnivel objetivo');
       const m = st && String(st[1]).match(/([\d.]+)\s*m/);
@@ -1158,15 +1268,29 @@
         if (a.date >= from && a.date < ref && RUN_SPORTS.has(a.sport)) { longMin = Math.max(longMin, Math.round(a.durSec / 60)); dplus = Math.max(dplus, a.ascM || 0); }
       });
       const lv = levelKey(computeLevelIndex(p));
+      // Tras más de 14 días parado (pausa, lesión o meses sin plan) el tope manda siempre sobre el % del plan.
+      const strict = stoppedDays(ref) > 14;
       // Tras una lesión o enfermedad reciente, el punto de partida también baja.
       const k = sickDays(addDays(ref, -28), ref) >= 3 ? 0.75 : 1;
       const floorMin = (p.module === 'road' ? { base: 60, intermedio: 75, alto: 90 } : { base: 90, intermedio: 120, alto: 150 })[lv] * k;
       const floorD = { base: 500, intermedio: 800, alto: 1100 }[lv] * k;
-      return { longMin: Math.max(round5(floorMin), round5(longMin * 1.2)), dplus: Math.max(Math.round(floorD / 50) * 50, Math.round(dplus * 1.25 / 50) * 50), baseMin: longMin, baseD: dplus };
+      return { longMin: Math.max(round5(floorMin), round5(longMin * 1.2)), dplus: Math.max(Math.round(floorD / 50) * 50, Math.round(dplus * 1.25 / 50) * 50), baseMin: longMin, baseD: dplus, strict };
+    }
+    // Días seguidos sin entrenar antes de ref dentro de las últimas 6 semanas (pausas o nada hecho).
+    function stoppedDays(ref = todayKey()) {
+      const from = addDays(ref, -42);
+      const paused = (D.run.pauses || []).filter(x => x.to >= from && x.from < ref).reduce((a, x) => Math.max(a, diffDays(x.from > from ? x.from : from, x.to < ref ? x.to : addDays(ref, -1)) + 1), 0);
+      let last = null;
+      Object.values(D.months).forEach(m => m.sessions.forEach(s => { if (s.done && s.date < ref && (!last || s.date > last)) last = s.date; }));
+      (D.activities || []).forEach(a => { if (a.date < ref && (!last || a.date > last)) last = a.date; });
+      const started = D.run.startedAt && D.run.startedAt < from;
+      const idle = last ? diffDays(last, ref) - 1 : started ? 42 : 0;
+      return Math.max(paused, D.run.status === 'paused' && D.run.pausedAt ? diffDays(D.run.pausedAt, ref) : 0, idle);
     }
     const capNote = cap => (cap.baseMin
       ? `Tope de seguridad: tu salida más larga de las últimas 6 semanas fue de ${hm(cap.baseMin)}${cap.baseD ? ` y +${cap.baseD} m` : ''}; no se sube más de un 20 % de golpe (con un mínimo prudente según tu nivel).`
-      : 'Tope de seguridad: aún no hay tiradas largas hechas en las últimas 6 semanas, así que se empieza por una distancia prudente.');
+      : 'Tope de seguridad: aún no hay tiradas largas hechas en las últimas 6 semanas, así que se empieza por una distancia prudente.')
+      + (cap.strict ? ' Vienes de más de 14 días sin entrenar: este tope manda sobre el % del plan.' : '') + cite('dicharry');
 
     // Balance de un tramo [from, to): ticks, sensaciones y días de lesión o enfermedad.
     function legStats(from, to) {
@@ -1332,6 +1456,6 @@
         return { key: k, phase: m.phase, done: st.done, due: st.due, compliance: st.compliance, avgFeel: st.avgFeel, late: st.late };
       });
       const cur = months.find(m => m.key === monthOf(T)) || null;
-      return { module: D.profile.module, goal: goalLabel(), onboarded: D.profile.onboarded, days: D.profile.days, current: cur, months, marks: D.marks.length,
+      return { module: D.profile.module, guide: guideOf(), goal: goalLabel(), onboarded: D.profile.onboarded, days: D.profile.days, current: cur, months, marks: D.marks.length,
         run: { status: D.run.status, name: runName(), startedAt: D.run.startedAt, pausedAt: D.run.pausedAt } };
     }

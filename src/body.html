@@ -171,6 +171,7 @@
         <h2 id="today-title">—</h2>
         <div id="today-sub" class="small muted"></div>
         <div id="today-meta" class="today-meta"></div>
+        <div id="today-heat"></div>
         <div id="today-actions"></div>
       </section>
 
@@ -311,6 +312,13 @@
         <div class="grid2" style="margin-top:10px">
           <div class="field"><label for="dz-race">Carrera / examen</label><input type="text" id="dz-race" maxlength="60" autocomplete="off" placeholder="Opcional" /></div>
           <div class="field"><label for="dz-date">Fecha</label><input type="date" id="dz-date" /><span class="err" id="err-dz-date"></span></div>
+        </div>
+        <label class="check-row" style="margin:10px 0 0"><input type="checkbox" id="dz-free" /> Base libre, sin carrera: bloques de 4 semanas (3 de carga + 1 de descarga)</label>
+        <p class="section-t" style="margin:14px 0 6px">Guía de las sesiones</p>
+        <div class="opts" style="grid-template-columns:repeat(3,minmax(0,1fr))" role="radiogroup" aria-label="Guía de las sesiones">
+          <label class="opt"><input type="radio" name="dz-guide" value="hr" /><span>FC<small>Pulsaciones</small></span></label>
+          <label class="opt"><input type="radio" name="dz-guide" value="pace" /><span>Ritmo<small>min/km</small></span></label>
+          <label class="opt"><input type="radio" name="dz-guide" value="mixed" /><span>Mixto<small>Ritmo + tope FC</small></span></label>
         </div>
       </section>
 
@@ -545,6 +553,16 @@
           </div>
         </fieldset>
 
+        <fieldset>
+          <legend>Guía de las sesiones <small>· cómo se muestran las zonas</small></legend>
+          <div class="opts" style="grid-template-columns:repeat(3,minmax(0,1fr))">
+            <label class="opt"><input type="radio" name="guide" value="hr" /><span>FC<small>Pulsaciones</small></span></label>
+            <label class="opt"><input type="radio" name="guide" value="pace" /><span>Ritmo<small>Sin pulsómetro</small></span></label>
+            <label class="opt"><input type="radio" name="guide" value="mixed" /><span>Mixto<small>Ritmo + tope FC</small></span></label>
+          </div>
+          <p class="tiny muted" style="margin:6px 0 0">Con «Ritmo» no hace falta la FC para marcar los entrenos: queda solo como referencia de deriva. También se cambia tocando la insignia «Guía» en Hoy.</p>
+        </fieldset>
+
         <fieldset style="margin-bottom:4px">
           <legend>FC máxima real <small>· opcional, si la conoces por un test</small></legend>
           <div class="field">
@@ -566,6 +584,17 @@
             <div class="zed" id="zed"></div>
             <span class="err" id="err-hrz"></span>
           </div>
+        </fieldset>
+
+        <fieldset style="margin-bottom:4px">
+          <legend>Aviso de calor <small>· opcional</small></legend>
+          <label class="check-row" style="margin:0 0 6px"><input type="checkbox" id="heat-on" /> Avisarme si se prevé calor en mis entrenos y carreras</label>
+          <p class="tiny muted" id="heat-status" style="margin:0"></p>
+        </fieldset>
+
+        <fieldset style="margin-bottom:4px">
+          <legend>Asistente</legend>
+          <p class="tiny muted" style="margin:0">El asistente funciona sin conexión, dentro de la app, y siempre te enseña el cambio antes de aplicarlo. Si más adelante se conecta a una IA externa, será a través del servidor: nunca se guarda una clave en el móvil.</p>
         </fieldset>
       </div>
       <div class="sheet-foot">
@@ -702,13 +731,47 @@
           <div class="field"><label for="rc-dist">Distancia (km)</label><input type="number" id="rc-dist" inputmode="decimal" min="1" max="250" step="0.1" /><span class="err" id="err-rc-dist"></span></div>
           <div class="field" id="rc-elev-f"><label for="rc-elev">Desnivel D+ (m)</label><input type="number" id="rc-elev" inputmode="numeric" min="0" max="11000" step="50" /><span class="err" id="err-rc-elev"></span></div>
         </div>
+        <div class="field" id="rc-gpx-f" style="margin-top:10px">
+          <label for="rc-gpx">Perfil del recorrido (GPX)</label>
+          <input type="file" id="rc-gpx" accept=".gpx,application/gpx+xml,application/xml,text/xml" />
+          <span class="tiny muted" id="rc-gpx-info"></span>
+          <button type="button" class="link-btn" id="rc-gpx-clear" hidden>Quitar el perfil</button>
+        </div>
         <p class="note warn" id="rc-warn" hidden></p>
+        <details class="brief-box" id="rc-brief" open hidden><summary>Briefing: tramos, tiempo estimado y avituallamiento</summary><div id="rc-brief-body"></div></details>
       </div>
       <div class="sheet-foot">
         <button type="button" class="btn danger" id="rc-del" hidden>Quitar</button>
         <button type="submit" class="btn-primary" id="rc-submit">Guardar</button>
       </div>
     </form>
+  </dialog>
+
+  <!-- ASISTENTE -->
+  <button type="button" class="chat-fab" id="chat-fab" data-coach="chat" aria-label="Abrir el asistente" hidden><svg class="icon"><use href="#i-info"/></svg><span>Asistente</span></button>
+  <dialog id="chat-dialog" class="sheet" aria-labelledby="chat-h">
+    <div class="sheet-panel">
+      <div class="sheet-head">
+        <div style="min-width:0"><h3 id="chat-h">Asistente</h3><p>Sin conexión · siempre con vista previa</p></div>
+        <button type="button" class="icon-btn" data-close aria-label="Cerrar"><svg class="icon"><use href="#i-x"/></svg></button>
+      </div>
+      <div class="sheet-body"><div class="chat-log" id="chat-log" aria-live="polite"></div></div>
+      <div class="sheet-foot">
+        <div class="chat-chips" id="chat-chips"></div>
+        <form id="chat-form" class="chat-form"><input type="text" id="chat-in" maxlength="200" autocomplete="off" placeholder="Escribe, por ejemplo: hoy estoy cansado" aria-label="Mensaje para el asistente" /><button type="submit" class="btn primary">Enviar</button></form>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- TÉCNICA DE UN EJERCICIO -->
+  <dialog id="tech-dialog" class="sheet" aria-labelledby="tech-h">
+    <div class="sheet-panel">
+      <div class="sheet-head">
+        <div style="min-width:0"><h3 id="tech-h">Técnica</h3><p id="tech-sub"></p></div>
+        <button type="button" class="icon-btn" data-close aria-label="Cerrar"><svg class="icon"><use href="#i-x"/></svg></button>
+      </div>
+      <div class="sheet-body" id="tech-body"></div>
+    </div>
   </dialog>
 
   <!-- EMPEZAR PLAN -->

@@ -26,28 +26,29 @@
     }
 
     // Ajuste temporal de HOY por mal descanso (no toca el plan congelado).
-    function displaySession(s) {
+    function displaySession(s0) {
+      const s = flatView(s0);
       if (!s || s.date !== todayKey() || D.sleep.date !== todayKey() || !D.sleep.bad || s.done) return s;
-      const a = { ...s, adapted: true };
+      const a = { ...s, adapted: true }, tired = D.sleep.why === 'tired';
       if (QUALITY.has(s.type) || s.type === 'race') {
         if (s.type === 'race') return s;
-        return { ...a, title: 'Regenerativo (mal descanso)', dur: '≈ 45′', items: null,
+        return { ...a, title: tired ? 'Regenerativo (cansancio)' : 'Regenerativo (mal descanso)', dur: '≈ 45′', items: null,
           steps: [['Movilidad', "5′ suave"], ['Bloque principal', "35′ en {Z1}", true], ['Final', "5′ de estiramientos suaves"]],
           note: `Hoy tocaba «${s.title}». Si quieres hacerla, muévela a otro día con buen descanso (nunca la víspera de la tirada larga).` };
       }
       if (s.kind === 'long') return { ...a, title: 'Tirada larga recortada', dur: '60–75 % de lo previsto',
         steps: [['Calentamiento', "15′ en {Z1}"], ['Bloque principal', `60–75 % de ${s.dur.replace('≈ ', '')}, solo en {Z1}–{Z2}`, true], ['Avituallamiento', "Cada 35–45′: líquidos e hidratos"]],
         note: 'Hoy sin cambios de ritmo: prioriza tiempo en pie y recuperar.' };
-      if (s.kind === 'run') return { ...a, dur: '30–40′', steps: [['Bloque principal', "30′–40′ en {Z1}", true]], note: 'Rodaje rebajado a Recuperación por falta de sueño.' };
-      if (s.kind === 'strength') return { ...a, note: 'Mal descanso: quita una serie por ejercicio y evita cargas máximas.' };
+      if (s.kind === 'run') return { ...a, dur: '30–40′', steps: [['Bloque principal', "30′–40′ en {Z1}", true]], note: tired ? 'Rodaje rebajado a Recuperación por cansancio.' : 'Rodaje rebajado a Recuperación por falta de sueño.' };
+      if (s.kind === 'strength') return { ...a, note: `${tired ? 'Cansancio' : 'Mal descanso'}: quita una serie por ejercicio y evita cargas máximas.` };
       return s;
     }
 
     /* ================= Tarjeta de sesión ================= */
     function sessionBody(s) {
       const body = s.items
-        ? `<ul class="exercises">${s.items.map(([n, r]) => `<li><b>${esc(n)}</b><span>${esc(r)}</span></li>`).join('')}</ul>`
-        : `<ol class="steps">${(s.steps || []).map(([k, v, main]) => `<li class="${main ? 'main' : ''}"><div class="step-k">${esc(k)}</div><div class="step-v">${fmt(v)}</div></li>`).join('')}</ol>`;
+        ? `<ul class="exercises">${s.items.map(([n, r]) => `<li><b>${esc(n)}</b><span>${esc(r)}</span>${techBtn(n, r)}</li>`).join('')}</ul>`
+        : `<ol class="steps">${(s.steps || []).map(([k, v, main]) => `<li class="${main ? 'main' : ''}"><div class="step-k">${esc(k)}</div><div class="step-v">${fmt(v)}${s.type === 'technique' && main ? ' ' + techBtn(D.profile.module === 'trail' ? 'bajada' : 'skipping', '') : ''}</div></li>`).join('')}</ol>`;
       const note = s.note ? `<p class="note${s.adapted ? ' warn' : ''}">${icon(s.adapted ? 'alert' : 'info')}<span>${zText(s.note)}</span></p>` : '';
       const fuel = s.fuel && s.fuel.length
         ? `<div class="fuel">${icon('fuel')}<div><b>${s.type === 'race' ? 'Nutrición del día de carrera' : 'Come ≈1 h antes'}</b><ul>${s.fuel.map(f => `<li>${esc(f)}</li>`).join('')}</ul></div></div>` : '';
@@ -55,8 +56,9 @@
       const act = a ? `<div class="act-box">${icon('activity')}<div><b>Registrado en el reloj · ${esc(SPORTS[a.sport])} a las ${esc(fmtTime(a.start))}</b>
         <span class="num">${esc(actSummary(a))}</span>${a.zones ? `<div class="zps">${zoneLine(a)}</div>` : ''}</div></div>` : '';
       const race = raceOfSession(s);
-      const brief = race ? `<details class="brief-box"><summary>${icon('flag')} Briefing: tramos, tiempo estimado y avituallamiento</summary>${briefHtml(race, true)}</details>` : '';
-      return act + sessionEffLine(s) + body + note + brief + fuel;
+      const brief = race ? `<details class="brief-box" open><summary>${icon('flag')} Briefing: tramos, tiempo estimado y avituallamiento</summary>${briefHtml(race, true)}</details>` : '';
+      const top = s.type === 'rest' || s.kind === 'strength' ? '' : `<div class="sess-tools">${guideBadge()}</div>`;
+      return top + heatNote(s) + act + sessionEffLine(s) + body + note + howToHtml(s) + brief + fuel;
     }
     // Datos opcionales del entreno (para la eficiencia ritmo/FC): tiempo, km, FC media, D+ y calor.
     function logForm(s) {
@@ -71,7 +73,7 @@
           <div class="field"><label>FC media</label><input type="number" data-log="hr" inputmode="numeric" min="60" max="230" step="1" value="${v(l.hr)}" /></div>
           ${trail ? `<div class="field"><label>D+ (m)</label><input type="number" data-log="up" inputmode="numeric" min="0" max="11000" step="10" value="${v(l.up)}" /></div>` : ''}
         </div>`}
-        <label class="check-row" style="margin:6px 0 8px"><input type="checkbox" data-log="hot"${l.hot ? ' checked' : ''} /> Hacía calor</label>
+        <label class="check-row" style="margin:6px 0 8px"><input type="checkbox" data-log="hot"${l.hot || (!s.log && (heatOn(s.date) || 0) >= 27) ? ' checked' : ''} /> Hacía calor</label>
         <p class="ctl-note log-err" hidden></p>
         <button type="button" class="btn" data-act="log-save">${icon('check')} Guardar datos</button>
       </details>`;
@@ -110,6 +112,7 @@
             <button type="button" class="done-btn" data-act="done" aria-pressed="${s.done}"${future ? ' disabled' : ''}>${icon('check')} ${s.done ? 'Realizada' : 'Marcar como realizada'}</button>
             <button type="button" class="btn" data-act="move" aria-label="Mover o intercambiar día">${icon('swap')} Mover</button>
           </div>
+          ${canFlat(s) && !s.done ? `<button type="button" class="btn flat-btn" data-act="flat" aria-pressed="${s.flat}">${icon(s.flat ? 'mountain' : 'run')} ${s.flat ? 'Volver a montaña (con D+)' : 'Hoy en llano / asfalto sin D+'}</button>` : ''}
           <div>
             <div class="feel-q">¿Cómo te has sentido?<small>Piernas, cabeza y fatiga general. No mide el rendimiento ni los ritmos.</small></div>
             <div class="feel-opts" role="group" aria-label="Sensación">${feelBtns}</div>
@@ -172,9 +175,12 @@
       const notice = n ? `<div class="note plan-notice">${icon('info')}<span><b>${esc(n.title)}</b> ${esc(n.text)}</span>
         <button type="button" class="icon-btn" data-run="notice-ok" aria-label="Entendido">${icon('x')}</button></div>` : '';
       const raceLine = x => [x.dist ? `${x.dist.toLocaleString('es-ES')} km` : '', x.elev && !opos && D.profile.module === 'trail' ? `+${x.elev.toLocaleString('es-ES')} m` : ''].filter(Boolean).join(' · ');
+      const upcoming = r.races.filter(x => x.date >= T);
+      const seq = upcoming.length > 1 ? `<div class="race-seq" aria-label="Secuencia de carreras">${upcoming.map((x, i) => `${i ? '<span class="rs-arr" aria-hidden="true">→</span>' : ''}<button type="button" class="chip${nextRace && x.id === nextRace.id ? ' on' : ''}" data-race="${esc(x.id)}">${esc(x.name || `${opos ? 'Examen' : 'Carrera'} ${i + 1}`)}</button>`).join('')}</div>` : '';
       const races = `<div class="races">
         <div class="races-h"><span class="section-t">${opos ? 'Exámenes' : 'Carreras de la temporada'}</span>
           <button type="button" class="link-btn" data-run="race-add">${icon('plus')} Añadir</button></div>
+        ${seq}
         ${r.races.length ? `<ul class="race-list">${r.races.map(x => {
           const past = x.date < T, leg = r.legs.find(l => l.raceId === x.id), isNext = nextRace && x.id === nextRace.id, days = diffDays(T, x.date);
           const right = isNext ? (days === 0 ? 'hoy' : `en ${days} ${days === 1 ? 'día' : 'días'}`) : past ? (leg && leg.compliance != null ? `tramo ${pct(leg.compliance)}` : 'hecha') : '';
@@ -231,12 +237,13 @@
       $('today-sub').textContent = shown ? `${shown.label}${shown.dur ? ' · ' + shown.dur : ''}`
         : pausedToday ? 'Cuando quieras volver, pulsa «Retomar».' : notYet ? `Tu plan empieza el ${fmtDate(D.run.startedAt)}.` : 'Día libre. Recupera, hidrátate y duerme bien.';
       const zones = targetZones(shown);
-      $('today-meta').innerHTML = zones.map(zonePill).join('') + (shown && shown.adapted ? '<span class="badge warn">Ajustada por descanso</span>' : '');
-      $('today-actions').innerHTML = todayS ? `
+      $('today-meta').innerHTML = zones.map(zonePill).join('') + (shown && shown.adapted ? `<span class="badge warn">Ajustada por ${D.sleep.why === 'tired' ? 'cansancio' : 'descanso'}</span>` : '') + (shown && shown.kind !== 'strength' ? guideBadge() : '');
+      $('today-heat').innerHTML = shown ? heatNote(shown) : '';
+      $('today-actions').innerHTML = (todayS ? `
         <div class="ctl-row" style="margin-top:14px" data-sid="${esc(todayS.id)}">
           <button type="button" class="done-btn" data-act="done" aria-pressed="${todayS.done}">${icon('check')} ${todayS.done ? 'Realizada' : 'Marcar como realizada'}</button>
           <button type="button" class="btn" data-act="open">Ver sesión</button>
-        </div>` : '';
+        </div>` : '') + `<button type="button" class="link-btn copy-today" data-coach="copy">${icon('edit')} Copiar resumen de hoy</button>`;
 
       // Descanso
       const sleepToday = D.sleep.date === T ? D.sleep.bad : null;
@@ -246,7 +253,7 @@
         : sleepToday === false ? 'Descanso correcto: se mantiene la sesión planificada.'
         : !todayS ? 'Mal descanso, pero hoy ya toca descanso. Aprovecha para recuperar sueño.'
         : todayS.done ? 'Sesión de hoy ya hecha. Esta noche, prioriza dormir.'
-        : 'Mal descanso: hemos rebajado solo la sesión de hoy.';
+        : D.sleep.why === 'tired' ? 'Cansancio: hemos rebajado solo la sesión de hoy (lo pediste al asistente).' : 'Mal descanso: hemos rebajado solo la sesión de hoy.';
 
       $('test-banner').hidden = p.zoneMethod !== 'test';
       if (p.zoneMethod === 'test') {
@@ -320,10 +327,13 @@
         : `<h2 class="card-title" id="fp-title"><span>${icon('flag')} Plan continuo · próximas semanas</span><span class="badge num">${PLAN_MONTHS} meses previstos</span></h2>
         <p class="hint" style="margin-top:0">Sin carrera registrada: el plan sigue con bloques de 4 semanas (3 de carga + 1 de descarga) y en el calendario tienes los próximos ${PLAN_MONTHS} meses. Se ajusta al cerrar cada mes según tus ticks y sensaciones. Añade una carrera y el plan se enfocará en ella.</p>`}
         <ul class="fp-phases">${phases}</ul>
+        ${(() => { const e = pw.weeks.map(w => w.easy).filter(x => x != null), avg = e.length ? e.reduce((a, b) => a + b, 0) / e.length : null;
+          return avg == null ? '' : `<p class="hint fp-8020">${icon('chart')} Reparto medio: <b>${Math.round(avg * 100)} % del tiempo en Recuperación y Resistencia aeróbica</b>${avg >= 0.75 ? ', en línea con el 80/20' : '; es una fase de más calidad, compénsalo con rodajes suaves de verdad'}${cite('seiler')}.</p>`; })()}
+        <details class="method"><summary>${icon('book')} En qué se basa el plan</summary><ul>${Object.values(METHOD).map(m => `<li><b>${esc(m.title)}</b> · <span class="muted">${esc(m.who)}</span><br>${esc(m.what)}</li>`).join('')}</ul></details>
         <ol class="fp-weeks">${pw.weeks.map(w => {
           const cur = T >= w.from && T <= w.to, past = w.to < T;
           const bits = [w.min ? hm(w.min) : '', w.long ? `larga ${hm(w.long.durMin)}` : '', w.dplus && D.profile.module === 'trail' ? `+${w.dplus.toLocaleString('es-ES')} m` : '',
-            w.quality ? `${w.quality} de calidad` : ''].filter(Boolean).join(' · ');
+            w.quality ? `${w.quality} de calidad` : '', w.easy != null ? `${Math.round(w.easy * 100)} % suave` : ''].filter(Boolean).join(' · ');
           return `<li class="fp-w b-${w.blk}${cur ? ' cur' : ''}${past ? ' past' : ''}${w.forecast ? ' fc' : ''}">
             <button type="button" data-goweek="${esc(w.sessions[0].date)}" aria-label="Ver la semana ${w.pw} en el calendario">
               <span class="fp-n num">S${w.pw}</span>
