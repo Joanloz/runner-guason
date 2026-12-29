@@ -30,11 +30,12 @@
       const s = flatView(s0);
       if (!s || s.date !== todayKey() || D.sleep.date !== todayKey() || !D.sleep.bad || s.done) return s;
       const a = { ...s, adapted: true }, tired = D.sleep.why === 'tired';
-      if (QUALITY.has(s.type) || s.type === 'race') {
+      if (QUALITY.has(s.type) || s.isTest || s.type === 'race') {
         if (s.type === 'race') return s;
         return { ...a, title: tired ? 'Regenerativo (cansancio)' : 'Regenerativo (mal descanso)', dur: '≈ 45′', items: null,
           steps: [['Movilidad', "5′ suave"], ['Bloque principal', "35′ en {Z1}", true], ['Final', "5′ de estiramientos suaves"]],
-          note: `Hoy tocaba «${s.title}». Si quieres hacerla, muévela a otro día con buen descanso (nunca la víspera de la tirada larga).` };
+          note: s.isTest ? `Hoy tocaba «${s.title}». Con mal descanso el test daría zonas falsas: muévelo a otro día de esta semana o la siguiente.`
+            : `Hoy tocaba «${s.title}». Si quieres hacerla, muévela a otro día con buen descanso (nunca la víspera de la tirada larga).` };
       }
       if (s.kind === 'long') return { ...a, title: 'Tirada larga recortada', dur: '60–75 % de lo previsto',
         steps: [['Calentamiento', "15′ en {Z1}"], ['Bloque principal', `60–75 % de ${s.dur.replace('≈ ', '')}, solo en {Z1}–{Z2}`, true], ['Avituallamiento', "Cada 35–45′: líquidos e hidratos"]],

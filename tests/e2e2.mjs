@@ -28,10 +28,10 @@ export default async function (api) {
 
   // ---- Sueño: lunes 9 = cuestas → ajustada ----
   await at('2026-11-09T08:00:00');
-  const t3 = await ev(`sessionOn('2026-11-09').type`);
+  const t3 = await ev(`sessionOn('2026-11-09').type`), t3title = await ev(`sessionOn('2026-11-09').title`);
   await click('#btn-sleep-bad');
   ok(await wait(`document.getElementById('today-title').textContent.includes('mal descanso')`), 'ajuste por sueño (' + t3 + ')');
-  ok(await ev(`sessionOn('2026-11-09').title.includes('cuestas')`), 'plan congelado intacto');
+  ok(await ev(`sessionOn('2026-11-09').title`) === t3title, 'la sesión del plan queda intacta (solo cambia lo que se ve hoy)');
   await click('#btn-sleep-bad');
   ok(await wait(`!document.getElementById('today-title').textContent.includes('mal descanso')`), 'desmarcar sueño');
 

@@ -60,7 +60,7 @@
       $('redo-now').checked = false;
       $('lthr-input').value = p.lthr || ''; $('ltpace-input').value = p.ltPace ? fmtPace(p.ltPace) : '';
       ['lthr-input', 'ltpace-input'].forEach(id => setError($(id), `err-${id.replace('-input', '')}`, ''));
-      setRadio('guide', guideOf(p));
+      setRadio('guide', guideOf(p)); setRadio('testsPerYear', p.testsPerYear === 1 ? 1 : 2);
       heatStatus();
       $('hrz-on').checked = Boolean(p.hrZ || p.paceZ);
       $('err-hrz').textContent = '';
@@ -185,6 +185,7 @@
       });
       Object.assign(p, {
         age: Math.round(age.v), height: Math.round(height.v), weight: Math.round(weight.v * 2) / 2, hrMax: hr,
+        testsPerYear: radio('testsPerYear') === '1' ? 1 : 2,
         days: newDays, zoneMethod: radio('zoneMethod') || p.zoneMethod, module, lthr, ltPace, hrZ, paceZ,
         guide: GUIDES[radio('guide')] ? (radio('guide') === (module === 'road' ? 'mixed' : 'hr') && !p.guide ? null : radio('guide')) : p.guide,
         category: module === 'trail' ? categoryForDist(dist) : p.category, dist, elev,

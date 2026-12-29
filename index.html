@@ -1578,6 +1578,15 @@
           <p class="tiny muted" style="margin:6px 0 0">Con «Ritmo» no hace falta la FC para marcar los entrenos: queda solo como referencia de deriva. También se cambia tocando la insignia «Guía» en Hoy.</p>
         </fieldset>
 
+        <fieldset>
+          <legend>Tests de calibración <small>· para ajustar FC, ritmos y zonas</small></legend>
+          <div class="opts" style="grid-template-columns:repeat(2,minmax(0,1fr))">
+            <label class="opt"><input type="radio" name="testsPerYear" value="1" /><span>1 al año<small>Lo mínimo</small></span></label>
+            <label class="opt"><input type="radio" name="testsPerYear" value="2" /><span>2 al año<small>Recomendado</small></span></label>
+          </div>
+          <p class="tiny muted" style="margin:6px 0 0">El entrenador los coloca en las semanas más tranquilas: lejos de las carreras, sin descarga, sin lesión y fuera de la vuelta de vacaciones.</p>
+        </fieldset>
+
         <fieldset style="margin-bottom:4px">
           <legend>FC máxima real <small>· opcional, si la conoces por un test</small></legend>
           <div class="field">
@@ -2335,7 +2344,7 @@
       onboarded: false, age: 38, height: 176, weight: 72, hrMax: null, days: 4, zoneMethod: 'hr',
       prs: { k1: '', k5: '', k10: '', k21: '', k42: '' },
       module: 'trail', category: 'gran_ultra', dist: 105, elev: 5800, roadDist: '10k', oposType: 'cnp',
-      raceName: '', raceDate: '', layout: null, lthr: null, ltPace: null, hrZ: null, paceZ: null, guide: null, updatedAt: 0
+      raceName: '', raceDate: '', layout: null, lthr: null, ltPace: null, hrZ: null, paceZ: null, guide: null, testsPerYear: 2, updatedAt: 0
     };
     // Guía de las sesiones: FC, ritmo o las dos (null = según el módulo).
     const GUIDES = { hr: 'FC', pace: 'Ritmo', mixed: 'Mixto' };
@@ -2417,7 +2426,7 @@
         raceName: typeof p.raceName === 'string' ? p.raceName.slice(0, 60) : '',
         raceDate: isDateKey(p.raceDate) ? p.raceDate : '',
         layout: null, lthr: p.lthr ? num(p.lthr, 100, 220, null) : null, ltPace: p.ltPace ? num(p.ltPace, 120, 900, null) : null,
-        hrZ: validHrZ(p.hrZ) || hrZFromOld(p.hrCustom), paceZ: validPaceZ(p.paceZ), guide: GUIDES[p.guide] ? p.guide : null,
+        hrZ: validHrZ(p.hrZ) || hrZFromOld(p.hrCustom), paceZ: validPaceZ(p.paceZ), guide: GUIDES[p.guide] ? p.guide : null, testsPerYear: Number(p.testsPerYear) === 1 ? 1 : 2,
         updatedAt: Number(p.updatedAt) || 0
       };
       out.layout = validLayout(p.layout, out.module);
@@ -3033,7 +3042,7 @@
       const out = [];
       let hardIdx = 0;
       const weeks = Math.ceil((firstWd + daysInMonth(mk)) / 7);
-      const T = todayKey(), cap0 = safetyCap(p), testWeeks = new Set();
+      const T = todayKey(), cap0 = safetyCap(p), tWeeks = D.run && D.run.status === 'active' ? testWeeks(p) : new Set(), tDone = new Set();
       for (let d = 1; d <= daysInMonth(mk); d++) {
         const k = `${mk}-${pad(d)}`;
         if (fromKey && k < fromKey) continue;
@@ -3062,8 +3071,8 @@
         const c = mw ? ctxFor(pk, mw.load * adjFactor(adj) * (reload ? 0.75 : 1) * taperMult(k, pk) * dens * rf, mw.deload ? 0.82 : 1, reload, cap, vx)
           : ctxFor(pk, f * taperMult(k, pk) * dens * rf, weekMult(wi, phase), reload, cap, vx);
         // El test ocupa un día de calidad (también el que la base pasa a fartlek).
-        const tk = (QUALITY.has(type) || (type === 'fartlek' && QUALITY.has(layoutFor(p)[weekdayIdx(k)]))) && !vac && !rp && !testWeeks.has(mondayOf(k)) && testSlot(k, mw) ? testKindFor(pk, mw) : null;
-        if (tk) testWeeks.add(mondayOf(k));
+        const tk = (QUALITY.has(type) || (type === 'fartlek' && QUALITY.has(layoutFor(p)[weekdayIdx(k)]))) && !vac && !rp && mw && tWeeks.has(mondayOf(k)) && !tDone.has(mondayOf(k)) ? testKindFor(pk, mw) : null;
+        if (tk) tDone.add(mondayOf(k));
         let s = tk ? makeTestSession(tk, c) : makeSession(type, c);
         if (vac) { s.note = (s.note ? s.note + ' ' : '') + 'Vacaciones flexibles: opcional, suave y sin reloj.'; s.opt = true; s.why = 'vacaciones'; }
         else if (rp) { s.note = (s.note ? s.note + ' ' : '') + `Vuelta de vacaciones (${rp.label}): carga al ${Math.round(rp.f * 100)} %${rp.noQ ? ', aún sin series' : ''}.`; s.why = 'vuelta'; }
@@ -3132,7 +3141,7 @@
       if (plan.deleted && plan.deleted[s.id]) return 'borrada';
       return '';
     }
-    const sameSession = (a, b) => a.type === b.type && a.title === b.title && a.durMin === b.durMin && (a.dplus || 0) === (b.dplus || 0) && Boolean(a.impact) === Boolean(b.impact);
+    const sameSession = (a, b) => a.type === b.type && a.title === b.title && a.durMin === b.durMin && (a.note || '') === (b.note || '') && (a.dplus || 0) === (b.dplus || 0) && Boolean(a.impact) === Boolean(b.impact);
     // Recalcula las sesiones futuras (date > hoy) de los meses abiertos con el perfil, las vacaciones y la lesión actuales.
     //  ctx: { from, months: [claves], reason }. Devuelve cuántas sesiones cambian y guarda plan.lastReconcileLog.
     function reconcileFutureSessions(plan = D, ctx = {}) {
@@ -3289,21 +3298,50 @@
       const mountain = p.elev >= 1000 || p.dist >= 42;
       return mw.phase === 'base' ? (mountain ? 'hill_test' : 'lt20') : ((mw.cyc || 0) % 4 === 1 ? 'lt20' : mountain ? 'hill_test' : 'lt20');
     }
-    // ¿Es un buen día para un test? (k es un día de calidad del plan)
-    function testSlot(k, mw) {
-      if (!mw || mw.deload) return false;
-      const clean = (mw.phase === 'base' && mw.j === 1) || (mw.phase === 'continuo' && mw.wk === 0 && (mw.cyc || 0) % 2 === 1);
-      if (!clean) return false;
-      const list = raceList();
-      if (list.some(r => r.date < k && diffDays(r.date, k) <= 42) || list.some(r => r.date >= k && diffDays(k, r.date) <= 28)) return false; // encadenadas
-      if (injuryActive() && k <= addDays(todayKey(), 28)) return false;
-      if (D.run && D.run.easeUntil && k <= addDays(D.run.easeUntil, 7)) return false;
-      if (vacationOn(k) || returnRampFor(k) || vacationsOf().some(v => v.endDate < k && diffDays(v.endDate, k) <= 14)) return false;
-      // Separación mínima con el último test hecho.
-      return !Object.values(D.months).some(m => m.sessions.some(s => s.isTest && s.done && s.date < k && diffDays(s.date, k) < 35));
+    // Semanas de test del año: 1 o 2 tests al año (perfil), en las semanas más tranquilas que el entrenador encuentra.
+    //  · Tranquila: sin carrera en las 6 semanas anteriores ni en las 4 siguientes, sin descarga, sin afinamiento ni
+    //    bloque específico, sin lesión, sin vacaciones ni su vuelta. Mejor la base y la semana tras una descarga.
+    //  · Separación: con 2 al año, entre 26 y 32 semanas; con 1 al año, entre 52 y 65. Así nunca hay más de los elegidos en 12 meses.
+    function testWeekScore(m, p) {
+      const k = addDays(m, 1), pk = profileFor(k, p), mw = macroWeek(k, pk);
+      if (!mw || mw.deload || ['afinamiento', 'especifico', 'transicion'].includes(mw.phase)) return 0;
+      const list = raceList(), end = addDays(m, 6);
+      if (list.some(r => r.date >= addDays(m, -42) && r.date <= addDays(end, 28))) return 0;
+      if (injuryActive() && m <= addDays(todayKey(), 28)) return 0;
+      if (D.run && D.run.easeUntil && m <= addDays(D.run.easeUntil, 7)) return 0;
+      if (vacationsOf().some(v => v.startDate <= end && addDays(v.endDate, 14) >= m) || returnRampFor(k)) return 0;
+      if (!layoutFor(pk).some(t => QUALITY.has(t))) return 0;
+      if (mw.phase === 'base') return mw.j >= 1 && mw.j <= 3 ? 4 : 3;
+      if (mw.phase === 'continuo') return mw.wk === 0 ? 3 : 2;
+      return 1; // desarrollo
+    }
+    function testWeeks(p = D.profile) {
+      const n = p.testsPerYear === 1 ? 1 : 2, P = n === 2 ? 26 : 52;
+      const T = todayKey(), start = mondayOf((D.run && D.run.startedAt) || T), now = mondayOf(T), H = planHorizon() || addDays(T, 365);
+      const done = Object.values(D.months).flatMap(m => m.sessions).filter(s => s.isTest && s.done).map(s => mondayOf(s.date)).sort();
+      const out = [];
+      let last = done.length ? done[done.length - 1] : null, guard = 0;
+      while (guard++ < 12) {
+        // Primer test: en los primeros 3 (2 al año) o 6 meses (1 al año). Después, a la distancia que toca del anterior.
+        let from = last ? addDays(last, P * 7) : addDays(start, 7);
+        let to = last ? addDays(last, Math.round(P * 1.25) * 7) : addDays(start, Math.round(P / 2) * 7);
+        if (from < now) from = now;
+        if (to < from) to = addDays(from, Math.round(P * 0.46) * 7);
+        if (from > H) break;
+        // Gana la semana más tranquila; a igualdad, la más cercana a los 6 (o 12) meses del anterior.
+        const target = from;
+        let best = null;
+        for (let m = from; m <= to && m <= H; m = addDays(m, 7)) {
+          const sc = testWeekScore(m, p), dist = Math.abs(diffDays(target, m));
+          if (sc && (!best || sc > best.sc || (sc === best.sc && dist < best.dist))) best = { m, sc, dist };
+        }
+        if (!best) { last = to; continue; } // ventana sin hueco tranquilo: se busca en la siguiente
+        out.push(best.m); last = best.m;
+      }
+      return new Set(out);
     }
     function makeTestSession(test, c) {
-      const T = TESTS[test] || TESTS.custom, file = ' Al terminar, sube el archivo del reloj (.fit, .gpx o .tcx): con él se propone tu FC y ritmo de umbral y las zonas Z1–Z6.' + cite(T.who);
+      const T = TESTS[test] || TESTS.custom, why = `El entrenador lo ha puesto en una semana tranquila (sin carreras cerca ni descarga); ${D.profile.testsPerYear === 1 ? 'haces 1 test al año' : 'haces 2 tests al año'}.`, file = ' ' + why + ' Al terminar, sube el archivo del reloj (.fit, .gpx o .tcx): con él se propone tu FC y ritmo de umbral y las zonas Z1–Z6.' + cite(T.who);
       const base = { type: 'test', isTest: true, test, kind: 'hard', load: 'high', icon: 'target', label: 'Test', title: T.name };
       switch (test) {
         case '5k': return { ...base, durMin: 50, steps: [['Calentamiento', "15′ en {Z1}–{Z2} + 4 rectas"], ['Test', '5 km en llano lo más rápido que puedas sostener, a ritmo uniforme', true], ['Vuelta a la calma', "10′ en {Z1}"]],
@@ -4127,11 +4165,12 @@
       const s = flatView(s0);
       if (!s || s.date !== todayKey() || D.sleep.date !== todayKey() || !D.sleep.bad || s.done) return s;
       const a = { ...s, adapted: true }, tired = D.sleep.why === 'tired';
-      if (QUALITY.has(s.type) || s.type === 'race') {
+      if (QUALITY.has(s.type) || s.isTest || s.type === 'race') {
         if (s.type === 'race') return s;
         return { ...a, title: tired ? 'Regenerativo (cansancio)' : 'Regenerativo (mal descanso)', dur: '≈ 45′', items: null,
           steps: [['Movilidad', "5′ suave"], ['Bloque principal', "35′ en {Z1}", true], ['Final', "5′ de estiramientos suaves"]],
-          note: `Hoy tocaba «${s.title}». Si quieres hacerla, muévela a otro día con buen descanso (nunca la víspera de la tirada larga).` };
+          note: s.isTest ? `Hoy tocaba «${s.title}». Con mal descanso el test daría zonas falsas: muévelo a otro día de esta semana o la siguiente.`
+            : `Hoy tocaba «${s.title}». Si quieres hacerla, muévela a otro día con buen descanso (nunca la víspera de la tirada larga).` };
       }
       if (s.kind === 'long') return { ...a, title: 'Tirada larga recortada', dur: '60–75 % de lo previsto',
         steps: [['Calentamiento', "15′ en {Z1}"], ['Bloque principal', `60–75 % de ${s.dur.replace('≈ ', '')}, solo en {Z1}–{Z2}`, true], ['Avituallamiento', "Cada 35–45′: líquidos e hidratos"]],
@@ -4844,7 +4883,7 @@
       $('redo-now').checked = false;
       $('lthr-input').value = p.lthr || ''; $('ltpace-input').value = p.ltPace ? fmtPace(p.ltPace) : '';
       ['lthr-input', 'ltpace-input'].forEach(id => setError($(id), `err-${id.replace('-input', '')}`, ''));
-      setRadio('guide', guideOf(p));
+      setRadio('guide', guideOf(p)); setRadio('testsPerYear', p.testsPerYear === 1 ? 1 : 2);
       heatStatus();
       $('hrz-on').checked = Boolean(p.hrZ || p.paceZ);
       $('err-hrz').textContent = '';
@@ -4969,6 +5008,7 @@
       });
       Object.assign(p, {
         age: Math.round(age.v), height: Math.round(height.v), weight: Math.round(weight.v * 2) / 2, hrMax: hr,
+        testsPerYear: radio('testsPerYear') === '1' ? 1 : 2,
         days: newDays, zoneMethod: radio('zoneMethod') || p.zoneMethod, module, lthr, ltPace, hrZ, paceZ,
         guide: GUIDES[radio('guide')] ? (radio('guide') === (module === 'road' ? 'mixed' : 'hr') && !p.guide ? null : radio('guide')) : p.guide,
         category: module === 'trail' ? categoryForDist(dist) : p.category, dist, elev,

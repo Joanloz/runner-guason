@@ -34,13 +34,21 @@ export default async function (api) {
     const t = all.filter(s => s.isTest);
     const weeks = t.map(s => mondayOf(s.date));
     const gaps = t.slice(1).map((s, i) => diffDays(t[i].date, s.date));
-    return { n: t.length, kinds: [...new Set(t.map(s => s.test))], perWeek: new Set(weeks).size === weeks.length, gaps, minGap: Math.min(...gaps),
-      deload: t.some(s => /descarga/i.test(s.note || '')), first: t[0] && t[0].date, type: t[0] && t[0].type, steps: t[0] && t[0].steps.map(x => x[0]),
+    return { dates: t.map(s => s.date), n: t.length, kinds: [...new Set(t.map(s => s.test))], perWeek: new Set(weeks).size === weeks.length, gaps, minGap: Math.min(...gaps),
+      deload: t.some(s => /Semana de descarga/.test(s.note || '')), first: t[0] && t[0].date, type: t[0] && t[0].type, steps: t[0] && t[0].steps.map(x => x[0]),
       note: t[0] && t[0].note, z: t.every(s => s.kind === 'hard') };
   })()`);
-  ok(sch.n >= 5 && sch.perWeek && sch.minGap >= 49, 'plan continuo: un test cada 8 semanas, como mucho uno por semana · ' + JSON.stringify(sch.gaps.slice(0, 6)));
+  const inYear = d => d >= '2027-01-05' && d < '2028-01-05';
+  ok(sch.dates.filter(inYear).length === 2 && sch.perWeek && sch.minGap >= 182 && Math.max(...sch.gaps) <= 230, '2 tests al año (por defecto), separados entre 26 y 32 semanas · ' + sch.dates.join(' '));
   ok(sch.kinds.every(k => ['lt20', 'hill_test'].includes(k)) && sch.type === 'test', 'trail: test de umbral o en subida · ' + sch.kinds);
-  ok(!sch.deload && sch.first > '2027-01-31', 'nunca en semana de descarga; el primero tras el primer bloque · ' + sch.first);
+  ok(!sch.deload && sch.first >= '2027-01-11' && sch.first < '2027-04-12', 'nunca en semana de descarga; el primero en los 3 primeros meses · ' + sch.first);
+  ok(/semana tranquila/.test(sch.note) && /2 tests al año/.test(sch.note), 'explica que es una semana tranquila');
+  const one = await J(`(() => { D.profile.testsPerYear = 1; reconcileFutureSessions(D, { reason: 'perfil' });
+    const d = Object.values(D.months).flatMap(m => m.sessions).filter(s => s.isTest).map(s => s.date).sort();
+    const r = { d, note: (Object.values(D.months).flatMap(m => m.sessions).find(s => s.isTest) || {}).note };
+    D.profile.testsPerYear = 2; reconcileFutureSessions(D, { reason: 'perfil' }); return r; })()`);
+  ok(one.d.filter(inYear).length === 1 && /1 test al año/.test(one.note), '1 test al año si lo eliges · ' + one.d.join(' '));
+  ok(await ev(`(() => { const p = normalizeProfile({ ...D.profile, testsPerYear: 1 }); const q = normalizeProfile({ ...D.profile, testsPerYear: 7 }); return p.testsPerYear === 1 && q.testsPerYear === 2; })()`), 'la elección se guarda en el perfil (1 o 2)');
   ok(/sube el archivo del reloj/i.test(sch.note) && sch.steps.includes('Test'), 'el test explica el protocolo y pide el archivo');
   const kinds = await J(`(() => { const p = D.profile, f = (o, mw = { phase: 'continuo', cyc: 1 }) => testKindFor({ ...p, ...o }, mw);
     return { road10: f({ module: 'road', roadDist: '10k' }), roadM: f({ module: 'road', roadDist: 'maraton' }), opos: f({ module: 'opos' }), base: f({ prs: { ...p.prs, k10: '65:00' } }), hill: f({ module: 'trail', elev: 3000 }, { phase: 'base' }) }; })()`);
