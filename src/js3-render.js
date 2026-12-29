@@ -308,7 +308,7 @@
         const pw = list.find(s => s.pw);
         return `<details class="week"${w === firstOpen ? ' open' : ''}>
           <summary>${pw ? `Semana ${pw.pw}${pw.pwN ? ` de ${pw.pwN}` : ''} · ${MACRO[pw.blk].name}` : `Semana ${i + 1}`} <span>${range} · ${done}/${list.length} hechas ${icon('chev', 'chev')}</span></summary>
-          <div class="week-body">${list.map(s => sessionCard(s, { open: s.date === T })).join('')}${b >= T && D.run.status === 'active' ? `<button type="button" class="link-btn coros-btn" data-coros="${b < T ? T : a < T ? T : a}">${icon('download')} Exportar la semana a COROS (.fit)</button>` : ''}</div>
+          <div class="week-body">${list.map(s => sessionCard(s, { open: s.date === T })).join('')}</div>
         </details>`;
       }).join('') || `<div class="empty"><h3>Sin sesiones</h3><p>${D.run.status === 'paused' ? 'Plan en pausa: los entrenos se vuelven a programar al retomar.' : 'Este mes no tiene entrenos programados.'}</p></div>`;
       renderFullPlan();

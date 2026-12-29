@@ -252,12 +252,11 @@
     }
 
     /* ================= Asistente (sin conexión, con confirmación) ================= */
-    const CHAT_CHIPS = ['Estoy cansado hoy', 'Hazlo en llano', 'Pásalo a ritmo', 'Explícame este entreno', 'Muévelo a mañana', 'Añade fuerza mañana', 'Me voy una semana de vacaciones', 'Me duele la rodilla', 'Fija el entreno de mañana', '¿Qué ha cambiado?', 'Exportar la semana a COROS'];
+    const CHAT_CHIPS = ['Estoy cansado hoy', 'Hazlo en llano', 'Pásalo a ritmo', 'Explícame este entreno', 'Muévelo a mañana', 'Añade fuerza mañana', 'Me voy una semana de vacaciones', 'Me duele la rodilla', 'Fija el entreno de mañana', '¿Qué ha cambiado?'];
     let chatPending = null;
     const norm = t => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
     function chatIntent(text) {
       const t = norm(text);
-      if (/coros|\.fit\b|export|al reloj/.test(t)) return 'coros';
       if (/que (ha )?cambiad|por que (ha )?cambi|que cambia|que se ha movido/.test(t)) return 'changes';
       if (/vacacion|de viaje|\bviaje\b|me voy (de|a|el|una|unos|\d)|fuera (el|una|unos)|puente|\d+ (dias|semanas) (desde|a partir|fuera|sin)/.test(t)) return 'vac';
       if (/ya no me duele|estoy bien|me han dado el alta|\balta\b|recuperad[oa] de/.test(t)) return 'heal';
@@ -406,11 +405,6 @@
           return { text: `Añado ${brief(x)} el ${esc(fmtDayShort(o.date))}${x.slot ? ` (${esc(SLOTS[x.slot].toLowerCase())})` : ''}${others.length ? `, además de ${others.map(s => `«${esc(s.title)}»`).join(' y ')}` : ''}.${x.items ? `<ul class="chat-ul">${x.items.map(([n, r]) => `<li>${esc(n)}: ${esc(r)}</li>`).join('')}</ul>` : ''}${risk ? `<br><b>${zText(risk)}</b>` : ''}<br><span class="tiny muted">No toca el plan del mes: se apila como entreno extra y lo puedes editar o borrar.</span>`,
             apply: () => { putExtra(x); return `Hecho: ${x.title} añadido el ${fmtDayShort(o.date)}.`; } };
         }
-        case 'coros': {
-          const w = corosWeek(todayKey());
-          return { text: `Esta semana hay ${w.inc.length} ${w.inc.length === 1 ? 'entreno de carrera' : 'entrenos de carrera'} para el reloj${w.out.length ? `; ${w.out.length} no se exportan (bici, movilidad, fuerza, hechos…)` : ''}. Te abro la ventana de exportación.`,
-            apply: () => { $('chat-dialog').close(); openCoros(todayKey()); return 'Abierto.'; } };
-        }
         case 'changes': {
           const L = D.lastReconcileLog;
           if (!L || !L.at) return { text: 'El plan no ha cambiado desde que se generó: solo se reajusta cuando cambias el perfil, las carreras, las vacaciones, una molestia o las zonas.' };
@@ -449,7 +443,7 @@
             apply: () => { togglePin(s.id); return intent === 'pin' ? 'Hecho: fijada.' : 'Hecho: desfijada.'; } };
         }
         default:
-          return { text: 'Aún no entiendo eso. Prueba con: «estoy cansado hoy», «hazlo en llano», «pásalo a ritmo», «pásalo a FC», «explícame este entreno», «muévelo a mañana», «añade fuerza mañana», «me voy de vacaciones del 18 al 24», «me duele la rodilla, 4 de 10», «fija el entreno de mañana», «¿qué ha cambiado?» o «exportar a COROS».' };
+          return { text: 'Aún no entiendo eso. Prueba con: «estoy cansado hoy», «hazlo en llano», «pásalo a ritmo», «pásalo a FC», «explícame este entreno», «muévelo a mañana», «añade fuerza mañana», «me voy de vacaciones del 18 al 24», «me duele la rodilla, 4 de 10», «fija el entreno de mañana» o «¿qué ha cambiado?».' };
       }
     }
     function chatAdd(who, html, prop = null) {
@@ -473,7 +467,7 @@
       chatAdd('bot', prop.text, prop);
     }
     function openChat() {
-      if (!$('chat-log').children.length) chatAdd('bot', 'Hola. Puedo ajustar la sesión de hoy, pasar una tirada a llano, cambiar la guía (FC, ritmo o mixto), moverla a mañana, explicarte el entreno, añadir otro entreno, apuntar vacaciones o una molestia, fijar una sesión, contarte qué ha cambiado o exportar la semana a COROS. Siempre te enseño el cambio antes y tú decides si se aplica.');
+      if (!$('chat-log').children.length) chatAdd('bot', 'Hola. Puedo ajustar la sesión de hoy, pasar una tirada a llano, cambiar la guía (FC, ritmo o mixto), moverla a mañana, explicarte el entreno, añadir otro entreno, apuntar vacaciones o una molestia, fijar una sesión o contarte qué ha cambiado. Siempre te enseño el cambio antes y tú decides si se aplica.');
       $('chat-chips').innerHTML = CHAT_CHIPS.map(c => `<button type="button" class="chip" data-chat-chip="${esc(c)}">${esc(c)}</button>`).join('');
       $('chat-dialog').showModal();
     }

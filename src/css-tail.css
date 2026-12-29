@@ -277,9 +277,5 @@
     #testp-card .btn-row { flex-wrap: wrap; }
     #testp-card .btn-row .btn { flex: 1 1 0; min-width: 0; }
     #testp-card .btn-row [data-tp=apply], #testp-card .btn-row [data-tp=file] { flex: 1 1 100%; }
-    .coros-btn { display: flex; align-items: center; gap: 6px; margin: 6px 0 2px; }
-    #coros-list .rc-list li > span:nth-child(2) { flex: 1; min-width: 0; text-align: left; }
-    .coros-nav { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
-    .coros-nav b { font-size: 15px; }
   </style>
 </head>
