@@ -124,7 +124,7 @@ export default async function (api) {
 
   // ---- Cambio a asfalto aplicando ya, con fecha de carrera ----
   await ev(`openProfile()`);
-  await ev(`document.querySelector('input[name=module][value=road]').click(); document.querySelector('input[name=roadDist][value="21k"]').click(); document.getElementById('race-date').value = '2027-02-27'; document.getElementById('race-name').value = 'Media de Prueba'; document.getElementById('redo-now').checked = true`);
+  await ev(`document.querySelector('input[name=module][value=road]').click(); document.querySelector('input[name=roadDist][value="21k"]').click(); document.getElementById('race-date').value = '2027-02-27'; document.getElementById('race-name').value = 'Media de Prueba'`);
   ok(await ev(`!document.querySelector('[data-mod=road]').hidden && document.querySelector('[data-mod=trail]').hidden`), 'campos de asfalto');
   await click('#profile-submit');
   await wait(`!document.getElementById('profile-dialog').open`);

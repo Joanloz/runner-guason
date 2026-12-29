@@ -114,6 +114,7 @@
             ${s.extra ? `<span class="x-ctl"><button type="button" class="btn" data-x="edit">${icon('edit')} Editar</button><button type="button" class="btn danger" data-x="del" aria-label="Borrar entreno extra">${icon('trash')}</button></span>`
               : `<button type="button" class="btn" data-act="move" aria-label="Mover o intercambiar día">${icon('swap')} Mover</button>`}
           </div>
+          ${!s.extra && !s.done && s.date >= T ? `<button type="button" class="btn pin-btn" data-act="pin" aria-pressed="${s.pinned}">${icon('lock')} ${s.pinned ? 'Fijada · desfijar' : 'Fijar (que no cambie)'}</button>` : ''}
           ${canFlat(s) && !s.done ? `<button type="button" class="btn flat-btn" data-act="flat" aria-pressed="${s.flat}">${icon(s.flat ? 'mountain' : 'run')} ${s.flat ? 'Volver a montaña (con D+)' : 'Hoy en llano / asfalto sin D+'}</button>` : ''}
           <div>
             <div class="feel-q">¿Cómo te has sentido?<small>Piernas, cabeza y fatiga general. No mide el rendimiento ni los ritmos.</small></div>
@@ -134,7 +135,7 @@
           <summary>
             <span class="day-ico k-${raw.kind === 'race' ? 'hard' : raw.kind}">${icon(s.icon)}</span>
             <span class="day-main">
-              <span class="day-label">${esc(fmtDayShort(raw.date))} ${stChip(raw)}${moved}${adapt}${extraTag(raw)}</span>
+              <span class="day-label">${esc(fmtDayShort(raw.date))} ${stChip(raw)}${moved}${adapt}${extraTag(raw)}${pinTag(raw)}</span>
               <span class="day-title" style="display:block">${esc(s.title)}</span>
               <span class="day-dur num">${esc(s.dur)}${raw.feel ? ` · ${FEEL[raw.feel]}` : ''}${tzTag}</span>
             </span>
@@ -208,8 +209,10 @@
           <div class="kpi"><b>${st.compliance == null ? '—' : pct(st.compliance)}</b><span>cumplimiento</span></div>
           <div class="kpi"><b>${st.pausedDays}</b><span>días en pausa</span></div>
         </div>
+        ${lifeNotes()}
         ${races}
-        <div class="btn-row" style="margin-top:12px">
+        <div class="btn-row" style="margin-top:12px"><button type="button" class="btn" data-run="vac"${future || paused ? ' disabled' : ''}>${icon('calendar')} Viaje / vacaciones</button><button type="button" class="btn" data-run="injury"${future || paused ? ' disabled' : ''}>${icon('alert')} Dolor / molestia</button></div>
+        <div class="btn-row" style="margin-top:8px">
           ${paused ? `<button type="button" class="btn primary" data-run="resume">${icon('play')} Retomar</button>` : `<button type="button" class="btn" data-run="pause"${future ? ' disabled' : ''}>${icon('pause')} Lesión / parón</button>`}
           <button type="button" class="btn danger" data-run="finish">${icon('stop')} Finalizar</button>
           ${pl ? `<button type="button" class="btn" data-run="edit">${icon('edit')} Editar</button>` : ''}
@@ -220,7 +223,8 @@
     /* ================= Vista: plan del mes ================= */
     function renderPlan() {
       const p = D.profile, T = todayKey(), m = curMonth();
-      if (!renderRun()) return;
+      if (!renderRun()) { $('reconcile-card').hidden = true; $('testp-card').hidden = true; return; }
+      renderReconcile(); renderTestCard();
       const idx = computeLevelIndex();
       $('badge-level').textContent = LEVEL_LABEL[levelKey(idx)];
       $('badge-goal').textContent = goalLabel();
@@ -326,7 +330,7 @@
       box.innerHTML = `
         ${race ? `<h2 class="card-title" id="fp-title"><span>${icon('flag')} Plan hasta «${esc(race.name || (opos ? 'el examen' : 'la carrera'))}»</span>
           <span class="badge num">${pw.weeks[0].n} semanas</span></h2>
-        <p class="hint" style="margin-top:0">${esc(cap(fmtDay(race.date)))} · ${left === 0 ? 'hoy' : `faltan ${left} ${left === 1 ? 'día' : 'días'}`}. El mes en curso está congelado; los siguientes están previstos y se ajustan al cerrar cada mes según tus ticks, sensaciones y pausas.</p>`
+        <p class="hint" style="margin-top:0">${esc(cap(fmtDay(race.date)))} · ${left === 0 ? 'hoy' : `faltan ${left} ${left === 1 ? 'día' : 'días'}`}. El plan se reajusta desde mañana cuando cambias algo (perfil, carreras, vacaciones, molestias o zonas); al cerrar cada mes se ajusta además a tus ticks, sensaciones y pausas. Lo hecho y lo fijado no cambia.</p>`
         : `<h2 class="card-title" id="fp-title"><span>${icon('flag')} Plan continuo · próximas semanas</span><span class="badge num">${PLAN_MONTHS} meses previstos</span></h2>
         <p class="hint" style="margin-top:0">Sin carrera registrada: el plan sigue con bloques de 4 semanas (3 de carga + 1 de descarga) y en el calendario tienes los próximos ${PLAN_MONTHS} meses. Se ajusta al cerrar cada mes según tus ticks y sensaciones. Añade una carrera y el plan se enfocará en ella.</p>`}
         <ul class="fp-phases">${phases}</ul>
@@ -571,7 +575,7 @@
           <li>${m.phase === 'reload' ? 'Series sustituidas por fartlek suave y técnica; tiradas más cortas y solo en Recuperación y Resistencia aeróbica.'
             : m.phase === 'build' ? 'Mismo esquema con un poco más de volumen; la semana 4 sigue siendo de descarga.'
             : m.phase === 'consolidate' ? 'Mismo volumen e intensidad que el mes anterior.' : 'Semana 4 de descarga para asimilar.'}</li>
-          <li>El plan queda congelado hasta fin de mes: editar el perfil no lo cambia.</li>
+          <li>Si cambias el perfil, añades vacaciones o una molestia, el plan se reajusta desde mañana y te enseña «Qué cambia»; lo hecho y lo fijado se respeta.</li>
           ${planHorizon() ? `<li>Los meses siguientes${nextRaceAhead() ? ', hasta la carrera y después,' : ''} siguen en el calendario como previstos (siempre ${PLAN_MONTHS} meses) y se ajustan igual al cerrar cada mes.</li>` : ''}
         </ul>`;
       D.seen[`ok:${mk}`] = true;
@@ -665,6 +669,7 @@
       s.doneAt = s.done ? new Date().toISOString() : null;
       s.late = s.done && diffDays(s.date, T) > 1;
       s.mt = Date.now();
+      if (s.isTest) syncTestProposals();
       logEvent(s.done ? 'session_done' : 'session_undone', { date: s.date, type: s.type, late: s.late });
       const changed = reevaluateIfPending(f.m.key);
       save(); rerender();
@@ -686,3 +691,203 @@
       if (risk) showToast(risk, null, null, true);
       else if (s.feel && !s.done) showToast('Sensación guardada. Marca el tick si la hiciste.');
     }
+
+    /* ================= Paso 4: qué cambia, fijar, vacaciones, lesión y diagnóstico del test ================= */
+    const REC_REASON = { perfil: 'Has cambiado el perfil', rehacer: 'Plan rehecho', 'lesión': 'Dolor o molestia', alta: 'Alta de la molestia', vacaciones: 'Viaje o vacaciones', test: 'Zonas nuevas del test', carrera: 'Cambio de carreras' };
+    function renderReconcile() {
+      const box = $('reconcile-card'), L = D.lastReconcileLog;
+      const show = Boolean(L && L.at && D.seen.reconcileSeen !== L.at && (L.n > 0 || (L.kept || []).length) && Date.now() - L.at < 14 * 864e5);
+      box.hidden = !show;
+      if (!show) { box.innerHTML = ''; return; }
+      const ch = [...(L.changed || []).map(c => ({ d: c.date, t: `${c.from} → ${c.to}`, why: c.why })), ...(L.added || []).map(c => ({ d: c.date, t: `Nuevo: ${c.to}`, why: c.why })),
+        ...(L.removed || []).map(c => ({ d: c.date, t: `Quitado: ${c.from}` }))].sort((a, b) => a.d.localeCompare(b.d));
+      const kept = (L.kept || []).filter(k => k.date >= todayKey());
+      const row = x => `<li><span class="rc-d">${esc(cap(fmtDayShort(x.d)))}</span><span>${esc(x.t)}${x.why ? ` <small class="muted">(${esc(x.why)})</small>` : ''}</span></li>`;
+      box.innerHTML = `<h2 class="card-title"><span>${icon('refresh')} Qué cambia</span><button type="button" class="icon-btn" data-rc="ok" aria-label="Entendido">${icon('x')}</button></h2>
+        <p class="small muted" style="margin:0 0 8px">${esc(REC_REASON[L.reason] || cap(L.reason))} · desde el ${esc(fmtDate(L.from))} · ${L.n} ${L.n === 1 ? 'cambio' : 'cambios'}</p>
+        ${ch.length ? `<ul class="rc-list">${ch.slice(0, 8).map(row).join('')}</ul>${ch.length > 8 ? `<p class="tiny muted">…y ${ch.length - 8} más.</p>` : ''}` : '<p class="small">Ninguna sesión cambia.</p>'}
+        ${kept.length ? `<p class="section-t" style="margin-top:10px">Respetadas</p><ul class="rc-list kept">${kept.slice(0, 6).map(k => `<li><span class="rc-d">${esc(cap(fmtDayShort(k.date)))}</span><span>${esc(k.title)} <small class="muted">(${esc(k.why)})</small></span></li>`).join('')}</ul>` : ''}
+        <p class="tiny muted" style="margin:8px 0 0">Lo hecho, lo vinculado al reloj, lo que tiene sensación y lo fijado nunca cambia. Usa «Fijar» en una sesión si no quieres que el entrenador la mueva.</p>`;
+    }
+    function togglePin(id) {
+      const f = findSession(id);
+      if (!f || f.s.done) return;
+      f.s.pinned = !f.s.pinned; f.s.mt = Date.now();
+      save(); rerender();
+      showToast(f.s.pinned ? 'Sesión fijada: el entrenador no la cambiará' : 'Sesión desfijada: se ajustará con el plan');
+    }
+    const pinTag = s => (s.pinned ? `<span class="tag pin">${icon('lock')}Fijada</span>` : '');
+
+    // Estado de lesión y vacaciones en la ficha del plan.
+    function lifeNotes() {
+      const T = todayKey(), out = [], inj = D.injury;
+      if (injuryActive()) out.push(`<p class="note warn">${icon('alert')}<span><b>${inj.area ? `Molestia en ${esc(inj.area)}` : 'Molestia'} · dolor ${inj.painLevel}/10${inj.last24hOk ? '' : ', peor en 24 h'}.</b> Los próximos 10 días se entrena sin impacto (bici, natación, elíptica, fuerza adaptada o movilidad). <button type="button" class="link-btn" data-run="injury">Actualizar</button></span></p>`);
+      vacationsOf().filter(v => v.endDate >= T && v.startDate <= addDays(T, 45)).forEach(v => {
+        const r = rampOf(v);
+        out.push(`<p class="note">${icon('calendar')}<span><b>${v.mode === 'off' ? 'Vacaciones sin entrenar' : 'Vacaciones flexibles'}</b> del ${esc(fmtDate(v.startDate))} al ${esc(fmtDate(v.endDate))}${r ? `; vuelta progresiva de ${r.days} ${r.days === 1 ? 'día' : 'días'}` : ''}. <button type="button" class="link-btn" data-run="vac">Cambiar</button></span></p>`);
+      });
+      return out.join('');
+    }
+
+    /* Viaje / vacaciones */
+    const VAC_LEN = { finde: 2, d7: 7, d15: 15, d30: 30 };
+    let vacEdit = null;
+    function openVac(id = null) {
+      const v = id ? vacationsOf().find(x => x.id === id) : null, T = todayKey();
+      vacEdit = v ? v.id : null;
+      const sat = addDays(T, ((5 - weekdayIdx(T)) + 7) % 7 || 7);
+      $('vac-start').value = v ? v.startDate : addDays(T, 1);
+      $('vac-end').value = v ? v.endDate : addDays(T, 7);
+      document.querySelectorAll('input[name=vacLen]').forEach(r => { r.checked = r.value === (v ? 'free' : 'd7'); });
+      document.querySelectorAll('input[name=vacMode]').forEach(r => { r.checked = r.value === (v ? v.mode : 'off'); });
+      $('vac-start').dataset.sat = sat;
+      vacSync();
+      $('vac-dialog').showModal();
+    }
+    function vacRead() {
+      const len = (document.querySelector('input[name=vacLen]:checked') || {}).value || 'free';
+      return { id: vacEdit || newId(), startDate: $('vac-start').value, endDate: $('vac-end').value, mode: (document.querySelector('input[name=vacMode]:checked') || {}).value === 'flex' ? 'flex' : 'off', len };
+    }
+    function vacSync(ev) {
+      const o = vacRead();
+      if (ev && ev.target && ev.target.name === 'vacLen' && o.len === 'finde') $('vac-start').value = $('vac-start').dataset.sat;
+      if (VAC_LEN[o.len]) { $('vac-end').value = addDays($('vac-start').value || todayKey(), VAC_LEN[o.len] - 1); }
+      $('vac-end').disabled = Boolean(VAC_LEN[o.len]);
+      const v = vacRead(), err = !isDateKey(v.startDate) || !isDateKey(v.endDate) ? 'Elige las fechas' : v.endDate < v.startDate ? 'La vuelta no puede ser antes de la salida'
+        : diffDays(v.startDate, v.endDate) > 59 ? 'Como mucho 60 días' : v.endDate < todayKey() ? 'Esas fechas ya han pasado' : '';
+      setError($('vac-end'), 'err-vac-end', err);
+      $('vac-submit').disabled = Boolean(err);
+      const r = !err && rampOf(normalizeVacation(v)), len = !err ? diffDays(v.startDate, v.endDate) + 1 : 0;
+      const n = !err ? Object.values(D.months).flatMap(m => m.sessions).filter(s => !s.extra && s.date >= v.startDate && s.date <= v.endDate && s.date > todayKey()).length : 0;
+      $('vac-preview').innerHTML = err ? '' : `<p class="small" style="margin:10px 0 4px"><b>${len} ${len === 1 ? 'día' : 'días'}</b> · ${v.mode === 'off' ? `${n} ${n === 1 ? 'entreno se quita' : 'entrenos se quitan'}` : `${n} ${n === 1 ? 'entreno pasa' : 'entrenos pasan'} a suaves y opcionales (si no los haces, no cuentan)`}.</p>
+        <p class="tiny muted" style="margin:0">${r ? `Vuelta progresiva (${esc(r.label)}): ${r.days} ${r.days === 1 ? 'día' : 'días'} empezando al ${Math.round(r.f * 100)} % de carga hasta el 100 %, sin series los primeros ${r.noQ} ${r.noQ === 1 ? 'día' : 'días'}.` : 'Tan corto que no hace falta vuelta progresiva.'}${v.mode === 'off' && len > 14 ? ' Más de 14 días sin entrenar: la tirada larga vuelve con el tope de seguridad estricto.' : ''} Lo hecho y lo fijado no se toca.</p>`;
+      const list = vacationsOf().filter(x => x.endDate >= todayKey());
+      $('vac-list').innerHTML = list.length ? `<p class="section-t" style="margin-top:14px">Guardadas</p><ul class="rc-list">${list.map(x => `<li><span>${esc(fmtDate(x.startDate))} – ${esc(fmtDate(x.endDate))} · ${x.mode === 'off' ? 'sin entrenar' : 'flexibles'}</span>
+        <span class="x-ctl"><button type="button" class="btn" data-vedit="${esc(x.id)}">${icon('edit')}</button><button type="button" class="btn danger" data-vdel="${esc(x.id)}" aria-label="Quitar vacaciones">${icon('trash')}</button></span></li>`).join('')}</ul>` : '';
+    }
+    function deleteVac(id) {
+      D.deleted[id] = Date.now();
+      D.vacations = vacationsOf().filter(x => x.id !== id);
+      const n = reconcileFutureSessions(D, { reason: 'vacaciones' });
+      save(); rerender(); if ($('vac-dialog').open) vacSync();
+      showToast(`Vacaciones quitadas · ${n} ${n === 1 ? 'entreno vuelve' : 'entrenos vuelven'} al plan`);
+    }
+    $('vac-form').addEventListener('input', vacSync);
+    $('vac-form').addEventListener('change', vacSync);
+    $('vac-list').addEventListener('click', e => {
+      const d = e.target.closest('[data-vdel]'), ed = e.target.closest('[data-vedit]');
+      if (d) { e.preventDefault(); deleteVac(d.dataset.vdel); }
+      else if (ed) { e.preventDefault(); openVac(ed.dataset.vedit); }
+    });
+    $('vac-form').addEventListener('submit', e => {
+      e.preventDefault();
+      const v = vacRead();
+      if ($('vac-submit').disabled) return;
+      const r = applyReturnRamp({ id: v.id, startDate: v.startDate, endDate: v.endDate, mode: v.mode });
+      if (!r) return;
+      save(); $('vac-dialog').close(); rerender();
+      showToast(`Vacaciones guardadas · ${r.changed} ${r.changed === 1 ? 'entreno ajustado' : 'entrenos ajustados'}`);
+    });
+
+    /* Dolor o molestia (seguir entrenando sin impacto) */
+    function openInjury() {
+      const i = D.injury || {};
+      $('inj-area').value = i.area || '';
+      $('inj-pain').value = String(injuryActive() ? i.painLevel : 3);
+      document.querySelectorAll('input[name=inj24]').forEach(r => { r.checked = r.value === (i.last24hOk === false && injuryActive() ? 'worse' : 'ok'); });
+      $('inj-clear').hidden = !injuryActive();
+      injPreview();
+      $('inj-dialog').showModal();
+    }
+    function injRead() {
+      const pain = clamp(Number($('inj-pain').value) || 0, 0, 10), ok24 = (document.querySelector('input[name=inj24]:checked') || {}).value !== 'worse';
+      return { active: pain > 0 || !ok24, area: $('inj-area').value.trim().slice(0, 40), painLevel: pain, last24hOk: ok24 };
+    }
+    function injPreview() {
+      const o = injRead(), T = todayKey();
+      const next = Object.values(D.months).flatMap(m => m.sessions).filter(s => !s.extra && s.date > T && s.date <= addDays(T, 10) && !protectedWhy(s)).sort((a, b) => a.date.localeCompare(b.date)).slice(0, 4);
+      const cap0 = safetyCap(D.profile);
+      $('inj-preview').innerHTML = !o.active ? '<p class="small">Sin dolor y bien en las últimas 24 h: sigues con el plan normal.</p>'
+        : `<p class="section-t" style="margin-top:12px">Próximos entrenos</p><ul class="rc-list">${next.map(s => { const a = buildInjuryAlternative({ ...s, type: s.alt || s.type }, o, cap0); return `<li><span class="rc-d">${esc(cap(fmtDayShort(s.date)))}</span><span>${a === s || a.type === s.type ? esc(s.title) : `${esc(s.alt ? TYPE_NAMES[s.alt] || s.alt : s.title)} → <b>${esc(a.title)}</b>`}</span></li>`; }).join('')}</ul>
+          <p class="tiny muted" style="margin:6px 0 0">${o.painLevel >= 7 || (o.painLevel >= 5 && !o.last24hOk) ? 'Dolor fuerte: movilidad suave o descanso. Si no mejora en 48–72 h, consulta con un fisio o médico.' : 'Las alternativas mantienen el motor aeróbico sin impacto y no cuentan para el tope de la tirada larga.'}</p>`;
+    }
+    $('inj-form').addEventListener('input', injPreview);
+    $('inj-form').addEventListener('change', injPreview);
+    $('inj-form').addEventListener('submit', e => {
+      e.preventDefault();
+      const o = injRead(), was = injuryActive();
+      D.injury = { ...o, since: was && D.injury.since ? D.injury.since : todayKey(), mt: Date.now() };
+      const n = reconcileFutureSessions(D, { reason: o.active ? 'lesión' : 'alta' });
+      save(); $('inj-dialog').close(); rerender();
+      showToast(o.active ? `Molestia guardada · ${n} ${n === 1 ? 'entreno pasa' : 'entrenos pasan'} a alternativas sin impacto` : 'Sin molestias: vuelve el plan normal');
+    });
+    $('inj-clear').addEventListener('click', () => {
+      D.injury = { ...(D.injury || {}), active: false, painLevel: 0, last24hOk: true, mt: Date.now() };
+      const n = reconcileFutureSessions(D, { reason: 'alta' });
+      save(); $('inj-dialog').close(); rerender();
+      showToast(`¡Alta! ${n} ${n === 1 ? 'entreno vuelve' : 'entrenos vuelven'} a ser de carrera`);
+    });
+    $('run-card').addEventListener('click', e => {
+      const b = e.target.closest('[data-run]');
+      if (!b) return;
+      if (b.dataset.run === 'vac') openVac();
+      else if (b.dataset.run === 'injury') openInjury();
+    });
+
+    /* Diagnóstico del test */
+    function renderTestCard() {
+      const box = $('testp-card'), t = (D.tests || []).filter(x => ['pending_file', 'ready', 'check', 'no_data'].includes(x.status)).pop();
+      box.hidden = !t;
+      if (!t) { box.innerHTML = ''; return; }
+      const name = (TESTS[t.test] || TESTS.custom).name, m = t.metrics || {};
+      const head = `<h2 class="card-title"><span>${icon('target')} ${esc(name)}</span><span class="tiny muted">${esc(fmtDate(t.date))}</span></h2>`;
+      const notes = (t.notes || []).length ? `<ul class="reasons">${t.notes.map(n => `<li>${esc(n)}</li>`).join('')}</ul>` : '';
+      if (t.status === 'pending_file') {
+        box.innerHTML = `${head}<p class="small">Test hecho: <b>falta el archivo del reloj</b>. Con él se calculan tu FC y ritmo de umbral y se propone el cambio de zonas; sin él no se cambia nada a ciegas.</p>
+          <div class="btn-row"><button type="button" class="btn primary" data-tp="file">${icon('upload')} Subir archivo (.fit, .gpx o .tcx)</button><button type="button" class="btn" data-tp="keep" data-id="${esc(t.id)}">Mantener zonas</button></div>`;
+        return;
+      }
+      const kpis = `<div class="kpis">${m.pace ? `<div class="kpi"><b>${esc(fmtPz(m.pace))}</b><span>ritmo medio /km</span></div>` : ''}${m.hr ? `<div class="kpi"><b>${m.hr}</b><span>FC media</span></div>` : ''}${m.ef ? `<div class="kpi"><b>${esc(dec1(m.ef))}</b><span>m/latido</span></div>` : ''}${m.dec != null ? `<div class="kpi"><b>${esc(dec1(m.dec))} %</b><span>desacople</span></div>` : ''}${m.vam ? `<div class="kpi"><b>${m.vam}</b><span>m/h en subida</span></div>` : ''}</div>`;
+      if (t.status !== 'ready') {
+        box.innerHTML = `${head}${kpis}${notes}<div class="btn-row"><button type="button" class="btn" data-tp="keep" data-id="${esc(t.id)}">Entendido</button></div>`;
+        return;
+      }
+      const P = D.profile, pr = t.proposed, np = { ...P, lthr: pr.lthr || P.lthr, ltPace: pr.ltPace || P.ltPace, hrZ: pr.hrZ || P.hrZ, paceZ: pr.paceZ || P.paceZ };
+      const hz0 = hrZones(P), hz1 = hrZones(np), pz0 = zonePaces(P), pz1 = zonePaces(np);
+      const zr = ZKEYS.map(z => `<tr><th><span class="zdot zc${ZONES[z].n}"></span>${esc(ZONES[z].short)}</th><td>${esc(hz0[z])}${pr.hrZ ? ` → <b>${esc(hz1[z])}</b>` : ''}</td><td>${pz0 ? esc(pz0[z]) : '—'}${pr.paceZ && pz1 ? ` → <b>${esc(pz1[z])}</b>` : ''}</td></tr>`).join('');
+      box.innerHTML = `${head}${kpis}
+        <table class="tp-table"><thead><tr><th></th><th>FC (ppm)</th><th>Ritmo (/km)</th></tr></thead><tbody>
+          <tr class="tp-lt"><th>Umbral</th><td>${t.cur.lthr || '—'}${pr.lthr ? ` → <b>${pr.lthr}</b>` : ''}</td><td>${t.cur.ltPace ? esc(fmtPz(t.cur.ltPace)) : '—'}${pr.ltPace ? ` → <b>${esc(fmtPz(pr.ltPace))}</b>` : ''}</td></tr>${zr}</tbody></table>
+        ${notes}
+        <div class="tp-edit" id="tp-edit" hidden><div class="grid2">
+          <div class="field"><label for="tp-lthr">FC de umbral</label><input type="number" id="tp-lthr" inputmode="numeric" min="100" max="220" value="${pr.lthr || t.cur.lthr || ''}" /></div>
+          <div class="field"><label for="tp-pace">Ritmo umbral (min:s/km)</label><input type="text" id="tp-pace" inputmode="decimal" value="${pr.ltPace || t.cur.ltPace ? esc(fmtPz(pr.ltPace || t.cur.ltPace)) : ''}" /></div></div>
+          <p class="tiny muted" style="margin:6px 0 0">Las zonas se recalculan con estos valores.</p></div>
+        <div class="btn-row" style="margin-top:10px"><button type="button" class="btn primary" data-tp="apply" data-id="${esc(t.id)}">${icon('check')} Aplicar</button>
+          <button type="button" class="btn" data-tp="edit" data-id="${esc(t.id)}">${icon('edit')} Editar y aplicar</button>
+          <button type="button" class="btn" data-tp="keep" data-id="${esc(t.id)}">Mantener</button></div>`;
+    }
+    $('testp-card').addEventListener('click', e => {
+      const b = e.target.closest('[data-tp]');
+      if (!b) return;
+      e.preventDefault();
+      const a = b.dataset.tp, id = b.dataset.id;
+      if (a === 'file') { $('act-file').click(); return; }
+      if (a === 'keep') { keepTestProposal(id); save(); rerender(); showToast('Zonas sin cambios'); return; }
+      if (a === 'edit') {
+        const ed = $('tp-edit');
+        if (ed.hidden) { ed.hidden = false; b.innerHTML = `${icon('check')} Aplicar con estos valores`; $('tp-lthr').focus(); return; }
+        const lthr = Number($('tp-lthr').value), pace = parsePz($('tp-pace').value);
+        const n = applyTestProposal(id, { lthr: lthr || null, ltPace: pace || null });
+        if (n == null) return;
+        save(); rerender(); showToast(`Zonas actualizadas con tus valores · ${n} ${n === 1 ? 'entreno ajustado' : 'entrenos ajustados'} desde mañana`);
+        return;
+      }
+      if (a === 'apply') {
+        const n = applyTestProposal(id);
+        if (n == null) return;
+        save(); rerender(); showToast(`Zonas actualizadas · ${n} ${n === 1 ? 'entreno ajustado' : 'entrenos ajustados'} desde mañana`);
+      }
+    });
+    $('reconcile-card').addEventListener('click', e => { if (e.target.closest('[data-rc=ok]')) { D.seen.reconcileSeen = D.lastReconcileLog && D.lastReconcileLog.at; save(); rerender(); } });
+

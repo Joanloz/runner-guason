@@ -186,6 +186,8 @@
         <p id="sleep-msg" class="hint" aria-live="polite"></p>
       </section>
 
+      <section class="card" id="testp-card" aria-label="Diagnóstico del test" hidden></section>
+
       <section id="test-banner" class="card banner" hidden>
         <h2 class="card-title"><span><svg class="icon"><use href="#i-timer"/></svg> Calibración con test escalonado</span></h2>
         <p id="test-recommendation"></p>
@@ -193,13 +195,14 @@
     </div>
 
     <div class="col col-b">
+      <section class="card" id="reconcile-card" aria-label="Qué cambia" hidden></section>
       <section class="card" id="month-card" aria-labelledby="month-title">
         <div class="month-head">
           <div style="min-width:0">
             <h2 id="month-title">—</h2>
             <p id="month-sub"></p>
           </div>
-          <span class="badge" title="El volumen y la intensidad de este mes no cambian hasta que acabe"><svg class="icon"><use href="#i-lock"/></svg> Congelado</span>
+          <span class="badge" title="Se reajusta desde mañana cuando cambias algo; lo hecho y lo fijado no cambia"><svg class="icon"><use href="#i-refresh"/></svg> Se ajusta solo</span>
         </div>
         <div class="badges" style="margin-top:10px" id="month-badges"></div>
         <div class="meter" aria-hidden="true"><b id="month-meter" style="width:0"></b></div>
@@ -610,10 +613,7 @@
       </div>
       <div class="sheet-foot">
         <p class="form-error" id="form-error" hidden>Revisa los campos marcados en rojo.</p>
-        <div id="redo-wrap" hidden>
-          <p class="tiny muted" style="margin:0 0 6px">El plan de este mes está congelado: los cambios se aplican al mes que viene.</p>
-          <label class="check-row" style="margin:0 0 10px"><input type="checkbox" id="redo-now" /> Rehacer ya los entrenos pendientes desde mañana</label>
-        </div>
+        <p class="tiny muted" id="redo-note" style="margin:0 0 8px">Al guardar, el plan se reajusta desde mañana; lo hecho y lo fijado no cambia.</p>
         <button type="submit" class="btn-primary" id="profile-submit">Generar planificación</button>
       </div>
     </form>
@@ -758,6 +758,64 @@
     </form>
   </dialog>
 
+  <!-- VIAJE / VACACIONES -->
+  <dialog id="vac-dialog" class="sheet" aria-labelledby="vac-h">
+    <form id="vac-form" class="sheet-panel" novalidate>
+      <div class="sheet-head">
+        <div><h3 id="vac-h">Viaje o vacaciones</h3><p>Esos días sin entrenos (o suaves y opcionales) y vuelta progresiva al plan.</p></div>
+        <button type="button" class="icon-btn" data-close aria-label="Cerrar"><svg class="icon"><use href="#i-x"/></svg></button>
+      </div>
+      <div class="sheet-body">
+        <div class="opts" role="radiogroup" aria-label="Duración" style="grid-template-columns:repeat(5,minmax(0,1fr))">
+          <label class="opt"><input type="radio" name="vacLen" value="finde" /><span>Finde<small>2 días</small></span></label>
+          <label class="opt"><input type="radio" name="vacLen" value="d7" /><span>7 días</span></label>
+          <label class="opt"><input type="radio" name="vacLen" value="d15" /><span>15 días</span></label>
+          <label class="opt"><input type="radio" name="vacLen" value="d30" /><span>30 días</span></label>
+          <label class="opt"><input type="radio" name="vacLen" value="free" /><span>Libre</span></label>
+        </div>
+        <div class="grid2" style="margin-top:10px">
+          <div class="field"><label for="vac-start">Salida</label><input type="date" id="vac-start" /></div>
+          <div class="field"><label for="vac-end">Vuelta (último día fuera)</label><input type="date" id="vac-end" /><span class="err" id="err-vac-end"></span></div>
+        </div>
+        <div class="opts" role="radiogroup" aria-label="Modo" style="margin-top:10px">
+          <label class="opt"><input type="radio" name="vacMode" value="off" /><span>Sin entrenar<small>Descanso total</small></span></label>
+          <label class="opt"><input type="radio" name="vacMode" value="flex" /><span>Flexible<small>Rodajes suaves opcionales</small></span></label>
+        </div>
+        <div id="vac-preview"></div>
+        <div id="vac-list"></div>
+      </div>
+      <div class="sheet-foot"><button type="submit" class="btn-primary" id="vac-submit">Guardar vacaciones</button></div>
+    </form>
+  </dialog>
+
+  <!-- DOLOR O MOLESTIA -->
+  <dialog id="inj-dialog" class="sheet" aria-labelledby="inj-h">
+    <form id="inj-form" class="sheet-panel" novalidate>
+      <div class="sheet-head">
+        <div><h3 id="inj-h">Dolor o molestia</h3><p>Sigues entrenando con alternativas sin impacto mientras duela. Si no puedes entrenar nada, usa «Lesión / parón».</p></div>
+        <button type="button" class="icon-btn" data-close aria-label="Cerrar"><svg class="icon"><use href="#i-x"/></svg></button>
+      </div>
+      <div class="sheet-body">
+        <div class="field"><label for="inj-area">Zona</label><input type="text" id="inj-area" maxlength="40" autocomplete="off" placeholder="Rodilla, tobillo, gemelo…" /></div>
+        <div class="field" style="margin-top:10px"><label for="inj-pain">Dolor al correr o al bajar escaleras</label>
+          <select id="inj-pain">
+            <option value="0">0 · sin dolor</option><option value="1">1 · casi nada</option><option value="2">2 · leve</option><option value="3">3 · leve, molesta</option>
+            <option value="4">4 · medio</option><option value="5">5 · medio, cambia la pisada</option><option value="6">6 · medio-fuerte</option>
+            <option value="7">7 · fuerte</option><option value="8">8 · muy fuerte</option><option value="9">9 · casi no puedo</option><option value="10">10 · no puedo</option>
+          </select></div>
+        <div class="opts" role="radiogroup" aria-label="Últimas 24 horas" style="margin-top:10px">
+          <label class="opt"><input type="radio" name="inj24" value="ok" /><span>Igual o mejor<small>que ayer</small></span></label>
+          <label class="opt"><input type="radio" name="inj24" value="worse" /><span>Peor<small>en las últimas 24 h</small></span></label>
+        </div>
+        <div id="inj-preview"></div>
+      </div>
+      <div class="sheet-foot">
+        <button type="button" class="btn" id="inj-clear" hidden>Ya estoy bien (alta)</button>
+        <button type="submit" class="btn-primary" id="inj-submit">Guardar</button>
+      </div>
+    </form>
+  </dialog>
+
   <!-- AÑADIR ENTRENO (varios en el mismo día) -->
   <dialog id="extra-dialog" class="sheet" aria-labelledby="xt-h">
     <form id="extra-form" class="sheet-panel" novalidate>
@@ -771,6 +829,7 @@
           <div class="field"><label for="xt-slot">Franja</label><select id="xt-slot"><option value="">Sin franja</option><option value="am">Mañana</option><option value="pm">Tarde</option><option value="night">Noche</option></select></div>
         </div>
         <div class="field" style="margin-top:10px"><label for="xt-type">Tipo de entreno</label><select id="xt-type"></select></div>
+        <div class="field" id="xt-var-f" style="margin-top:10px" hidden><label for="xt-var">Variante de fuerza</label><select id="xt-var"><option value="">La que toca esta semana</option><option value="A">A</option><option value="B">B</option><option value="C">C</option></select></div>
         <div id="xt-custom" hidden>
           <div class="field" style="margin-top:10px"><label for="xt-title">Título</label><input type="text" id="xt-title" maxlength="60" autocomplete="off" placeholder="Por ejemplo: bici suave, pádel, rodaje con amigos" /></div>
           <div class="grid2" style="margin-top:10px">

@@ -88,7 +88,7 @@ export default async function (api) {
   const before = await J(`monthStats(D.months['2027-02'], '2027-02-03')`);
   await click('#today-extra [data-xadd]');
   ok(await wait(`document.getElementById('extra-dialog').open && document.getElementById('xt-date').value === '${T}'`), '«Añadir entreno» en Hoy abre el diálogo con la fecha');
-  ok(await ev(`[...document.getElementById('xt-type').options].map(o => o.value).join() === XTYPES.trail.join()`), 'cualquier tipo: calidad, tirada, rodaje, fuerza, movilidad, carrera o personalizado');
+  ok(await ev(`[...document.getElementById('xt-type').options].map(o => o.value).join() === XALL.join()`), 'cualquier tipo: calidad, tirada, rodaje, fuerza, movilidad, carrera o personalizado');
   await pick('xt-type', 'technique'); await pick('xt-slot', 'pm');
   ok(await wait(`document.getElementById('xt-preview').textContent.includes('Técnica y movilidad')`), 'vista previa del entreno');
   await shot('76-anadir-entreno');

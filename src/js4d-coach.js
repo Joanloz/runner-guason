@@ -306,7 +306,7 @@
       return { type, date, slot };
     }
     function chatPropose(intent, text = '') {
-      const T = todayKey(), s = chatTarget(intent), frozen = '<span class="tiny muted">El plan del mes sigue congelado: solo cambia esta sesión.</span>';
+      const T = todayKey(), s = chatTarget(intent), frozen = '<span class="tiny muted">Solo cambia esta sesión; el resto del plan sigue igual.</span>';
       const none = { text: 'Hoy no tienes entreno: toca descanso. Si quieres, pregúntame por el de mañana desde su ficha.' };
       switch (intent) {
         case 'tired': {

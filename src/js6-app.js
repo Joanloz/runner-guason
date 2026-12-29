@@ -249,6 +249,7 @@
         else if (a === 'move') openMove(id);
         else if (a === 'log-save') saveLog(id, holder);
         else if (a === 'flat') toggleFlat(id);
+        else if (a === 'pin') togglePin(id);
         else if (a === 'tech') openTech(act.dataset.ex, act.dataset.dose);
         else if (a === 'open') {
           const el = document.querySelector(`#weeks details[data-sid="${CSS.escape(id)}"]`);

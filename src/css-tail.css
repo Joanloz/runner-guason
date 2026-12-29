@@ -258,5 +258,24 @@
     .x-ctl { display: flex; gap: 8px; }
     .x-ctl .btn.danger { padding-left: 12px; padding-right: 12px; }
     .im-row .im-eff { display: block; margin-top: 2px; font-size: 12px; }
+    /* Paso 4: qué cambia, fijar, vacaciones, molestia y diagnóstico del test */
+    .rc-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+    .rc-list li { display: flex; gap: 10px; align-items: baseline; justify-content: space-between; font-size: 14px; }
+    .rc-list li > span:last-child:not(.x-ctl) { flex: 1; min-width: 0; }
+    .rc-list .rc-d { flex: 0 0 auto; min-width: 74px; color: var(--muted); font-size: 13px; }
+    .rc-list.kept li { opacity: .85; }
+    .tag.pin { display: inline-flex; align-items: center; gap: 3px; }
+    .tag.pin .icon { width: 12px; height: 12px; }
+    .pin-btn, .flat-btn { width: 100%; }
+    .tp-table { width: 100%; border-collapse: collapse; margin: 10px 0 4px; font-size: 13px; }
+    .tp-table th, .tp-table td { text-align: left; padding: 5px 4px; border-bottom: 1px solid var(--line, rgba(127,127,127,.18)); font-weight: 400; }
+    .tp-table thead th { color: var(--muted); font-size: 12px; }
+    .tp-table tbody th { white-space: nowrap; }
+    .tp-table .tp-lt td, .tp-table .tp-lt th { font-weight: 600; }
+    .zdot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; background: var(--zc, currentColor); }
+    #vac-dialog .opts .opt span { font-size: 13px; }
+    #testp-card .btn-row { flex-wrap: wrap; }
+    #testp-card .btn-row .btn { flex: 1 1 40%; white-space: nowrap; }
+    #testp-card .btn-row [data-tp=apply], #testp-card .btn-row [data-tp=file] { flex: 1 1 100%; }
   </style>
 </head>

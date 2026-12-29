@@ -56,8 +56,6 @@
       $('profile-close').hidden = !p.onboarded;
       $('profile-h').textContent = p.onboarded ? 'Tu perfil y objetivo' : 'Diagnóstico inicial';
       $('profile-submit').textContent = p.onboarded ? 'Guardar' : 'Generar mi plan del mes';
-      $('redo-wrap').hidden = !(p.onboarded && curMonth() && D.run.status === 'active');
-      $('redo-now').checked = false;
       $('lthr-input').value = p.lthr || ''; $('ltpace-input').value = p.ltPace ? fmtPace(p.ltPace) : '';
       ['lthr-input', 'ltpace-input'].forEach(id => setError($(id), `err-${id.replace('-input', '')}`, ''));
       setRadio('guide', guideOf(p)); setRadio('testsPerYear', p.testsPerYear === 1 ? 1 : 2);
@@ -206,14 +204,13 @@
         else if (!raceDate && next) raced = deleteRace(next.id);
       }
       if (first) {
-      } else if ($('redo-now').checked && curMonth() && D.run.status === 'active') redone = redoFromTomorrow(monthOf(todayKey()));
-      else if (D.run.status === 'active' && !raced) refreshForecast(); // los meses previstos siguen siempre al perfil
+      } else if (D.run.status === 'active' && !raced) redone = reconcileFutureSessions(D, { reason: 'perfil' }); // sin congelación: lo futuro sigue al perfil (lo hecho y lo fijado no cambia)
       save();
       $('profile-dialog').close();
       rerender();
       route();
-      if (first) showToast(nextRaceAhead() ? 'Plan completo generado hasta la carrera (y 12 meses por delante)' : `Plan generado: ${fmtMonth(monthOf(todayKey()))} congelado y 12 meses previstos`);
-      else showToast(redone ? `Perfil guardado · ${redone} entrenos rehechos desde mañana` : raced ? 'Perfil guardado · entrenos ajustados a la carrera desde mañana' : planHorizon() ? 'Perfil guardado · este mes sigue igual; el plan previsto ya está al día' : 'Perfil guardado · se aplicará el mes que viene');
+      if (first) showToast(nextRaceAhead() ? 'Plan completo generado hasta la carrera (y 12 meses por delante)' : `Plan generado: ${fmtMonth(monthOf(todayKey()))} y 12 meses previstos`);
+      else showToast(redone ? `Perfil guardado · ${redone} ${redone === 1 ? 'entreno ajustado' : 'entrenos ajustados'} desde mañana (lo hecho y lo fijado no cambia)` : raced ? 'Perfil guardado · entrenos ajustados a la carrera desde mañana' : 'Perfil guardado · el plan ya estaba al día');
     }
 
     /* ================= Marcas ================= */

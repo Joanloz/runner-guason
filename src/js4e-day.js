@@ -7,6 +7,12 @@
       road: ['easy', 'long', 'intervals', 'tempo', 'recovery', 'strength', 'strength2', 'technique', 'xrace', 'custom'],
       opos: ['aerobic', 'fondo', 'series', 'speed', 'mock', 'ostrength', 'circuit', 'technique', 'xrace', 'custom']
     };
+    // Catálogo completo para «Añadir entreno», sin ocultar por módulo.
+    const XGROUPS = [['Carrera y trail', ['easy', 'long', 'recovery', 'fartlek', 'xrace']], ['Calidad', ['hills', 'threshold', 'intervals', 'tempo']],
+      ['Fuerza y movilidad', ['strength', 'strength2', 'technique', 'mobility']], ['Sin impacto', ['bike', 'swim', 'aquajog', 'elliptical', 'row']],
+      ['Oposición y pruebas físicas', ['aerobic', 'fondo', 'series', 'speed', 'mock', 'ostrength', 'circuit']], ['Otros', ['custom']]];
+    const XALL = XGROUPS.flatMap(g => g[1]);
+    const isCross = t => Boolean(CROSS[t]) && t !== 'gym';
     const XNAMES = { ...TYPE_NAMES, mock: 'Simulacro / prueba física', xrace: 'Carrera o prueba', custom: 'Personalizado (título, duración, km, D+ y zona)' };
     function dayList(k) {
       const m = D.months[monthOf(k)];
@@ -22,9 +28,15 @@
     function buildExtra(o) {
       const p = D.profile, k = o.date;
       const wk = Math.floor(diffDays('2024-01-01', mondayOf(k)) / 7);
-      const c = ctxFor(p, 1, 1, false, p.module === 'opos' ? null : safetyCap(p), { v: wk % 3, sv: wk % 3, clash: dayList(addDays(k, 1)).some(demanding) });
+      const sv = ['A', 'B', 'C'].indexOf(o.variant);
+      const c = ctxFor(p, 1, 1, false, p.module === 'opos' ? null : safetyCap(p), { v: wk % 3, sv: sv >= 0 ? sv : wk % 3, clash: dayList(addDays(k, 1)).some(demanding) });
       let s;
-      if (o.type === 'custom' || o.type === 'xrace') {
+      if (isCross(o.type)) {
+        const X = CROSS[o.type], z = ZONES[o.zone] ? o.zone : o.type === 'mobility' ? 'Z1' : 'Z2', dur = clamp(Math.round(Number(o.dur) || 45), 5, 600), km = Number(o.km) > 0 ? Math.round(Number(o.km) * 10) / 10 : 0;
+        s = { type: o.type, kind: 'cross', load: ZONES[z].n >= 4 ? 'mid' : 'low', icon: X.icon, label: 'Sin impacto', impact: X.impact, title: String(o.title || '').trim().slice(0, 60) || X.name, durMin: dur, km,
+          steps: o.type === 'mobility' ? [['Movilidad', `${dur}′ de movilidad suave (cadera, tobillo, columna)`, true]] : [['Bloque principal', `${hm(dur)}${km ? ` · ${String(km).replace('.', ',')} km` : ''} en {${z}}`, true]],
+          note: X.impact === 'none' ? 'Sin impacto: suma al motor aeróbico sin cargar tendones; no cuenta para el tope de la tirada larga.' : 'Poco impacto.' };
+      } else if (o.type === 'custom' || o.type === 'xrace') {
         const race = o.type === 'xrace', z = ZONES[o.zone] ? o.zone : race ? 'Z4' : 'Z2', n = ZONES[z].n;
         const dur = clamp(Math.round(Number(o.dur) || 45), 5, 600), km = Number(o.km) > 0 ? Math.round(Number(o.km) * 10) / 10 : 0, up = Number(o.up) > 0 ? Math.round(Number(o.up)) : 0;
         const bits = [hm(dur), km ? `${String(km).replace('.', ',')} km` : '', up ? `+${up} m` : ''].filter(Boolean).join(' · ');
@@ -72,13 +84,14 @@
       xEdit = s ? s.id : null;
       const mod = D.profile.module;
       $('xt-h').textContent = s ? 'Editar entreno extra' : 'Añadir entreno';
-      $('xt-type').innerHTML = XTYPES[mod].map(t => `<option value="${t}">${esc(XNAMES[t] || t)}</option>`).join('');
+      $('xt-type').innerHTML = XGROUPS.map(([g, ts]) => `<optgroup label="${esc(g)}">${ts.map(t => `<option value="${t}">${esc(XNAMES[t] || t)}</option>`).join('')}</optgroup>`).join('');
       $('xt-zone').innerHTML = Object.keys(ZONES).map(z => `<option value="${z}">${esc(ZONES[z].short)} · ${esc(ZONES[z].name)}</option>`).join('');
       $('xt-date').value = s ? s.date : date || todayKey();
       $('xt-slot').value = s ? s.slot : '';
-      $('xt-type').value = s && XTYPES[mod].includes(s.type) ? s.type : mod === 'opos' ? 'ostrength' : 'strength';
-      $('xt-title').value = s && (s.type === 'custom' || s.type === 'xrace') ? s.title : '';
-      $('xt-dur').value = s && (s.type === 'custom' || s.type === 'xrace') ? s.durMin : 45;
+      $('xt-type').value = s && XALL.includes(s.type) ? s.type : mod === 'opos' ? 'ostrength' : 'strength';
+      $('xt-var').value = s && s.strengthPack ? s.strengthPack.v : '';
+      $('xt-title').value = s && (s.type === 'custom' || s.type === 'xrace' || isCross(s.type)) ? s.title : '';
+      $('xt-dur').value = s && (s.type === 'custom' || s.type === 'xrace' || isCross(s.type)) ? s.durMin : 45;
       $('xt-km').value = s && s.km ? s.km : '';
       $('xt-up').value = s && s.dplus && (s.type === 'custom' || s.type === 'xrace') ? s.dplus : '';
       const z = s && s.steps ? (String(s.steps[0][1]).match(/Z[1-6]/) || ['Z2'])[0] : 'Z2';
@@ -91,13 +104,14 @@
     }
     function xtRead() {
       return { id: xEdit, date: $('xt-date').value, slot: $('xt-slot').value, type: $('xt-type').value, title: $('xt-title').value,
-        dur: $('xt-dur').value, km: $('xt-km').value, up: $('xt-up').value, zone: $('xt-zone').value };
+        dur: $('xt-dur').value, km: $('xt-km').value, up: $('xt-up').value, zone: $('xt-zone').value, variant: $('xt-var').value };
     }
     const xtDateErr = d => (!isDateKey(d) ? 'Elige la fecha' : !D.months[monthOf(d)] ? `Solo en meses con plan (están previstos los próximos ${PLAN_MONTHS})` : '');
     function xtPreview() {
-      const o = xtRead(), custom = o.type === 'custom' || o.type === 'xrace';
+      const o = xtRead(), custom = o.type === 'custom' || o.type === 'xrace' || isCross(o.type);
       $('xt-custom').hidden = !custom;
-      $('xt-up-f').hidden = D.profile.module !== 'trail';
+      $('xt-up-f').hidden = D.profile.module !== 'trail' || isCross(o.type);
+      $('xt-var-f').hidden = !['strength', 'strength2'].includes(o.type);
       const err = xtDateErr(o.date), warn = $('xt-warn');
       if (err) { $('xt-preview').innerHTML = ''; warn.hidden = true; return null; }
       const x = buildExtra(o);
