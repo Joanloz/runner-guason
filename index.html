@@ -2312,7 +2312,8 @@
       rest: 'Descanso', easy: 'Rodaje', long: 'Tirada larga', recovery: 'Regenerativo', hills: 'Cuestas', threshold: 'Umbral',
       intervals: 'Series', tempo: 'Tempo', strength: 'Fuerza', strength2: 'Fuerza suave / excéntrica', technique: 'Técnica y movilidad',
       fartlek: 'Fartlek suave', series: 'Series (1000 m)', speed: 'Velocidad / agilidad', aerobic: 'Rodaje aeróbico',
-      circuit: 'Técnica específica', ostrength: 'Fuerza de la oposición', fondo: 'Fondo aeróbico'
+      circuit: 'Técnica específica', ostrength: 'Fuerza de la oposición', fondo: 'Fondo aeróbico',
+      bike: 'Bici (sin impacto)', swim: 'Natación', aquajog: 'Aquajogging', elliptical: 'Elíptica', row: 'Remo', gym: 'Fuerza adaptada', mobility: 'Movilidad o descanso'
     };
     const MODULE_TYPES = {
       trail: ['rest', 'easy', 'long', 'hills', 'threshold', 'recovery', 'fartlek', 'strength', 'strength2', 'technique'],
@@ -2389,8 +2390,13 @@
     }
     const defaultData = () => ({
       v: DATA_V, profile: clone(DEFAULT_PROFILE), months: {}, marks: [], library: [], deleted: {}, run: defaultRun(), runs: [], activities: [],
-      sleep: { date: null, bad: false }, warned: {}, seen: {}, updatedAt: 0
+      sleep: { date: null, bad: false }, warned: {}, seen: {}, vacations: [], injury: null, lastReconcileLog: null, updatedAt: 0
     });
+    function normalizeInjury(x) {
+      if (!x || typeof x !== 'object') return null;
+      return { active: Boolean(x.active), area: typeof x.area === 'string' ? x.area.slice(0, 40) : '', painLevel: clamp(Math.round(Number(x.painLevel) || 0), 0, 10),
+        last24hOk: x.last24hOk !== false, since: isDateKey(x.since) ? x.since : null, mt: Number(x.mt) || 0 };
+    }
 
     function normalizeProfile(p) {
       const d = clone(DEFAULT_PROFILE);
@@ -2435,7 +2441,9 @@
         pw: Number(s.pw) > 0 ? Math.round(Number(s.pw)) : 0, pwN: Number(s.pwN) > 0 ? Math.round(Number(s.pwN)) : 0, blk: MACRO[s.blk] ? s.blk : '',
         log: normalizeLog(s.log), flat: Boolean(s.flat), mt: Number(s.mt) || 0,
         extra: Boolean(s.extra), slot: SLOTS[s.slot] ? s.slot : '', km: Number(s.km) > 0 && Number(s.km) <= 300 ? Math.round(Number(s.km) * 10) / 10 : 0,
-        strengthPack: normalizePack(s.strengthPack)
+        strengthPack: normalizePack(s.strengthPack),
+        pinned: Boolean(s.pinned), impact: ['none', 'low'].includes(s.impact) ? s.impact : '', alt: typeof s.alt === 'string' ? s.alt.slice(0, 20) : '',
+        opt: Boolean(s.opt), why: typeof s.why === 'string' ? s.why.slice(0, 20) : ''
       };
     }
     // Franja opcional de los entrenos extra (varios en el mismo día).
@@ -2517,6 +2525,9 @@
       d.sleep = raw.sleep && typeof raw.sleep === 'object' ? { date: raw.sleep.date || null, bad: Boolean(raw.sleep.bad), ...(raw.sleep.why === 'tired' ? { why: 'tired' } : {}) } : d.sleep;
       d.warned = raw.warned && typeof raw.warned === 'object' ? raw.warned : {};
       d.seen = raw.seen && typeof raw.seen === 'object' ? raw.seen : {};
+      d.vacations = (Array.isArray(raw.vacations) ? raw.vacations : []).map(normalizeVacation).filter(v => v && !d.deleted[v.id]).slice(-40);
+      d.injury = normalizeInjury(raw.injury);
+      d.lastReconcileLog = raw.lastReconcileLog && typeof raw.lastReconcileLog === 'object' ? raw.lastReconcileLog : null;
       d.updatedAt = Number(raw.updatedAt) || 0;
       return d;
     }
@@ -3030,7 +3041,13 @@
         let type = planTypeFor(k, pk, phase, firstWd, mk, hardIdx);
         if (QUALITY.has(layoutFor(p)[weekdayIdx(k)])) hardIdx++;
         if (type === 'rest') continue;
+        const vac = vacationOn(k);
+        if (vac && vac.mode === 'off' && type !== 'race') continue;
         if (mw) type = macroType(type, mw, pk);
+        const rp = type === 'race' ? null : returnRampFor(k);
+        // Vacaciones flexibles y vuelta de vacaciones: sin calidad; en flex, todo suave y opcional.
+        if (vac && type !== 'race') type = QUALITY.has(type) || type === 'long' || type === 'fondo' ? (p.module === 'opos' ? 'aerobic' : 'easy') : /strength/.test(type) ? 'technique' : type;
+        else if (rp && rp.noQ && QUALITY.has(type)) type = p.module === 'opos' ? 'aerobic' : 'fartlek';
         // Simulacro de oposición en la 3.ª semana de los meses normales.
         if (p.module === 'opos' && type === 'speed' && wi === 2 && weeks >= 4 && ['build', 'consolidate', 'plan'].includes(phase)) type = 'mock';
         const cap = projectCap(cap0, k, T);
@@ -3039,12 +3056,16 @@
           cyc, sv: ((mw ? mw.j : wi) + cyc) % 3, bump, clash: strengthClash(k, pk) };
         // Progresión continua (sin estancarse): cada bloque de 4 semanas la calidad gana densidad aunque el volumen llegue a su techo.
         const dens = QUALITY.has(type) && !reload && !(mw && (mw.deload || mw.phase === 'afinamiento' || mw.phase === 'transicion')) ? (1 + 0.03 * Math.min(cyc, 6)) * (bump ? 1.05 : 1) : 1;
-        const c = mw ? ctxFor(pk, mw.load * adjFactor(adj) * (reload ? 0.75 : 1) * taperMult(k, pk) * dens, mw.deload ? 0.82 : 1, reload, cap, vx)
-          : ctxFor(pk, f * taperMult(k, pk) * dens, weekMult(wi, phase), reload, cap, vx);
-        const s = makeSession(type, c);
+        const rf = (vac ? 0.6 : 1) * (rp ? (type === 'long' ? rp.longF : rp.f) : 1);
+        const c = mw ? ctxFor(pk, mw.load * adjFactor(adj) * (reload ? 0.75 : 1) * taperMult(k, pk) * dens * rf, mw.deload ? 0.82 : 1, reload, cap, vx)
+          : ctxFor(pk, f * taperMult(k, pk) * dens * rf, weekMult(wi, phase), reload, cap, vx);
+        let s = makeSession(type, c);
+        if (vac) { s.note = (s.note ? s.note + ' ' : '') + 'Vacaciones flexibles: opcional, suave y sin reloj.'; s.opt = true; s.why = 'vacaciones'; }
+        else if (rp) { s.note = (s.note ? s.note + ' ' : '') + `Vuelta de vacaciones (${rp.label}): carga al ${Math.round(rp.f * 100)} %${rp.noQ ? ', aún sin series' : ''}.`; s.why = 'vuelta'; }
         if (vx.deload && s.kind !== 'strength' && s.type !== 'race') s.note = (s.note ? s.note + ' ' : '') + deloadNote(s, pk);
         s.dur = s.type === 'race' ? '' : s.kind === 'strength' ? `${s.durMin}′` : `≈ ${hm(s.durMin)}`;
         s.fuel = fuelFor(s, c);
+        if (injuryActive() && k >= todayKey() && k <= addDays(todayKey(), 10) && (!D.injury.since || k >= D.injury.since)) s = buildInjuryAlternative({ date: k, ...s }, D.injury, cap);
         out.push({ id: newId(), date: k, orig: k, week: wi, ...s, pw: mw ? mw.j + 1 : 0, pwN: mw ? mw.n : 0, blk: mw ? mw.phase : '',
           done: false, doneAt: null, late: false, feel: null, feelAt: null, feelLate: false, mt: Date.now() });
       }
@@ -3087,22 +3108,167 @@
     function redoFromTomorrow(mk) {
       const m = D.months[mk];
       if (!m) return 0;
-      const from = addDays(todayKey(), 1);
-      const fresh = generateSessions(mk, D.profile, m.phase, m.step, from > `${mk}-01` ? from : `${mk}-01`, m.adj, m.bump);
-      const keep = m.sessions.filter(s => s.date < from || s.done || s.extra);
-      keepFlat(m.sessions.filter(s => !keep.includes(s)), fresh);
-      m.sessions.forEach(s => { if (!keep.includes(s)) D.deleted[s.id] = Date.now(); });
-      const taken = new Set(keep.filter(s => !s.extra).map(s => s.date));
-      m.sessions = [...keep, ...fresh.filter(s => !taken.has(s.date))].sort((a, b) => a.date.localeCompare(b.date));
-      m.module = D.profile.module; m.goal = goalLabel(); m.days = D.profile.days; m.redoneAt = Date.now(); m.gen = 2;
+      // Rehace el mes desde mañana y los meses previstos; lo hecho, con actividad, con sensación o fijado no se toca.
+      const n = reconcileFutureSessions(D, { reason: 'rehacer' });
+      m.redoneAt = Date.now();
       logEvent('plan_redo', { month: mk });
-      return fresh.length + refreshForecast();
+      return n;
+    }
+
+    /* ================= Reajuste de lo futuro (sin congelación rígida) ================= */
+    // Lo que el corredor ya ha tocado nunca se cambia: hecha, con actividad del reloj, con sensación, fijada o entreno extra.
+    // Tampoco revive nada que esté en «deleted» (120 días).
+    function protectedWhy(s, plan = D) {
+      if (s.act || s.activityId) return 'con actividad';
+      if (s.done) return 'hecha';
+      if (s.pinned) return 'fijada';
+      if (s.feel) return 'con sensación';
+      if (s.extra) return 'entreno extra';
+      if (plan.deleted && plan.deleted[s.id]) return 'borrada';
+      return '';
+    }
+    const sameSession = (a, b) => a.type === b.type && a.title === b.title && a.durMin === b.durMin && (a.dplus || 0) === (b.dplus || 0) && Boolean(a.impact) === Boolean(b.impact);
+    // Recalcula las sesiones futuras (date > hoy) de los meses abiertos con el perfil, las vacaciones y la lesión actuales.
+    //  ctx: { from, months: [claves], reason }. Devuelve cuántas sesiones cambian y guarda plan.lastReconcileLog.
+    function reconcileFutureSessions(plan = D, ctx = {}) {
+      const T = todayKey(), from = ctx.from && ctx.from > T ? ctx.from : addDays(T, 1);
+      const base = lastFixed();
+      const log = { at: Date.now(), reason: String(ctx.reason || 'perfil').slice(0, 40), from, changed: [], added: [], removed: [], kept: [] };
+      const L = 80, push = (arr, x) => { if (arr.length < L) arr.push(x); };
+      let n = 0;
+      Object.keys(plan.months).sort().forEach(k => {
+        const m = plan.months[k];
+        if (!m || m.closed || lastDayKey(k) < from || (ctx.months && !ctx.months.includes(k))) return;
+        const start = from > `${k}-01` ? from : `${k}-01`;
+        const prog = m.forecast ? { phase: 'plan', step: base ? base.step : m.step, adj: base ? base.adj : m.adj, bump: 0 }
+          : { phase: m.phase, step: m.step, adj: m.adj, bump: m.bump };
+        const fresh = generateSessions(k, plan.profile, prog.phase, prog.step, start, prog.adj, prog.bump);
+        const future = m.sessions.filter(s => s.date >= start);
+        const keep = future.filter(s => protectedWhy(s, plan));
+        keep.forEach(s => push(log.kept, { id: s.id, date: s.date, title: s.title, why: protectedWhy(s, plan) }));
+        const takenDays = new Set(keep.filter(s => !s.extra).map(s => s.date));
+        const oldByDate = new Map(future.filter(s => !keep.includes(s) && !s.extra).map(s => [s.date, s]));
+        keepFlat([...oldByDate.values()], fresh);
+        const next = [];
+        fresh.forEach(s => {
+          if (takenDays.has(s.date)) return;
+          const o = oldByDate.get(s.date);
+          if (o) {
+            oldByDate.delete(s.date);
+            if (sameSession(o, s)) { next.push(o); return; }
+            if (!plan.deleted[o.id]) s.id = o.id; // mismo día: conserva el id (no se acumulan borrados)
+            push(log.changed, { date: s.date, from: o.title, to: s.title, why: s.why || '' });
+          } else push(log.added, { date: s.date, to: s.title, why: s.why || '' });
+          if (plan.deleted[s.id]) s.id = newId();
+          n++; next.push(s);
+        });
+        oldByDate.forEach(o => { plan.deleted[o.id] = Date.now(); push(log.removed, { date: o.date, from: o.title }); n++; });
+        m.sessions = [...m.sessions.filter(s => s.date < start), ...keep, ...next].sort((a, b) => a.date.localeCompare(b.date));
+        m.module = plan.profile.module; m.goal = goalLabel(plan.profile); m.days = plan.profile.days; m.gen = 2;
+        if (!m.forecast) m.redoneAt = Date.now();
+        else Object.assign(m, { phase: 'plan', step: prog.step, adj: prog.adj, factor: +stepFactor(prog.step).toFixed(2), planName: runName() });
+      });
+      log.n = n;
+      plan.lastReconcileLog = log;
+      return n;
+    }
+
+    /* ================= Lesión: alternativas sin impacto ================= */
+    // injury: { active, area, painLevel 0–10, last24hOk, since, mt }. Sustituye el impacto según el dolor y las últimas 24 h.
+    // Las alternativas no son carrera (kind «cross», impact «none» o «low»): no cuentan para el tope de seguridad.
+    const CROSS = {
+      bike: { name: 'Bici suave', icon: 'activity', impact: 'none', k: 1.15 },
+      swim: { name: 'Natación', icon: 'activity', impact: 'none', k: 0.8 },
+      aquajog: { name: 'Aquajogging', icon: 'activity', impact: 'none', k: 1 },
+      elliptical: { name: 'Elíptica', icon: 'activity', impact: 'low', k: 1 },
+      row: { name: 'Remo', icon: 'activity', impact: 'low', k: 0.8 },
+      gym: { name: 'Fuerza adaptada', icon: 'dumbbell', impact: 'none', k: 1 },
+      mobility: { name: 'Movilidad o descanso', icon: 'leaf', impact: 'none', k: 1 }
+    };
+    const injuryActive = (inj = D.injury) => Boolean(inj && inj.active && (Number(inj.painLevel) > 0 || inj.last24hOk === false));
+    function buildInjuryAlternative(session, injury, cap = null) {
+      const s = session;
+      if (!s || !injury || s.type === 'race' || s.extra) return s;
+      const pain = clamp(Math.round(Number(injury.painLevel) || 0), 0, 10), ok24 = injury.last24hOk !== false;
+      if (pain === 0 && ok24) return s;
+      const hard = s.kind === 'hard', long = s.kind === 'long', str = s.kind === 'strength';
+      const odd = parseKey(s.date).getDate() % 2 === 1;
+      let t;
+      if (pain >= 7 || (pain >= 5 && !ok24)) t = 'mobility';
+      else if (str) t = 'gym';
+      else if (pain >= 4 || !ok24) t = hard ? 'aquajog' : long ? 'bike' : odd ? 'swim' : 'bike';
+      else t = hard || long ? 'bike' : odd ? 'elliptical' : 'row';
+      const X = CROSS[t];
+      let dur = Math.round((s.durMin || 45) * X.k / 5) * 5, steps = null, items = null, title, note, load = 'low', kind = 'cross';
+      // Impacto bajo (elíptica): no más largo que el tope de carrera; sin impacto, sin tope (no es carrera).
+      if (X.impact === 'low' && cap && cap.longMin) dur = Math.min(dur, cap.longMin);
+      dur = clamp(dur, t === 'mobility' ? 15 : 20, long ? 180 : 90);
+      if (t === 'mobility') {
+        dur = 20; title = 'Movilidad suave o descanso';
+        steps = [['Movilidad', '10′ de movilidad sin dolor (cadera, tobillo, columna)', true], ['Respiración', '5′ tumbado, respiración lenta'], ['Final', '5′ de paseo si no duele']];
+        note = `Dolor ${pain}/10${ok24 ? '' : ' y peor en las últimas 24 h'}: hoy nada de carga. Si el dolor no baja en 48–72 h, consulta con un fisio o médico.`;
+      } else if (t === 'gym') {
+        kind = 'strength'; title = 'Fuerza adaptada sin impacto';
+        items = [['Remo con banda o mancuerna', '3×10–12'], ['Flexiones (inclinadas si hace falta)', '3×8–12'], ['Press de hombros', '3×10'],
+          ['Pallof press', '3×10 por lado'], ['Dead bug', '3×8 por lado'], [pain <= 3 ? 'Isometría de la zona (sin dolor)' : 'Puente de glúteo', pain <= 3 ? '5×30–45″' : '3×12']];
+        note = 'Lesión: sin saltos ni excéntricos de la zona afectada; todo sin dolor (máximo 2–3/10 durante y nada al día siguiente).';
+      } else {
+        load = hard ? 'mid' : 'low';
+        title = hard ? `${X.name} · intervalos` : long ? `${X.name} larga` : X.name;
+        steps = hard ? [['Calentamiento', `10′ ${X.name.toLowerCase()} en {Z1}–{Z2}`], ['Bloque principal', `6×3′ en {Z3}–{Z4} con 2′ suaves`, true], ['Vuelta a la calma', `10′ en {Z1}`]]
+          : [['Calentamiento', `10′ en {Z1}`], ['Bloque principal', `${Math.max(10, dur - 15)}′ en {Z2} continuo`, true], ['Final', `5′ en {Z1}`]];
+        note = `Sustituye a «${s.title}» por la lesión (dolor ${pain}/10${ok24 ? '' : ', peor en 24 h'}): mantiene el motor aeróbico ${X.impact === 'none' ? 'sin impacto' : 'con poco impacto'}. Si duele, para.${cite('dicharry')}`;
+      }
+      return { ...s, type: t, kind, load, icon: X.icon, label: 'Alternativa', title, durMin: dur, dur: kind === 'strength' ? `${dur}′` : `≈ ${hm(dur)}`,
+        steps, items, note, fuel: null, dplus: 0, capped: false, flat: false, strengthPack: null, impact: X.impact, alt: s.alt || s.type, why: 'lesión' };
+    }
+
+    /* ================= Vacaciones y vuelta progresiva ================= */
+    // vacations: [{ id, startDate, endDate, mode: 'off' | 'flex', mt }]. «off»: sin entrenos; «flex»: rodajes suaves opcionales.
+    function normalizeVacation(v) {
+      if (!v || typeof v !== 'object' || !isDateKey(v.startDate) || !isDateKey(v.endDate) || v.endDate < v.startDate) return null;
+      return { id: String(v.id || newId()).slice(0, 40), startDate: v.startDate, endDate: v.endDate, mode: v.mode === 'flex' ? 'flex' : 'off', mt: Number(v.mt) || 0 };
+    }
+    const vacationsOf = (plan = D) => (Array.isArray(plan.vacations) ? plan.vacations : []).filter(v => !(plan.deleted && plan.deleted[v.id]));
+    const vacationOn = k => vacationsOf().find(v => k >= v.startDate && k <= v.endDate) || null;
+    // Escalones de la vuelta según lo largo del parón (en «flex» cuenta la mitad):
+    //  2–3 días · ~1 semana · ~15 días · ~1 mes. f = volumen de partida, que sube lineal hasta 1 al final de la rampa.
+    const RAMPS = [
+      { min: 21, days: 21, f: 0.65, longF: 0.6, noQ: 10, label: 'un mes' },
+      { min: 10, days: 10, f: 0.75, longF: 0.7, noQ: 7, label: '15 días' },
+      { min: 4, days: 5, f: 0.85, longF: 0.8, noQ: 3, label: 'una semana' },
+      { min: 2, days: 2, f: 0.9, longF: 0.9, noQ: 1, label: '2–3 días' }
+    ];
+    function rampOf(v) {
+      const len = diffDays(v.startDate, v.endDate) + 1, eff = v.mode === 'flex' ? Math.floor(len / 2) : len;
+      const r = RAMPS.find(x => eff >= x.min);
+      return r ? { ...r, len, from: addDays(v.endDate, 1), to: addDays(v.endDate, r.days) } : null;
+    }
+    // Ajuste del día k si cae en la vuelta de unas vacaciones (la más reciente manda).
+    function returnRampFor(k) {
+      let best = null;
+      vacationsOf().forEach(v => {
+        const r = rampOf(v);
+        if (r && k >= r.from && k <= r.to && (!best || r.from > best.from)) best = r;
+      });
+      if (!best) return null;
+      const i = diffDays(best.from, k), x = best.days > 1 ? i / (best.days - 1) : 1;
+      return { f: best.f + (1 - best.f) * x, longF: best.longF + (1 - best.longF) * x, noQ: i < best.noQ, label: best.label };
+    }
+    // Aplica unas vacaciones nuevas o editadas: rehace lo futuro (respeta lo hecho y lo fijado) y devuelve la rampa de vuelta.
+    function applyReturnRamp(vac, plan = D) {
+      const v = normalizeVacation(vac);
+      if (!v) return null;
+      v.mt = Date.now();
+      plan.vacations = [...vacationsOf(plan).filter(x => x.id !== v.id), v].sort((a, b) => a.startDate.localeCompare(b.startDate)).slice(-40);
+      const n = reconcileFutureSessions(plan, { reason: 'vacaciones', from: v.startDate });
+      return { vacation: v, ramp: rampOf(v), changed: n };
     }
 
     /* ================= Evaluación del mes ================= */
     // Vencidas: las anteriores a upTo; la del propio día solo cuenta si ya está hecha.
     function monthStats(m, upTo = todayKey()) {
-      const plan = m.sessions.filter(s => !s.extra);
+      const plan = m.sessions.filter(s => !s.extra && !(s.opt && !s.done));
       const due = plan.filter(s => s.date < upTo || (s.date === upTo && s.done));
       const done = plan.filter(s => s.done);
       const feels = [...plan].filter(s => s.feel).sort((a, b) => a.date.localeCompare(b.date));
@@ -3378,7 +3544,7 @@
       Object.keys(D.months).sort().forEach(k => {
         if (k < monthOf(from)) return;
         const m = D.months[k];
-        const keep = m.sessions.filter(s => s.date < from || s.done || s.feel);
+        const keep = m.sessions.filter(s => s.date < from || s.done || s.feel || s.pinned || s.act);
         m.sessions.forEach(s => { if (!keep.includes(s)) { D.deleted[s.id] = Date.now(); removed++; } });
         m.sessions = keep;
         if (k > monthOf(from) && !keep.length) { D.deleted[`month:${k}`] = Date.now(); delete D.months[k]; }
@@ -3391,7 +3557,7 @@
       const adj = clamp(prog.adj == null ? m.adj || 0 : prog.adj, -3, 0);
       const fresh = generateSessions(m.key, D.profile, prog.phase, prog.step, from, adj, prog.bump ? 1 : 0);
       addStepTest(fresh, prog);
-      const keep = m.sessions.filter(s => s.date < from || s.done || s.feel || s.extra);
+      const keep = m.sessions.filter(s => s.date < from || s.done || s.feel || s.extra || s.pinned || s.act);
       keepFlat(m.sessions.filter(s => !keep.includes(s)), fresh);
       // En los meses previstos, la sesión nueva del mismo día conserva el id (no se acumulan borrados).
       const old = new Map(prog.forecast ? m.sessions.filter(s => !keep.includes(s)).map(s => [s.date, s.id]) : []);
@@ -3597,7 +3763,8 @@
     // Días seguidos sin entrenar antes de ref dentro de las últimas 6 semanas (pausas o nada hecho).
     function stoppedDays(ref = todayKey()) {
       const from = addDays(ref, -42);
-      const paused = (D.run.pauses || []).filter(x => x.to >= from && x.from < ref).reduce((a, x) => Math.max(a, diffDays(x.from > from ? x.from : from, x.to < ref ? x.to : addDays(ref, -1)) + 1), 0);
+      const offs = vacationsOf().filter(v => v.mode === 'off').map(v => ({ from: v.startDate, to: v.endDate }));
+      const paused = [...(D.run.pauses || []), ...offs].filter(x => x.to >= from && x.from < ref).reduce((a, x) => Math.max(a, diffDays(x.from > from ? x.from : from, x.to < ref ? x.to : addDays(ref, -1)) + 1), 0);
       let last = null;
       Object.values(D.months).forEach(m => m.sessions.forEach(s => { if (s.done && s.date < ref && (!last || s.date > last)) last = s.date; }));
       (D.activities || []).forEach(a => { if (a.date < ref && (!last || a.date > last)) last = a.date; });
