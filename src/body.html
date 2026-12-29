@@ -758,6 +758,23 @@
     </form>
   </dialog>
 
+  <!-- EXPORTAR A COROS -->
+  <dialog id="coros-dialog" class="sheet" aria-labelledby="coros-h">
+    <form id="coros-form" class="sheet-panel" novalidate>
+      <div class="sheet-head">
+        <div><h3 id="coros-h">Exportar a COROS</h3><p>Los entrenos de carrera de la semana como archivos .fit, con sus pasos, repeticiones y zonas.</p></div>
+        <button type="button" class="icon-btn" data-close aria-label="Cerrar"><svg class="icon"><use href="#i-x"/></svg></button>
+      </div>
+      <div class="sheet-body">
+        <div class="coros-nav"><button type="button" class="icon-btn" id="coros-prev" aria-label="Semana anterior"><svg class="icon"><use href="#i-left"/></svg></button>
+          <b id="coros-week"></b><button type="button" class="icon-btn" id="coros-next" aria-label="Semana siguiente"><svg class="icon"><use href="#i-right"/></svg></button></div>
+        <div id="coros-list"></div>
+        <p class="tiny muted" style="margin:12px 0 0">En COROS Training Hub (web): Entrenamientos → Importar y elige los .fit (descomprime antes el .zip). Después envíalos al reloj desde la app de COROS. La bici, la natación, la movilidad, la fuerza y los descansos no se exportan: síguelos en esta app.</p>
+      </div>
+      <div class="sheet-foot"><button type="submit" class="btn-primary" id="coros-submit">Descargar la semana (.zip)</button></div>
+    </form>
+  </dialog>
+
   <!-- VIAJE / VACACIONES -->
   <dialog id="vac-dialog" class="sheet" aria-labelledby="vac-h">
     <form id="vac-form" class="sheet-panel" novalidate>

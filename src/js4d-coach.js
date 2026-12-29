@@ -252,11 +252,18 @@
     }
 
     /* ================= Asistente (sin conexión, con confirmación) ================= */
-    const CHAT_CHIPS = ['Estoy cansado hoy', 'Hazlo en llano', 'Pásalo a ritmo', 'Explícame este entreno', 'Muévelo a mañana', 'Añade fuerza mañana'];
+    const CHAT_CHIPS = ['Estoy cansado hoy', 'Hazlo en llano', 'Pásalo a ritmo', 'Explícame este entreno', 'Muévelo a mañana', 'Añade fuerza mañana', 'Me voy una semana de vacaciones', 'Me duele la rodilla', 'Fija el entreno de mañana', '¿Qué ha cambiado?', 'Exportar la semana a COROS'];
     let chatPending = null;
     const norm = t => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
     function chatIntent(text) {
       const t = norm(text);
+      if (/coros|\.fit\b|export|al reloj/.test(t)) return 'coros';
+      if (/que (ha )?cambiad|por que (ha )?cambi|que cambia|que se ha movido/.test(t)) return 'changes';
+      if (/vacacion|de viaje|\bviaje\b|me voy (de|a|el|una|unos|\d)|fuera (el|una|unos)|puente|\d+ (dias|semanas) (desde|a partir|fuera|sin)/.test(t)) return 'vac';
+      if (/ya no me duele|estoy bien|me han dado el alta|\balta\b|recuperad[oa] de/.test(t)) return 'heal';
+      if (/me duele|dolor|molestia|lesion|tendin|esguince|sobrecarga|fascitis|periostitis|cintilla/.test(t)) return 'injury';
+      if (/desfij|desbloque|que se ajuste/.test(t)) return 'unpin';
+      if (/\bfij|bloque|no (lo |la )?(cambies|muevas|toques)/.test(t)) return 'pin';
       if (/\b(anad|agreg|apil|mete|meter|meteme|suma|sumar)\w*|\bponme\b|\bpon (un|una)\b|doble sesion|otra sesion|otro entreno/.test(t)) return 'add';
       if (/cansad|agotad|fatig|reventad|sin fuerza|mal dormid|dormido mal|no he dormido|piernas cargadas|muy cargad/.test(t)) return 'tired';
       if (/llano|asfalto|sin desnivel|sin d\+|plano|sin cuestas|sin subidas/.test(t)) return 'flat';
@@ -305,6 +312,43 @@
       else if (!/\bhoy\b/.test(t)) { const i = days.findIndex(d => t.includes(d)); if (i >= 0) { let k = addDays(T, 1); while (weekdayIdx(k) !== i) k = addDays(k, 1); date = k; } }
       return { type, date, slot };
     }
+    const MONTHS_ES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+    // «del 18 al 24», «del 3 de agosto al 10», «una semana desde el lunes», «15 días», «este finde», «correré algo» (flexible).
+    function chatVacParse(text) {
+      const T = todayKey(), t = norm(text);
+      const dayAt = (d, mon) => {
+        const y = Number(T.slice(0, 4));
+        let mi = mon != null ? mon : Number(T.slice(5, 7)) - 1, k = `${y}-${pad(mi + 1)}-${pad(d)}`;
+        if (!isDateKey(k)) return null;
+        if (k <= T) { if (mon == null) { mi += 1; k = mi > 11 ? `${y + 1}-01-${pad(d)}` : `${y}-${pad(mi + 1)}-${pad(d)}`; } else k = `${y + 1}-${pad(mi + 1)}-${pad(d)}`; }
+        return isDateKey(k) ? k : null;
+      };
+      const mo = s => { const i = MONTHS_ES.findIndex(m => s && s.startsWith(m.slice(0, 3))); return i >= 0 ? i : null; };
+      const flex = /correre|algo suave|flexib|opcional|si puedo|algun rodaje|trotar/.test(t);
+      let a = null, b = null, m;
+      if ((m = t.match(/del?\s+(\d{1,2})(?:\s+de\s+([a-z]+))?\s+al?\s+(\d{1,2})(?:\s+de\s+([a-z]+))?/))) {
+        a = dayAt(Number(m[1]), mo(m[2]) != null ? mo(m[2]) : mo(m[4]));
+        b = a && dayAt(Number(m[3]), mo(m[4]) != null ? mo(m[4]) : Number(a.slice(5, 7)) - 1);
+        if (a && b && b < a) b = addDays(b, 0) < a ? null : b;
+      } else {
+        const len = /finde|fin de semana/.test(t) ? 2 : (m = t.match(/(\d+)\s*dias/)) ? Number(m[1]) : (m = t.match(/(\d+)\s*semanas/)) ? Number(m[1]) * 7 : /dos semanas|quincena/.test(t) ? 15 : /una semana|7 dias/.test(t) ? 7 : /un mes|mes entero/.test(t) ? 30 : /puente/.test(t) ? 4 : null;
+        if (!len) return null;
+        if (/finde|fin de semana/.test(t)) a = addDays(T, ((5 - weekdayIdx(T)) + 7) % 7 || 7);
+        else if ((m = t.match(/(?:desde|a partir)\s+(?:el\s+)?(\d{1,2})(?:\s+de\s+([a-z]+))?/))) a = dayAt(Number(m[1]), mo(m[2]));
+        else if (/(desde|a partir|el) (lunes|martes|miercoles|jueves|viernes|sabado|domingo)|manana/.test(t)) a = chatAddParse(text).date;
+        else a = addDays(T, 1);
+        b = a && addDays(a, Math.min(len, 60) - 1);
+      }
+      if (!a || !b || b < a || diffDays(a, b) > 59) return null;
+      return { startDate: a, endDate: b, mode: flex ? 'flex' : 'off' };
+    }
+    const BODY = ['rodilla', 'tobillo', 'gemelo', 'soleo', 'aquiles', 'tendon de aquiles', 'cadera', 'isquio', 'isquiotibial', 'cuadriceps', 'espalda', 'lumbar', 'pie', 'planta', 'fascia', 'tibia', 'cintilla', 'pubis', 'ingle', 'hombro', 'gluteo', 'pierna'];
+    function chatInjParse(text) {
+      const t = norm(text), m = t.match(/(\d{1,2})\s*(?:\/\s*10|de 10|sobre 10)/) || t.match(/dolor (?:de |del? )?(\d{1,2})\b/);
+      const area = BODY.find(b => t.includes(b)) || '';
+      const pain = m ? clamp(Number(m[1]), 1, 10) : /mucho|fuerte|no puedo/.test(t) ? 7 : /poco|leve|algo/.test(t) ? 3 : 4;
+      return { area: area ? area.replace('tendon de aquiles', 'Aquiles').replace('soleo', 'sóleo').replace('cuadriceps', 'cuádriceps').replace('gluteo', 'glúteo') : '', painLevel: pain, last24hOk: !/peor|empeor|mas que ayer/.test(t), guess: !m && !/mucho|fuerte|no puedo|poco|leve|algo/.test(t) };
+    }
     function chatPropose(intent, text = '') {
       const T = todayKey(), s = chatTarget(intent), frozen = '<span class="tiny muted">Solo cambia esta sesión; el resto del plan sigue igual.</span>';
       const none = { text: 'Hoy no tienes entreno: toca descanso. Si quieres, pregúntame por el de mañana desde su ficha.' };
@@ -342,8 +386,10 @@
           if (s.done) return { text: 'La sesión de hoy ya está hecha.' };
           const to = addDays(T, 1);
           if (monthOf(to) !== monthOf(T)) return { text: 'Mañana ya es otro mes y su plan es distinto: mejor hazla hoy más suave («estoy cansado hoy») o descansa.' };
-          const other = sessionOn(to), risk = riskPreview(s, to);
-          return { text: `${brief(s)} pasa a mañana${other ? ` y «${esc(other.title)}» viene a hoy` : ''}.${risk ? `<br><b>${esc(risk)}</b>` : ''}<br>${frozen}`,
+          const other = sessionOn(to), risk = riskPreview(s, to), vo = vacationOn(to);
+          if (other && (other.done || other.pinned || other.act)) return { text: `Mañana tienes «${esc(other.title)}» ${other.done || other.act ? 'ya hecha' : 'fijada'}: no la toco. Si quieres, rebaja la de hoy («estoy cansado hoy»)${other.pinned && !other.done ? ' o desfija la de mañana' : ''}.` };
+          if (vo && vo.mode === 'off') return { text: 'Mañana empiezan tus vacaciones sin entrenar: mejor hazla hoy más suave («estoy cansado hoy») o descansa.' };
+          return { text: `${brief(s)} pasa a mañana${other ? ` y «${esc(other.title)}» viene a hoy` : ''}.${s.pinned ? ' Está fijada: sigue fijada en su nuevo día.' : ''}${risk ? `<br><b>${esc(risk)}</b>` : ''}<br>${frozen}`,
             apply: () => { moveSession(s.id, to); return 'Hecho: sesión movida.'; } };
         }
         case 'explain': {
@@ -360,8 +406,50 @@
           return { text: `Añado ${brief(x)} el ${esc(fmtDayShort(o.date))}${x.slot ? ` (${esc(SLOTS[x.slot].toLowerCase())})` : ''}${others.length ? `, además de ${others.map(s => `«${esc(s.title)}»`).join(' y ')}` : ''}.${x.items ? `<ul class="chat-ul">${x.items.map(([n, r]) => `<li>${esc(n)}: ${esc(r)}</li>`).join('')}</ul>` : ''}${risk ? `<br><b>${zText(risk)}</b>` : ''}<br><span class="tiny muted">No toca el plan del mes: se apila como entreno extra y lo puedes editar o borrar.</span>`,
             apply: () => { putExtra(x); return `Hecho: ${x.title} añadido el ${fmtDayShort(o.date)}.`; } };
         }
+        case 'coros': {
+          const w = corosWeek(todayKey());
+          return { text: `Esta semana hay ${w.inc.length} ${w.inc.length === 1 ? 'entreno de carrera' : 'entrenos de carrera'} para el reloj${w.out.length ? `; ${w.out.length} no se exportan (bici, movilidad, fuerza, hechos…)` : ''}. Te abro la ventana de exportación.`,
+            apply: () => { $('chat-dialog').close(); openCoros(todayKey()); return 'Abierto.'; } };
+        }
+        case 'changes': {
+          const L = D.lastReconcileLog;
+          if (!L || !L.at) return { text: 'El plan no ha cambiado desde que se generó: solo se reajusta cuando cambias el perfil, las carreras, las vacaciones, una molestia o las zonas.' };
+          const ch = [...(L.changed || []).map(c => `${fmtDayShort(c.date)}: ${c.from} → ${c.to}`), ...(L.added || []).map(c => `${fmtDayShort(c.date)}: nuevo ${c.to}`), ...(L.removed || []).map(c => `${fmtDayShort(c.date)}: quitado ${c.from}`)].slice(0, 6);
+          const kept = (L.kept || []).filter(k => k.date >= todayKey()).slice(0, 4);
+          return { text: `<b>${esc(REC_REASON[L.reason] || cap(L.reason))}</b> · ${L.n} ${L.n === 1 ? 'cambio' : 'cambios'} desde el ${esc(fmtDate(L.from))}.${ch.length ? `<ul class="chat-ul">${ch.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}${kept.length ? `<b>Respetadas</b><ul class="chat-ul">${kept.map(k => `<li>${esc(fmtDayShort(k.date))}: ${esc(k.title)} (${esc(k.why)})</li>`).join('')}</ul>` : ''}` };
+        }
+        case 'vac': {
+          const v = chatVacParse(text);
+          if (!v) return { text: '¿Qué días? Por ejemplo: «me voy de vacaciones del 18 al 24», «una semana desde el lunes», «este finde de viaje» o «15 días desde el 3 de agosto, correré algo» (flexible). También tienes el botón «Viaje / vacaciones» en la ficha del plan.' };
+          const nv = normalizeVacation({ id: newId(), ...v }), r = rampOf(nv), len = diffDays(v.startDate, v.endDate) + 1;
+          const n = Object.values(D.months).flatMap(m => m.sessions).filter(s => !s.extra && s.date >= v.startDate && s.date <= v.endDate && s.date > todayKey()).length;
+          const prot = Object.values(D.months).flatMap(m => m.sessions).filter(s => s.date >= v.startDate && s.date <= v.endDate && protectedWhy(s));
+          return { text: `${v.mode === 'off' ? 'Vacaciones sin entrenar' : 'Vacaciones flexibles'} del ${esc(fmtDate(v.startDate))} al ${esc(fmtDate(v.endDate))} (${len} ${len === 1 ? 'día' : 'días'}): ${v.mode === 'off' ? `${n} ${n === 1 ? 'entreno se quita' : 'entrenos se quitan'}` : `${n} ${n === 1 ? 'entreno pasa' : 'entrenos pasan'} a suaves y opcionales`}.${r ? ` Vuelta progresiva de ${r.days} ${r.days === 1 ? 'día' : 'días'} empezando al ${Math.round(r.f * 100)} %, sin series los primeros ${r.noQ}.` : ''}${prot.length ? ` Respeto ${prot.map(s => `«${esc(s.title)}» (${esc(protectedWhy(s))})`).join(', ')}.` : ''}${v.mode === 'off' && len > 14 ? ' Al volver, la tirada larga parte del tope de seguridad estricto.' : ''}`,
+            apply: () => { const res = applyReturnRamp(nv); save(); rerender(); return `Hecho: vacaciones guardadas, ${res ? res.changed : 0} entrenos ajustados.`; } };
+        }
+        case 'injury': {
+          const o = chatInjParse(text), T = todayKey(), cap0 = safetyCap(D.profile);
+          const next = Object.values(D.months).flatMap(m => m.sessions).filter(s => !s.extra && s.date >= T && s.date <= addDays(T, 10) && !protectedWhy(s)).sort((a, b) => a.date.localeCompare(b.date)).slice(0, 3);
+          const alt = next.map(s => { const a = buildInjuryAlternative(origOf(s), { ...o, active: true }, cap0); return `${fmtDayShort(s.date)}: ${s.alt ? TYPE_NAMES[s.alt] || s.alt : s.title} → ${a.title}`; });
+          return { text: `${o.area ? `Molestia en ${esc(o.area)}` : 'Molestia'}, dolor ${o.painLevel}/10${o.last24hOk ? '' : ' y peor en 24 h'}${o.guess ? ' <small class="muted">(no me has dicho el dolor de 0 a 10: pongo 4; dímelo y lo ajusto)</small>' : ''}. Los próximos 10 días pasan a alternativas sin impacto:<ul class="chat-ul">${alt.map(x => `<li>${esc(x)}</li>`).join('')}</ul>${o.painLevel >= 7 ? '<b>Con dolor fuerte, consulta con un fisio o médico si no mejora en 48–72 h.</b><br>' : ''}<span class="tiny muted">Lo hecho y lo fijado no cambia. Cuando estés bien, dime «ya no me duele».</span>`,
+            apply: () => { D.injury = { active: true, area: o.area, painLevel: o.painLevel, last24hOk: o.last24hOk, since: injuryActive() && D.injury.since ? D.injury.since : todayKey(), mt: Date.now() }; const n = reconcileFutureSessions(D, { reason: 'lesión' }); save(); rerender(); return `Hecho: ${n} entrenos pasan a sin impacto.`; } };
+        }
+        case 'heal': {
+          if (!injuryActive()) return { text: 'No tenías ninguna molestia apuntada: el plan sigue normal.' };
+          return { text: `¡Bien! Quito la molestia${D.injury.area ? ` de ${esc(D.injury.area)}` : ''} y los entrenos vuelven a ser de carrera desde mañana. Si al correr reaparece, dímelo.`,
+            apply: () => { D.injury = { ...D.injury, active: false, painLevel: 0, last24hOk: true, mt: Date.now() }; const n = reconcileFutureSessions(D, { reason: 'alta' }); save(); rerender(); return `Hecho: alta, ${n} entrenos vuelven a la carrera.`; } };
+        }
+        case 'pin': case 'unpin': {
+          const k = chatAddParse(text).date, T = todayKey();
+          const s = dayList(k).find(x => !x.extra && !x.done) || (k === T ? null : null);
+          if (!s) return { text: `El ${esc(fmtDayShort(k))} no hay ningún entreno pendiente que ${intent === 'pin' ? 'fijar' : 'desfijar'}.` };
+          if (intent === 'pin' && s.pinned) return { text: `«${esc(s.title)}» ya está fijada.` };
+          if (intent === 'unpin' && !s.pinned) return { text: `«${esc(s.title)}» no está fijada: ya se ajusta con el plan.` };
+          return { text: intent === 'pin' ? `Fijo «${esc(s.title)}» del ${esc(fmtDayShort(k))}: aunque cambies el perfil, añadas vacaciones o una molestia, el entrenador no la cambiará.` : `Desfijo «${esc(s.title)}» del ${esc(fmtDayShort(k))}: se ajustará con el plan la próxima vez que cambies algo.`,
+            apply: () => { togglePin(s.id); return intent === 'pin' ? 'Hecho: fijada.' : 'Hecho: desfijada.'; } };
+        }
         default:
-          return { text: 'Aún no entiendo eso. Prueba con: «estoy cansado hoy», «hazlo en llano», «pásalo a ritmo», «pásalo a FC», «explícame este entreno», «muévelo a mañana» o «añade fuerza mañana».' };
+          return { text: 'Aún no entiendo eso. Prueba con: «estoy cansado hoy», «hazlo en llano», «pásalo a ritmo», «pásalo a FC», «explícame este entreno», «muévelo a mañana», «añade fuerza mañana», «me voy de vacaciones del 18 al 24», «me duele la rodilla, 4 de 10», «fija el entreno de mañana», «¿qué ha cambiado?» o «exportar a COROS».' };
       }
     }
     function chatAdd(who, html, prop = null) {
@@ -385,7 +473,7 @@
       chatAdd('bot', prop.text, prop);
     }
     function openChat() {
-      if (!$('chat-log').children.length) chatAdd('bot', 'Hola. Puedo ajustar la sesión de hoy, pasar una tirada a llano, cambiar la guía (FC, ritmo o mixto), moverla a mañana, explicarte el entreno o añadir otro entreno a un día. Siempre te enseño el cambio antes y tú decides si se aplica.');
+      if (!$('chat-log').children.length) chatAdd('bot', 'Hola. Puedo ajustar la sesión de hoy, pasar una tirada a llano, cambiar la guía (FC, ritmo o mixto), moverla a mañana, explicarte el entreno, añadir otro entreno, apuntar vacaciones o una molestia, fijar una sesión, contarte qué ha cambiado o exportar la semana a COROS. Siempre te enseño el cambio antes y tú decides si se aplica.');
       $('chat-chips').innerHTML = CHAT_CHIPS.map(c => `<button type="button" class="chip" data-chat-chip="${esc(c)}">${esc(c)}</button>`).join('');
       $('chat-dialog').showModal();
     }

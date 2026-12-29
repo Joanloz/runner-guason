@@ -120,7 +120,7 @@ export default async function (api) {
   /* ===== Asistente ===== */
   ok(await ev(`!document.getElementById('chat-fab').hidden`), 'botón flotante del asistente');
   await click('#chat-fab');
-  ok(await wait(`document.getElementById('chat-dialog').open && document.querySelectorAll('#chat-chips .chip').length === 6`), 'asistente con chips rápidos');
+  ok(await wait(`document.getElementById('chat-dialog').open && document.querySelectorAll('#chat-chips .chip').length === CHAT_CHIPS.length && CHAT_CHIPS.length >= 6`), 'asistente con chips rápidos');
   await click('[data-chat-chip="Estoy cansado hoy"]');
   ok(await wait(`document.querySelector('#chat-log .msg.bot:last-child [data-chat=apply]') && document.querySelector('#chat-log .msg.bot:last-child').textContent.includes('Regenerativo')`), 'cansado: vista previa con Aplicar y Descartar');
   ok(await ev(`!D.sleep.bad`), 'sin aplicar no cambia nada');

@@ -308,7 +308,7 @@
         const pw = list.find(s => s.pw);
         return `<details class="week"${w === firstOpen ? ' open' : ''}>
           <summary>${pw ? `Semana ${pw.pw}${pw.pwN ? ` de ${pw.pwN}` : ''} · ${MACRO[pw.blk].name}` : `Semana ${i + 1}`} <span>${range} · ${done}/${list.length} hechas ${icon('chev', 'chev')}</span></summary>
-          <div class="week-body">${list.map(s => sessionCard(s, { open: s.date === T })).join('')}</div>
+          <div class="week-body">${list.map(s => sessionCard(s, { open: s.date === T })).join('')}${b >= T && D.run.status === 'active' ? `<button type="button" class="link-btn coros-btn" data-coros="${b < T ? T : a < T ? T : a}">${icon('download')} Exportar la semana a COROS (.fit)</button>` : ''}</div>
         </details>`;
       }).join('') || `<div class="empty"><h3>Sin sesiones</h3><p>${D.run.status === 'paused' ? 'Plan en pausa: los entrenos se vuelven a programar al retomar.' : 'Este mes no tiene entrenos programados.'}</p></div>`;
       renderFullPlan();
@@ -790,6 +790,8 @@
     });
 
     /* Dolor o molestia (seguir entrenando sin impacto) */
+    // Sesión original de una que ya es alternativa por molestia (para la vista previa).
+    const origOf = s => (s.alt ? { ...s, type: s.alt, kind: QUALITY.has(s.alt) ? 'hard' : ['long', 'fondo'].includes(s.alt) ? 'long' : /strength/.test(s.alt) ? 'strength' : 'run' } : s);
     function openInjury() {
       const i = D.injury || {};
       $('inj-area').value = i.area || '';
@@ -808,7 +810,7 @@
       const next = Object.values(D.months).flatMap(m => m.sessions).filter(s => !s.extra && s.date > T && s.date <= addDays(T, 10) && !protectedWhy(s)).sort((a, b) => a.date.localeCompare(b.date)).slice(0, 4);
       const cap0 = safetyCap(D.profile);
       $('inj-preview').innerHTML = !o.active ? '<p class="small">Sin dolor y bien en las últimas 24 h: sigues con el plan normal.</p>'
-        : `<p class="section-t" style="margin-top:12px">Próximos entrenos</p><ul class="rc-list">${next.map(s => { const a = buildInjuryAlternative({ ...s, type: s.alt || s.type }, o, cap0); return `<li><span class="rc-d">${esc(cap(fmtDayShort(s.date)))}</span><span>${a === s || a.type === s.type ? esc(s.title) : `${esc(s.alt ? TYPE_NAMES[s.alt] || s.alt : s.title)} → <b>${esc(a.title)}</b>`}</span></li>`; }).join('')}</ul>
+        : `<p class="section-t" style="margin-top:12px">Próximos entrenos</p><ul class="rc-list">${next.map(s => { const a = buildInjuryAlternative(origOf(s), o, cap0); return `<li><span class="rc-d">${esc(cap(fmtDayShort(s.date)))}</span><span>${a === s || a.type === s.type ? esc(s.title) : `${esc(s.alt ? TYPE_NAMES[s.alt] || s.alt : s.title)} → <b>${esc(a.title)}</b>`}</span></li>`; }).join('')}</ul>
           <p class="tiny muted" style="margin:6px 0 0">${o.painLevel >= 7 || (o.painLevel >= 5 && !o.last24hOk) ? 'Dolor fuerte: movilidad suave o descanso. Si no mejora en 48–72 h, consulta con un fisio o médico.' : 'Las alternativas mantienen el motor aeróbico sin impacto y no cuentan para el tope de la tirada larga.'}</p>`;
     }
     $('inj-form').addEventListener('input', injPreview);
