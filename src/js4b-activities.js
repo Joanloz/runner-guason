@@ -186,6 +186,7 @@
       return any ? z.map(Math.round) : null;
     }
     // Eficiencia y desacople (ritmo frente a FC) de una salida de carrera con pulso y distancia.
+    // Base: deriva cardíaca como medida de la base aeróbica (Uphill Athlete · Koop); D+ como carga real.
     //  · Se quitan los primeros 10′ (5′ si dura menos de 40′) de calentamiento.
     //  · En montaña se usa el ritmo de esfuerzo: cada 100 m de subida cuentan como 1 km.
     //  · Desacople: cuánto cae la relación ritmo/FC de la 1.ª a la 2.ª mitad (solo desde 40′).
@@ -260,6 +261,16 @@
       return [a.durSec ? hm(Math.round(a.durSec / 60)) : null, a.distM ? `${(a.distM / 1000).toLocaleString('es-ES', { maximumFractionDigits: 1 })} km` : null,
         a.ascM ? `+${a.ascM.toLocaleString('es-ES')} m` : null, a.avgHr ? `${a.avgHr} lpm` : null].filter(Boolean).join(' · ');
     }
+    // Lectura rápida de la salida al importarla: reparto 80/20 por FC y deriva en salidas largas.
+    function actInsight(a) {
+      const out = [];
+      if (a.zones) {
+        const tot = a.zones.reduce((x, y) => x + y, 0), easy = a.zones[0] + a.zones[1];
+        if (tot >= 1200) out.push(`${Math.round(easy / tot * 100)} % en Recuperación y Resistencia aeróbica${cite('seiler')}`);
+      }
+      if (a.eff && a.eff.dec != null) out.push(`desacople ${a.eff.dec.toLocaleString('es-ES')} %${a.eff.dec < 5 ? ', base aeróbica estable' : a.eff.dec <= 10 ? ', deriva moderada' : ', deriva alta: falta base o hubo calor/poca comida'}${a.eff.gap ? ' (ritmo de esfuerzo con D+)' : ''}${cite('uphill')}`);
+      return out.length ? `<span class="im-eff hint">${esc(cap(out.join(' · ')))}</span>` : '';
+    }
     const zoneLine = a => (a.zones ? a.zones.map((s, i) => (s >= 60 ? `<span class="zp zc${i + 1}">${esc(ZONES[ZKEYS[i]].short)} ${Math.round(s / 60)}′</span>` : '')).join('') : '');
     // Sesiones que puede cubrir una actividad: hasta 2 días antes o después y nunca futuras.
     function candidateSessions(a) {
@@ -321,7 +332,7 @@
         const best = c.find(o => o.score >= 15 && !o.s.act);
         const opts = c.map(o => `<option value="${esc(o.s.id)}"${best && best.s.id === o.s.id ? ' selected' : ''}>${esc(cap(fmtDayShort(o.s.date)))} · ${esc(o.s.title)}${o.s.act ? ' (ya tiene actividad)' : o.s.done ? ' (ya marcada)' : ''}</option>`).join('');
         return `<li class="im-row${x.dup ? ' dup' : ''}">${icon(RUN_SPORTS.has(a.sport) ? 'run' : a.sport === 'gym' ? 'dumbbell' : 'activity')}
-          <div style="min-width:0"><b>${esc(cap(fmtDayShort(a.date)))} · ${esc(fmtTime(a.start))} · ${esc(SPORTS[a.sport])}</b><span class="num">${esc(actSummary(a)) || 'Sin datos'}</span>
+          <div style="min-width:0"><b>${esc(cap(fmtDayShort(a.date)))} · ${esc(fmtTime(a.start))} · ${esc(SPORTS[a.sport])}</b><span class="num">${esc(actSummary(a)) || 'Sin datos'}</span>${actInsight(a)}
             ${x.dup ? '<span class="warn-line">Ya estaba importada: se omite.</span>' : `<label class="im-link">Sesión del plan
               <select data-im="${i}"><option value="">Sin vincular a ninguna sesión</option>${opts}</select></label>`}</div></li>`;
       }).join('');

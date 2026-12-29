@@ -64,14 +64,14 @@
       const pc = v => `${Math.abs(Math.round(v * 1000) / 10).toLocaleString('es-ES')} %`;
       if (now.n < 3) { k = 'none'; text = 'Faltan datos: importa rodajes del reloj con pulso o anota tiempo, km y FC media al marcar tus rodajes y tiradas largas (hacen falta 3 en las últimas 4 semanas).'; }
       else if (ch == null) { k = 'start'; text = 'Primeras referencias guardadas. En cuanto haya 4 semanas anteriores con datos se verá si mejoras.'; }
-      else if (ch >= 0.02 && (now.dec == null || now.dec <= 5)) { k = 'real'; text = `Mejora real: ${pc(ch)} más metros por latido que el mes anterior (mejor ritmo a las mismas ppm o el mismo ritmo con menos)${now.dec != null ? ' y el corazón aguanta estable en las largas' : ''}.`; }
-      else if (ch >= 0.02) { k = 'mixed'; text = `Más eficiente en los rodajes (+${pc(ch)}), pero en las tiradas largas aún hay deriva (desacople medio ${dec1(now.dec)} %): sigue sumando volumen en Resistencia aeróbica.`; }
-      else if (ch <= -0.03 && now.hot >= 0.4) { k = 'heat'; text = `La eficiencia baja un ${pc(ch)}, pero ${Math.round(now.hot * 100)} % de las salidas fueron con calor: es deriva por calor, no pérdida de forma. Compara con días frescos.`; }
-      else if (ch <= -0.03 && ((feel != null && feel <= 2.8) || (now.dec != null && now.dec > 8))) { k = 'fatigue'; text = `La eficiencia baja un ${pc(ch)}${now.dec != null && now.dec > 8 ? ` y el desacople sube a ${dec1(now.dec)} %` : ''}${feel != null && feel <= 2.8 ? ' con malas sensaciones' : ''}: señal de fatiga acumulada. Prioriza descanso y rodajes de verdad suaves.`; }
-      else if (ch <= -0.03) { k = 'down'; text = `Eficiencia un ${pc(ch)} más baja que el mes anterior, sin calor ni malas sensaciones anotadas: revisa sueño y estrés, y que los rodajes sean suaves de verdad.`; }
-      else text = `Eficiencia estable (${ch >= 0 ? '+' : '−'}${pc(ch)}). Es normal en semanas de carga: la mejora suele verse tras 6–8 semanas de base.`;
+      else if (ch >= 0.02 && (now.dec == null || now.dec <= 5)) { k = 'real'; text = `Mejora real: ${pc(ch)} más metros por latido que el mes anterior (mejor ritmo a las mismas ppm o el mismo ritmo con menos)${now.dec != null ? ' y el corazón aguanta estable en las largas' : ''}.${cite('physio')}`; }
+      else if (ch >= 0.02) { k = 'mixed'; text = `Más eficiente en los rodajes (+${pc(ch)}), pero en las tiradas largas aún hay deriva (desacople medio ${dec1(now.dec)} %): sigue sumando volumen en Resistencia aeróbica.${cite('uphill')}`; }
+      else if (ch <= -0.03 && now.hot >= 0.4) { k = 'heat'; text = `La eficiencia baja un ${pc(ch)}, pero ${Math.round(now.hot * 100)} % de las salidas fueron con calor: es deriva por calor, no pérdida de forma. Compara con días frescos.${cite('physio')}`; }
+      else if (ch <= -0.03 && ((feel != null && feel <= 2.8) || (now.dec != null && now.dec > 8))) { k = 'fatigue'; text = `La eficiencia baja un ${pc(ch)}${now.dec != null && now.dec > 8 ? ` y el desacople sube a ${dec1(now.dec)} %` : ''}${feel != null && feel <= 2.8 ? ' con malas sensaciones' : ''}: señal de fatiga acumulada. Prioriza descanso y rodajes de verdad suaves.${cite('physio')}`; }
+      else if (ch <= -0.03) { k = 'down'; text = `Eficiencia un ${pc(ch)} más baja que el mes anterior, sin calor ni malas sensaciones anotadas: revisa sueño y estrés, y que los rodajes sean suaves de verdad.${cite('seiler')}`; }
+      else text = `Eficiencia estable (${ch >= 0 ? '+' : '−'}${pc(ch)}). Es normal en semanas de carga: la mejora suele verse tras 6–8 semanas de base.${cite('friel')}`;
       if (guideOf() === 'pace' && k !== 'none') text += ' Te guías por ritmo: aquí la FC solo sirve para ver la deriva, no cuenta para el cumplimiento.';
-      if (k !== 'none' && now.dec != null && now.dec > 10 && k !== 'fatigue') text += ` Ojo: desacople alto en las largas (${dec1(now.dec)} %), sobre todo si fueron con calor o sin comer.`;
+      if (k !== 'none' && now.dec != null && now.dec > 10 && k !== 'fatigue') text += ` Ojo: desacople alto en las largas (${dec1(now.dec)} %), sobre todo si fueron con calor o sin comer.${cite('uphill')}`;
       return { pts, now, before, ch, k, text };
     }
     // Línea de eficiencia de una sesión hecha, comparada con las 5 anteriores del mismo tipo.

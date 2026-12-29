@@ -1008,6 +1008,7 @@
     #today-extra .day { margin-top: 8px; }
     .x-ctl { display: flex; gap: 8px; }
     .x-ctl .btn.danger { padding-left: 12px; padding-right: 12px; }
+    .im-row .im-eff { display: block; margin-top: 2px; font-size: 12px; }
   </style>
 </head>
 <body>
@@ -5372,6 +5373,7 @@
       return any ? z.map(Math.round) : null;
     }
     // Eficiencia y desacople (ritmo frente a FC) de una salida de carrera con pulso y distancia.
+    // Base: deriva cardíaca como medida de la base aeróbica (Uphill Athlete · Koop); D+ como carga real.
     //  · Se quitan los primeros 10′ (5′ si dura menos de 40′) de calentamiento.
     //  · En montaña se usa el ritmo de esfuerzo: cada 100 m de subida cuentan como 1 km.
     //  · Desacople: cuánto cae la relación ritmo/FC de la 1.ª a la 2.ª mitad (solo desde 40′).
@@ -5446,6 +5448,16 @@
       return [a.durSec ? hm(Math.round(a.durSec / 60)) : null, a.distM ? `${(a.distM / 1000).toLocaleString('es-ES', { maximumFractionDigits: 1 })} km` : null,
         a.ascM ? `+${a.ascM.toLocaleString('es-ES')} m` : null, a.avgHr ? `${a.avgHr} lpm` : null].filter(Boolean).join(' · ');
     }
+    // Lectura rápida de la salida al importarla: reparto 80/20 por FC y deriva en salidas largas.
+    function actInsight(a) {
+      const out = [];
+      if (a.zones) {
+        const tot = a.zones.reduce((x, y) => x + y, 0), easy = a.zones[0] + a.zones[1];
+        if (tot >= 1200) out.push(`${Math.round(easy / tot * 100)} % en Recuperación y Resistencia aeróbica${cite('seiler')}`);
+      }
+      if (a.eff && a.eff.dec != null) out.push(`desacople ${a.eff.dec.toLocaleString('es-ES')} %${a.eff.dec < 5 ? ', base aeróbica estable' : a.eff.dec <= 10 ? ', deriva moderada' : ', deriva alta: falta base o hubo calor/poca comida'}${a.eff.gap ? ' (ritmo de esfuerzo con D+)' : ''}${cite('uphill')}`);
+      return out.length ? `<span class="im-eff hint">${esc(cap(out.join(' · ')))}</span>` : '';
+    }
     const zoneLine = a => (a.zones ? a.zones.map((s, i) => (s >= 60 ? `<span class="zp zc${i + 1}">${esc(ZONES[ZKEYS[i]].short)} ${Math.round(s / 60)}′</span>` : '')).join('') : '');
     // Sesiones que puede cubrir una actividad: hasta 2 días antes o después y nunca futuras.
     function candidateSessions(a) {
@@ -5507,7 +5519,7 @@
         const best = c.find(o => o.score >= 15 && !o.s.act);
         const opts = c.map(o => `<option value="${esc(o.s.id)}"${best && best.s.id === o.s.id ? ' selected' : ''}>${esc(cap(fmtDayShort(o.s.date)))} · ${esc(o.s.title)}${o.s.act ? ' (ya tiene actividad)' : o.s.done ? ' (ya marcada)' : ''}</option>`).join('');
         return `<li class="im-row${x.dup ? ' dup' : ''}">${icon(RUN_SPORTS.has(a.sport) ? 'run' : a.sport === 'gym' ? 'dumbbell' : 'activity')}
-          <div style="min-width:0"><b>${esc(cap(fmtDayShort(a.date)))} · ${esc(fmtTime(a.start))} · ${esc(SPORTS[a.sport])}</b><span class="num">${esc(actSummary(a)) || 'Sin datos'}</span>
+          <div style="min-width:0"><b>${esc(cap(fmtDayShort(a.date)))} · ${esc(fmtTime(a.start))} · ${esc(SPORTS[a.sport])}</b><span class="num">${esc(actSummary(a)) || 'Sin datos'}</span>${actInsight(a)}
             ${x.dup ? '<span class="warn-line">Ya estaba importada: se omite.</span>' : `<label class="im-link">Sesión del plan
               <select data-im="${i}"><option value="">Sin vincular a ninguna sesión</option>${opts}</select></label>`}</div></li>`;
       }).join('');
@@ -5761,14 +5773,14 @@
       const pc = v => `${Math.abs(Math.round(v * 1000) / 10).toLocaleString('es-ES')} %`;
       if (now.n < 3) { k = 'none'; text = 'Faltan datos: importa rodajes del reloj con pulso o anota tiempo, km y FC media al marcar tus rodajes y tiradas largas (hacen falta 3 en las últimas 4 semanas).'; }
       else if (ch == null) { k = 'start'; text = 'Primeras referencias guardadas. En cuanto haya 4 semanas anteriores con datos se verá si mejoras.'; }
-      else if (ch >= 0.02 && (now.dec == null || now.dec <= 5)) { k = 'real'; text = `Mejora real: ${pc(ch)} más metros por latido que el mes anterior (mejor ritmo a las mismas ppm o el mismo ritmo con menos)${now.dec != null ? ' y el corazón aguanta estable en las largas' : ''}.`; }
-      else if (ch >= 0.02) { k = 'mixed'; text = `Más eficiente en los rodajes (+${pc(ch)}), pero en las tiradas largas aún hay deriva (desacople medio ${dec1(now.dec)} %): sigue sumando volumen en Resistencia aeróbica.`; }
-      else if (ch <= -0.03 && now.hot >= 0.4) { k = 'heat'; text = `La eficiencia baja un ${pc(ch)}, pero ${Math.round(now.hot * 100)} % de las salidas fueron con calor: es deriva por calor, no pérdida de forma. Compara con días frescos.`; }
-      else if (ch <= -0.03 && ((feel != null && feel <= 2.8) || (now.dec != null && now.dec > 8))) { k = 'fatigue'; text = `La eficiencia baja un ${pc(ch)}${now.dec != null && now.dec > 8 ? ` y el desacople sube a ${dec1(now.dec)} %` : ''}${feel != null && feel <= 2.8 ? ' con malas sensaciones' : ''}: señal de fatiga acumulada. Prioriza descanso y rodajes de verdad suaves.`; }
-      else if (ch <= -0.03) { k = 'down'; text = `Eficiencia un ${pc(ch)} más baja que el mes anterior, sin calor ni malas sensaciones anotadas: revisa sueño y estrés, y que los rodajes sean suaves de verdad.`; }
-      else text = `Eficiencia estable (${ch >= 0 ? '+' : '−'}${pc(ch)}). Es normal en semanas de carga: la mejora suele verse tras 6–8 semanas de base.`;
+      else if (ch >= 0.02 && (now.dec == null || now.dec <= 5)) { k = 'real'; text = `Mejora real: ${pc(ch)} más metros por latido que el mes anterior (mejor ritmo a las mismas ppm o el mismo ritmo con menos)${now.dec != null ? ' y el corazón aguanta estable en las largas' : ''}.${cite('physio')}`; }
+      else if (ch >= 0.02) { k = 'mixed'; text = `Más eficiente en los rodajes (+${pc(ch)}), pero en las tiradas largas aún hay deriva (desacople medio ${dec1(now.dec)} %): sigue sumando volumen en Resistencia aeróbica.${cite('uphill')}`; }
+      else if (ch <= -0.03 && now.hot >= 0.4) { k = 'heat'; text = `La eficiencia baja un ${pc(ch)}, pero ${Math.round(now.hot * 100)} % de las salidas fueron con calor: es deriva por calor, no pérdida de forma. Compara con días frescos.${cite('physio')}`; }
+      else if (ch <= -0.03 && ((feel != null && feel <= 2.8) || (now.dec != null && now.dec > 8))) { k = 'fatigue'; text = `La eficiencia baja un ${pc(ch)}${now.dec != null && now.dec > 8 ? ` y el desacople sube a ${dec1(now.dec)} %` : ''}${feel != null && feel <= 2.8 ? ' con malas sensaciones' : ''}: señal de fatiga acumulada. Prioriza descanso y rodajes de verdad suaves.${cite('physio')}`; }
+      else if (ch <= -0.03) { k = 'down'; text = `Eficiencia un ${pc(ch)} más baja que el mes anterior, sin calor ni malas sensaciones anotadas: revisa sueño y estrés, y que los rodajes sean suaves de verdad.${cite('seiler')}`; }
+      else text = `Eficiencia estable (${ch >= 0 ? '+' : '−'}${pc(ch)}). Es normal en semanas de carga: la mejora suele verse tras 6–8 semanas de base.${cite('friel')}`;
       if (guideOf() === 'pace' && k !== 'none') text += ' Te guías por ritmo: aquí la FC solo sirve para ver la deriva, no cuenta para el cumplimiento.';
-      if (k !== 'none' && now.dec != null && now.dec > 10 && k !== 'fatigue') text += ` Ojo: desacople alto en las largas (${dec1(now.dec)} %), sobre todo si fueron con calor o sin comer.`;
+      if (k !== 'none' && now.dec != null && now.dec > 10 && k !== 'fatigue') text += ` Ojo: desacople alto en las largas (${dec1(now.dec)} %), sobre todo si fueron con calor o sin comer.${cite('uphill')}`;
       return { pts, now, before, ch, k, text };
     }
     // Línea de eficiencia de una sesión hecha, comparada con las 5 anteriores del mismo tipo.

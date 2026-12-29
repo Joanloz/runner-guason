@@ -257,5 +257,6 @@
     #today-extra .day { margin-top: 8px; }
     .x-ctl { display: flex; gap: 8px; }
     .x-ctl .btn.danger { padding-left: 12px; padding-right: 12px; }
+    .im-row .im-eff { display: block; margin-top: 2px; font-size: 12px; }
   </style>
 </head>

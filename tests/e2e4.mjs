@@ -77,6 +77,7 @@ export default async function (api) {
   ok(await wait(`document.getElementById('import-dialog').open && document.querySelectorAll('#im-list .im-row').length === 1`), 'diálogo con la actividad');
   ok(await ev(`document.querySelector('[data-im="0"]').value === ${JSON.stringify(s15)}`), 'propone la sesión del mismo día');
   ok(await ev(`document.getElementById('im-list').textContent.includes('Trail') && document.getElementById('im-list').textContent.includes('12,4 km')`), 'resumen en el diálogo');
+  ok(await ev(`(() => { const e = document.querySelector('#im-list .im-eff'); return e && /% en Recuperación y Resistencia aeróbica/.test(e.textContent) && e.textContent.includes('Seiler'); })()`), 'lectura 80/20 al importar, con su fuente');
   await click('#im-submit');
   ok(await wait(`D.activities.length === 1 && !document.getElementById('import-dialog').open`), 'importada');
   const a1 = JSON.parse(await ev(`JSON.stringify(D.activities[0])`));
