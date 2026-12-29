@@ -1,5 +1,5 @@
 // Importar actividades del reloj: FIT (kit oficial de Garmin y casos raros a mano), GPX, TCX,
-const DATA6 = 10;
+const DATA6 = 11;
 // vinculación con sesiones, duplicados, errores, borrado y archivos compartidos.
 import { makeFit, decodeFit } from './fitgen.mjs';
 const BASE = 'http://localhost:8790/';

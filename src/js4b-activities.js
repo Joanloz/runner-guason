@@ -278,7 +278,7 @@
         avgHr: n(a.avgHr, 250) || null, maxHr: n(a.maxHr, 250) || null, sport: SPORTS[a.sport] ? a.sport : 'other',
         zones: Array.isArray(a.zones) && (a.zones.length === 5 || a.zones.length === 6) ? a.zones.map(z => n(z, 7 * 86400)) : null,
         eff: normalizeEff(a.eff), best: normalizeBest(a.best),
-        sessionId: typeof a.sessionId === 'string' ? a.sessionId.slice(0, 40) : null, importedAt: Number(a.importedAt) || 0
+        sessionId: typeof a.sessionId === 'string' ? a.sessionId.slice(0, 40) : null, pendingLink: Boolean(a.pendingLink) && !a.sessionId, importedAt: Number(a.importedAt) || 0
       };
     }
     function normalizeEff(e) {
@@ -306,18 +306,35 @@
     }
     const zoneLine = a => (a.zones ? a.zones.map((s, i) => (s >= 60 ? `<span class="zp zc${i + 1}">${esc(ZONES[ZKEYS[i]].short)} ${Math.round(s / 60)}′</span>` : '')).join('') : '');
     // Sesiones que puede cubrir una actividad: hasta 2 días antes o después y nunca futuras.
+    // Todas las sesiones del día (también las extra), puntuadas por id, ventana de fechas y tipo.
     function candidateSessions(a) {
       const T = todayKey(), out = [];
+      const fitsOf = s => {
+        const run = isImpact(s);
+        if (RUN_SPORTS.has(a.sport)) return run;
+        if (a.sport === 'gym') return s.kind === 'strength';
+        if (a.sport === 'bike') return s.type === 'bike';
+        if (a.sport === 'swim') return s.type === 'swim' || s.type === 'aquajog';
+        return !run && s.kind !== 'strength';
+      };
       for (let d = -2; d <= 2; d++) {
         const k = addDays(a.date, d);
         if (k > T) continue;
-        const s = sessionOn(k);
-        if (!s) continue;
-        const run = s.kind === 'run' || s.kind === 'long' || s.kind === 'hard' || s.kind === 'race';
-        const fits = RUN_SPORTS.has(a.sport) ? run : a.sport === 'gym' ? s.kind === 'strength' : true;
-        out.push({ s, score: (d === 0 ? 10 : 4 - Math.abs(d)) + (fits ? 5 : 0) + (s.act ? -20 : s.done ? 0 : 2) });
+        dayList(k).forEach(s => {
+          if (a.sessionId === s.id) { out.push({ s, score: 100, fits: true }); return; }
+          const fits = fitsOf(s);
+          out.push({ s, fits, score: (d === 0 ? 10 : 4 - Math.abs(d)) + (fits ? 5 : 0) + (s.act ? -20 : s.done ? 0 : 2) });
+        });
       }
       return out.sort((x, y) => y.score - x.score);
+    }
+    // Sesión que se vincula sola, o null. Si hay dos del mismo tipo libres ese día (doble sesión), queda pendiente de vincular.
+    function bestCandidate(a, c = candidateSessions(a)) {
+      const free = c.filter(o => o.score >= 15 && !o.s.act);
+      if (!free.length) return { s: null, ambiguous: false };
+      if (free[0].score >= 100) return { s: free[0].s, ambiguous: false };
+      const tie = free.filter(o => o.s.date === free[0].s.date && o.fits && Math.abs(o.score - free[0].score) <= 2);
+      return tie.length > 1 ? { s: null, ambiguous: true } : { s: free[0].s, ambiguous: false };
     }
     function linkActivity(a, sessionId) {
       const prev = a.sessionId && findSession(a.sessionId);
@@ -329,6 +346,7 @@
       if (s.act && s.act !== a.id) { const o = findActivity(s.act); if (o) o.sessionId = null; }
       const wasDone = s.done;
       Object.assign(s, { act: a.id, mt: Date.now() });
+      a.pendingLink = false;
       if (!wasDone) Object.assign(s, { done: true, doneAt: a.start, late: false, doneBy: 'act' });
       a.sessionId = s.id;
       if (s.isTest) syncTestProposals();
@@ -362,13 +380,12 @@
       $('im-sub').textContent = `${importing.length} archivo${importing.length === 1 ? '' : 's'} · ${okN} para importar`;
       $('im-list').innerHTML = importing.map((x, i) => {
         if (!x.a) return `<li class="im-row bad">${icon('alert')}<div><b>${esc(x.name)}</b><span>${esc(x.err)}</span></div></li>`;
-        const a = x.a, c = candidateSessions(a);
-        const best = c.find(o => o.score >= 15 && !o.s.act);
+        const a = x.a, c = candidateSessions(a), bc = bestCandidate(a, c), best = bc.s ? { s: bc.s } : null;
         const opts = c.map(o => `<option value="${esc(o.s.id)}"${best && best.s.id === o.s.id ? ' selected' : ''}>${esc(cap(fmtDayShort(o.s.date)))} · ${esc(o.s.title)}${o.s.act ? ' (ya tiene actividad)' : o.s.done ? ' (ya marcada)' : ''}</option>`).join('');
         return `<li class="im-row${x.dup ? ' dup' : ''}">${icon(RUN_SPORTS.has(a.sport) ? 'run' : a.sport === 'gym' ? 'dumbbell' : 'activity')}
           <div style="min-width:0"><b>${esc(cap(fmtDayShort(a.date)))} · ${esc(fmtTime(a.start))} · ${esc(SPORTS[a.sport])}</b><span class="num">${esc(actSummary(a)) || 'Sin datos'}</span>${actInsight(a)}
             ${x.dup ? '<span class="warn-line">Ya estaba importada: se omite.</span>' : `<label class="im-link">Sesión del plan
-              <select data-im="${i}"><option value="">Sin vincular a ninguna sesión</option>${opts}</select></label>`}</div></li>`;
+              <select data-im="${i}"><option value="">${bc.ambiguous ? 'Pendiente de vincular: hay dos sesiones ese día' : 'Sin vincular a ninguna sesión'}</option>${opts}</select></label>`}</div></li>`;
       }).join('');
       $('im-submit').disabled = !okN;
       $('im-submit').textContent = okN ? `Importar ${okN} actividad${okN === 1 ? '' : 'es'}` : 'Nada que importar';
@@ -382,6 +399,7 @@
         const sel = document.querySelector(`[data-im="${i}"]`);
         D.activities.push(x.a);
         const f = sel && sel.value ? linkActivity(x.a, sel.value) : null;
+        if (!f && bestCandidate(x.a).ambiguous) x.a.pendingLink = true;
         if (f) { linked++; months.add(f.m.key); }
         n++;
       });
@@ -530,8 +548,9 @@
             if (dup) { if (!dup.ext) dup.ext = a.ext; continue; } // ya importada desde el archivo
             D.activities.push(a);
             n++;
-            const best = candidateSessions(a).find(o => o.score >= 15 && !o.s.act);
-            const f = best ? linkActivity(a, best.s.id) : null;
+            const bc = bestCandidate(a);
+            const f = bc.s ? linkActivity(a, bc.s.id) : null;
+            if (!f && bc.ambiguous) a.pendingLink = true;
             if (f) { linked++; months.add(f.m.key); }
           }
           if (!r.more) break;

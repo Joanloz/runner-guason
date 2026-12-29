@@ -220,7 +220,7 @@
         note: typeof s.note === 'string' ? s.note : '', fuel: Array.isArray(s.fuel) ? s.fuel : null,
         done: Boolean(s.done), doneAt: s.doneAt || null, late: Boolean(s.late),
         feel: [1, 2, 3, 4, 5].includes(s.feel) ? s.feel : null, feelAt: s.feelAt || null, feelLate: Boolean(s.feelLate),
-        act: typeof s.act === 'string' ? s.act.slice(0, 40) : null, doneBy: s.doneBy === 'act' ? 'act' : null,
+        act: typeof s.act === 'string' ? s.act.slice(0, 40) : typeof s.activityId === 'string' ? s.activityId.slice(0, 40) : null, doneBy: s.doneBy === 'act' ? 'act' : null,
         dplus: Number(s.dplus) > 0 ? Math.round(Number(s.dplus)) : 0, capped: Boolean(s.capped),
         pw: Number(s.pw) > 0 ? Math.round(Number(s.pw)) : 0, pwN: Number(s.pwN) > 0 ? Math.round(Number(s.pwN)) : 0, blk: MACRO[s.blk] ? s.blk : '',
         log: normalizeLog(s.log), flat: Boolean(s.flat), mt: Number(s.mt) || 0,
@@ -1220,7 +1220,7 @@
     // Nunca con tope estricto (parón >14 días), pausa o vuelta de lesión.
     function comfortCheck(upTo = todayKey()) {
       const from = addDays(upTo, -28);
-      const list = Object.values(D.months).flatMap(m => m.sessions).filter(s => !s.extra && s.date >= from && s.date < upTo && s.type !== 'race');
+      const list = Object.values(D.months).flatMap(m => m.sessions).filter(s => !s.extra && s.date >= from && s.date < upTo && s.type !== 'race' && s.impact !== 'none' && s.kind !== 'cross');
       const done = list.filter(s => s.done), feels = list.filter(s => s.feel);
       const out = { ok: false, compliance: list.length ? done.length / list.length : null, easy: feels.length ? feels.filter(s => s.feel >= 4).length / feels.length : null };
       if (list.length < 6 || feels.length < 3) return out;
@@ -1660,12 +1660,14 @@
         return a + (t >= f ? diffDays(f, t) + 1 : 0);
       }, 0);
     }
+    // Sesión con impacto de carrera (cuenta para el tope de seguridad y el parón).
+    const isImpact = s => s.impact !== 'none' && s.kind !== 'cross' && ['run', 'long', 'hard', 'race'].includes(s.kind);
     function safetyCap(p, ref = todayKey()) {
       if (p.module === 'opos') return null;
       const from = addDays(ref, -42);
       let longMin = 0, dplus = 0;
       Object.values(D.months).forEach(m => m.sessions.forEach(s => {
-        if (s.done && s.kind === 'long' && s.date >= from && s.date < ref) { longMin = Math.max(longMin, s.durMin); dplus = Math.max(dplus, sessionDplus(s)); }
+        if (s.done && s.kind === 'long' && isImpact(s) && s.date >= from && s.date < ref) { longMin = Math.max(longMin, s.durMin); dplus = Math.max(dplus, sessionDplus(s)); }
       }));
       (D.activities || []).forEach(a => {
         if (a.date >= from && a.date < ref && RUN_SPORTS.has(a.sport)) { longMin = Math.max(longMin, Math.round(a.durSec / 60)); dplus = Math.max(dplus, a.ascM || 0); }
@@ -1685,8 +1687,9 @@
       const offs = vacationsOf().filter(v => v.mode === 'off').map(v => ({ from: v.startDate, to: v.endDate }));
       const paused = [...(D.run.pauses || []), ...offs].filter(x => x.to >= from && x.from < ref).reduce((a, x) => Math.max(a, diffDays(x.from > from ? x.from : from, x.to < ref ? x.to : addDays(ref, -1)) + 1), 0);
       let last = null;
-      Object.values(D.months).forEach(m => m.sessions.forEach(s => { if (s.done && s.date < ref && (!last || s.date > last)) last = s.date; }));
-      (D.activities || []).forEach(a => { if (a.date < ref && (!last || a.date > last)) last = a.date; });
+      // Solo cuenta lo que tiene impacto de carrera: la bici, la natación, el gimnasio o la movilidad no cortan el parón.
+      Object.values(D.months).forEach(m => m.sessions.forEach(s => { if (s.done && isImpact(s) && s.date < ref && (!last || s.date > last)) last = s.date; }));
+      (D.activities || []).forEach(a => { if (a.date < ref && RUN_SPORTS.has(a.sport) && (!last || a.date > last)) last = a.date; });
       const started = D.run.startedAt && D.run.startedAt < from;
       const idle = last ? diffDays(last, ref) - 1 : started ? 42 : 0;
       return Math.max(paused, D.run.status === 'paused' && D.run.pausedAt ? diffDays(D.run.pausedAt, ref) : 0, idle);
@@ -1817,15 +1820,19 @@
         if (!b) return;
         const base = clone(a.createdAt <= b.createdAt ? a : b), other = a.createdAt <= b.createdAt ? b : a;
         const byId = new Map(other.sessions.map(s => [s.id, s]));
+        // Lo que el corredor tocó (hecha, con actividad, con sensación o fijada) gana a una sesión regenerada en otro dispositivo, y conserva su id.
+        const touched = s => (s.done || s.act || s.feel || s.pinned ? 1 : 0);
         base.sessions = base.sessions.map(s => {
           const o = byId.get(s.id) || (!s.extra && other.sessions.find(x => !x.extra && x.orig === s.orig && x.type === s.type));
-          return o && o.mt > s.mt ? { ...clone(o), id: s.id } : s;
+          if (!o) return s;
+          if (touched(o) !== touched(s)) return touched(o) > touched(s) ? clone(o) : s;
+          return o.mt > s.mt ? { ...clone(o), id: s.id } : s;
         });
         other.sessions.forEach(s => { if (!base.sessions.some(x => x.id === s.id || (!s.extra && !x.extra && x.orig === s.orig && x.type === s.type))) base.sessions.push(clone(s)); });
         // Un día, una sesión: si quedan dos, gana la modificada más tarde.
         // Los entreno extra (varios por día) no compiten: se mezclan por id.
         const byDate = new Map();
-        base.sessions.filter(s => !s.extra).forEach(s => { const x = byDate.get(s.date); if (!x || s.mt > x.mt) byDate.set(s.date, s); });
+        base.sessions.filter(s => !s.extra).forEach(s => { const x = byDate.get(s.date); if (!x || touched(s) > touched(x) || (touched(s) === touched(x) && s.mt > x.mt)) byDate.set(s.date, s); });
         const extras = new Map();
         base.sessions.filter(s => s.extra).forEach(s => { const x = extras.get(s.id); if (!x || s.mt > x.mt) extras.set(s.id, s); });
         base.sessions = [...byDate.values(), ...extras.values()].sort((x, y) => x.date.localeCompare(y.date));
@@ -1847,6 +1854,12 @@
       out.runs = [...runs.values()].sort((a, b) => a.to.localeCompare(b.to));
       if ((local.sleep.date || '') > (remote.sleep.date || '')) out.sleep = clone(local.sleep);
       out.warned = { ...remote.warned, ...local.warned };
+      // Vacaciones y propuestas de test: por id, gana la modificada más tarde; los borrados mandan.
+      const byIdMt = (r, l) => { const m = new Map((r || []).map(x => [x.id, x])); (l || []).forEach(x => { const o = m.get(x.id); if (!o || (x.mt || 0) > (o.mt || 0)) m.set(x.id, x); }); return [...m.values()].filter(x => !out.deleted[x.id]); };
+      out.vacations = byIdMt(remote.vacations, local.vacations);
+      out.tests = byIdMt(remote.tests, local.tests);
+      if (local.injury && (!remote.injury || (local.injury.mt || 0) > (remote.injury.mt || 0))) out.injury = clone(local.injury);
+      if (local.lastReconcileLog && (!remote.lastReconcileLog || (local.lastReconcileLog.at || 0) > (remote.lastReconcileLog.at || 0))) out.lastReconcileLog = clone(local.lastReconcileLog);
       out.seen = { ...remote.seen, ...local.seen };
       if (remote.seen.pendingSummary === undefined && local.seen.pendingSummary === undefined) delete out.seen.pendingSummary;
       out.updatedAt = Math.max(local.updatedAt || 0, remote.updatedAt || 0);

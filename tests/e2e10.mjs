@@ -165,7 +165,7 @@ export default async function (api) {
   await synced();
   const sd = (await (await fetch(BASE + '__sql', { method: 'POST', body: `select data from app_private.user_state s join app_private.users u on u.id = s.user_id where u.username = 'jose'` })).json())[0].data;
   const feb = sd.months['2027-02'];
-  ok(sd.v === 10 && feb.bump === 1 && feb.sessions.some(s => s.extra && s.slot === 'pm' && s.done) && feb.sessions.some(s => s.strengthPack && s.strengthPack.v) && sd.profile.days === 5 && sd.seen.moreDays.ans === 'yes',
-    'servidor en formato 10: extras con franja, strengthPack, punto extra y días');
+  ok(sd.v === 11 && feb.bump === 1 && feb.sessions.some(s => s.extra && s.slot === 'pm' && s.done) && feb.sessions.some(s => s.strengthPack && s.strengthPack.v) && sd.profile.days === 5 && sd.seen.moreDays.ans === 'yes',
+    'servidor en formato 11: extras con franja, strengthPack, punto extra y días');
   console.log(`${pass} OK, ${fail} FAIL`);
 }

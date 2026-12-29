@@ -200,7 +200,7 @@ export default async function (api) {
   await synced();
   const sd = (await (await fetch(BASE + '__sql', { method: 'POST', body: `select data from app_private.user_state s join app_private.users u on u.id = s.user_id where u.username = 'jose'` })).json())[0].data;
   console.log('srv', JSON.stringify({ v: sd.v, prof: !!sd.run.races[0].prof, flat: (sd.months['2027-01'].sessions.find(s => s.date === '2027-01-09') || {}).flat, g: sd.profile.guide }));
-  ok(sd.v === 10 && sd.run.races[0].prof && sd.run.races[0].prof.pts.length > 40 && sd.months['2027-01'].sessions.find(s => s.date === '2027-01-09').flat === true && sd.profile.guide === 'hr', 'servidor en formato 10: perfil GPX, tirada en llano y guía');
+  ok(sd.v === 11 && sd.run.races[0].prof && sd.run.races[0].prof.pts.length > 40 && sd.months['2027-01'].sessions.find(s => s.date === '2027-01-09').flat === true && sd.profile.guide === 'hr', 'servidor en formato 11: perfil GPX, tirada en llano y guía');
   ok(JSON.stringify(sd).length < 300000, 'datos razonables: ' + JSON.stringify(sd).length);
   console.log('errores JS:', JSON.stringify(api.errors));
   ok(!api.errors.length, 'sin errores de JS');

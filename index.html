@@ -1973,7 +1973,7 @@
     // Claves del almacenamiento local: producción conserva las de siempre.
     const LS = name => (CONFIG.tag ? `guason-${CONFIG.tag}-${name}` : `guason-${name}`);
     // Formato de los datos. Si el servidor tiene datos de un formato más nuevo, esta app está desfasada.
-    const DATA_V = 10; // 4: plan en curso y semana a medida · 5: actividades del reloj · 6: carreras encadenadas y pausa con motivo · 7: plan completo hasta la carrera · 8: 6 zonas, plan continuo, eficiencia y briefing · 9: guía FC/ritmo/mixto, tirada en llano, perfil GPX de la carrera · 10: varios entrenos por día, fuerza A/B/C y progresión continua
+    const DATA_V = 11; // 4: plan en curso y semana a medida · 5: actividades del reloj · 6: carreras encadenadas y pausa con motivo · 7: plan completo hasta la carrera · 8: 6 zonas, plan continuo, eficiencia y briefing · 9: guía FC/ritmo/mixto, tirada en llano, perfil GPX de la carrera · 10: varios entrenos por día, fuerza A/B/C y progresión continua · 11: reajuste de lo futuro, lesión, vacaciones y tests de calibración
 
     /* ================= Utilidades ================= */
     const $ = id => document.getElementById(id);
@@ -2436,7 +2436,7 @@
         note: typeof s.note === 'string' ? s.note : '', fuel: Array.isArray(s.fuel) ? s.fuel : null,
         done: Boolean(s.done), doneAt: s.doneAt || null, late: Boolean(s.late),
         feel: [1, 2, 3, 4, 5].includes(s.feel) ? s.feel : null, feelAt: s.feelAt || null, feelLate: Boolean(s.feelLate),
-        act: typeof s.act === 'string' ? s.act.slice(0, 40) : null, doneBy: s.doneBy === 'act' ? 'act' : null,
+        act: typeof s.act === 'string' ? s.act.slice(0, 40) : typeof s.activityId === 'string' ? s.activityId.slice(0, 40) : null, doneBy: s.doneBy === 'act' ? 'act' : null,
         dplus: Number(s.dplus) > 0 ? Math.round(Number(s.dplus)) : 0, capped: Boolean(s.capped),
         pw: Number(s.pw) > 0 ? Math.round(Number(s.pw)) : 0, pwN: Number(s.pwN) > 0 ? Math.round(Number(s.pwN)) : 0, blk: MACRO[s.blk] ? s.blk : '',
         log: normalizeLog(s.log), flat: Boolean(s.flat), mt: Number(s.mt) || 0,
@@ -3436,7 +3436,7 @@
     // Nunca con tope estricto (parón >14 días), pausa o vuelta de lesión.
     function comfortCheck(upTo = todayKey()) {
       const from = addDays(upTo, -28);
-      const list = Object.values(D.months).flatMap(m => m.sessions).filter(s => !s.extra && s.date >= from && s.date < upTo && s.type !== 'race');
+      const list = Object.values(D.months).flatMap(m => m.sessions).filter(s => !s.extra && s.date >= from && s.date < upTo && s.type !== 'race' && s.impact !== 'none' && s.kind !== 'cross');
       const done = list.filter(s => s.done), feels = list.filter(s => s.feel);
       const out = { ok: false, compliance: list.length ? done.length / list.length : null, easy: feels.length ? feels.filter(s => s.feel >= 4).length / feels.length : null };
       if (list.length < 6 || feels.length < 3) return out;
@@ -3876,12 +3876,14 @@
         return a + (t >= f ? diffDays(f, t) + 1 : 0);
       }, 0);
     }
+    // Sesión con impacto de carrera (cuenta para el tope de seguridad y el parón).
+    const isImpact = s => s.impact !== 'none' && s.kind !== 'cross' && ['run', 'long', 'hard', 'race'].includes(s.kind);
     function safetyCap(p, ref = todayKey()) {
       if (p.module === 'opos') return null;
       const from = addDays(ref, -42);
       let longMin = 0, dplus = 0;
       Object.values(D.months).forEach(m => m.sessions.forEach(s => {
-        if (s.done && s.kind === 'long' && s.date >= from && s.date < ref) { longMin = Math.max(longMin, s.durMin); dplus = Math.max(dplus, sessionDplus(s)); }
+        if (s.done && s.kind === 'long' && isImpact(s) && s.date >= from && s.date < ref) { longMin = Math.max(longMin, s.durMin); dplus = Math.max(dplus, sessionDplus(s)); }
       }));
       (D.activities || []).forEach(a => {
         if (a.date >= from && a.date < ref && RUN_SPORTS.has(a.sport)) { longMin = Math.max(longMin, Math.round(a.durSec / 60)); dplus = Math.max(dplus, a.ascM || 0); }
@@ -3901,8 +3903,9 @@
       const offs = vacationsOf().filter(v => v.mode === 'off').map(v => ({ from: v.startDate, to: v.endDate }));
       const paused = [...(D.run.pauses || []), ...offs].filter(x => x.to >= from && x.from < ref).reduce((a, x) => Math.max(a, diffDays(x.from > from ? x.from : from, x.to < ref ? x.to : addDays(ref, -1)) + 1), 0);
       let last = null;
-      Object.values(D.months).forEach(m => m.sessions.forEach(s => { if (s.done && s.date < ref && (!last || s.date > last)) last = s.date; }));
-      (D.activities || []).forEach(a => { if (a.date < ref && (!last || a.date > last)) last = a.date; });
+      // Solo cuenta lo que tiene impacto de carrera: la bici, la natación, el gimnasio o la movilidad no cortan el parón.
+      Object.values(D.months).forEach(m => m.sessions.forEach(s => { if (s.done && isImpact(s) && s.date < ref && (!last || s.date > last)) last = s.date; }));
+      (D.activities || []).forEach(a => { if (a.date < ref && RUN_SPORTS.has(a.sport) && (!last || a.date > last)) last = a.date; });
       const started = D.run.startedAt && D.run.startedAt < from;
       const idle = last ? diffDays(last, ref) - 1 : started ? 42 : 0;
       return Math.max(paused, D.run.status === 'paused' && D.run.pausedAt ? diffDays(D.run.pausedAt, ref) : 0, idle);
@@ -4033,15 +4036,19 @@
         if (!b) return;
         const base = clone(a.createdAt <= b.createdAt ? a : b), other = a.createdAt <= b.createdAt ? b : a;
         const byId = new Map(other.sessions.map(s => [s.id, s]));
+        // Lo que el corredor tocó (hecha, con actividad, con sensación o fijada) gana a una sesión regenerada en otro dispositivo, y conserva su id.
+        const touched = s => (s.done || s.act || s.feel || s.pinned ? 1 : 0);
         base.sessions = base.sessions.map(s => {
           const o = byId.get(s.id) || (!s.extra && other.sessions.find(x => !x.extra && x.orig === s.orig && x.type === s.type));
-          return o && o.mt > s.mt ? { ...clone(o), id: s.id } : s;
+          if (!o) return s;
+          if (touched(o) !== touched(s)) return touched(o) > touched(s) ? clone(o) : s;
+          return o.mt > s.mt ? { ...clone(o), id: s.id } : s;
         });
         other.sessions.forEach(s => { if (!base.sessions.some(x => x.id === s.id || (!s.extra && !x.extra && x.orig === s.orig && x.type === s.type))) base.sessions.push(clone(s)); });
         // Un día, una sesión: si quedan dos, gana la modificada más tarde.
         // Los entreno extra (varios por día) no compiten: se mezclan por id.
         const byDate = new Map();
-        base.sessions.filter(s => !s.extra).forEach(s => { const x = byDate.get(s.date); if (!x || s.mt > x.mt) byDate.set(s.date, s); });
+        base.sessions.filter(s => !s.extra).forEach(s => { const x = byDate.get(s.date); if (!x || touched(s) > touched(x) || (touched(s) === touched(x) && s.mt > x.mt)) byDate.set(s.date, s); });
         const extras = new Map();
         base.sessions.filter(s => s.extra).forEach(s => { const x = extras.get(s.id); if (!x || s.mt > x.mt) extras.set(s.id, s); });
         base.sessions = [...byDate.values(), ...extras.values()].sort((x, y) => x.date.localeCompare(y.date));
@@ -4063,6 +4070,12 @@
       out.runs = [...runs.values()].sort((a, b) => a.to.localeCompare(b.to));
       if ((local.sleep.date || '') > (remote.sleep.date || '')) out.sleep = clone(local.sleep);
       out.warned = { ...remote.warned, ...local.warned };
+      // Vacaciones y propuestas de test: por id, gana la modificada más tarde; los borrados mandan.
+      const byIdMt = (r, l) => { const m = new Map((r || []).map(x => [x.id, x])); (l || []).forEach(x => { const o = m.get(x.id); if (!o || (x.mt || 0) > (o.mt || 0)) m.set(x.id, x); }); return [...m.values()].filter(x => !out.deleted[x.id]); };
+      out.vacations = byIdMt(remote.vacations, local.vacations);
+      out.tests = byIdMt(remote.tests, local.tests);
+      if (local.injury && (!remote.injury || (local.injury.mt || 0) > (remote.injury.mt || 0))) out.injury = clone(local.injury);
+      if (local.lastReconcileLog && (!remote.lastReconcileLog || (local.lastReconcileLog.at || 0) > (remote.lastReconcileLog.at || 0))) out.lastReconcileLog = clone(local.lastReconcileLog);
       out.seen = { ...remote.seen, ...local.seen };
       if (remote.seen.pendingSummary === undefined && local.seen.pendingSummary === undefined) delete out.seen.pendingSummary;
       out.updatedAt = Math.max(local.updatedAt || 0, remote.updatedAt || 0);
@@ -5767,7 +5780,7 @@
         avgHr: n(a.avgHr, 250) || null, maxHr: n(a.maxHr, 250) || null, sport: SPORTS[a.sport] ? a.sport : 'other',
         zones: Array.isArray(a.zones) && (a.zones.length === 5 || a.zones.length === 6) ? a.zones.map(z => n(z, 7 * 86400)) : null,
         eff: normalizeEff(a.eff), best: normalizeBest(a.best),
-        sessionId: typeof a.sessionId === 'string' ? a.sessionId.slice(0, 40) : null, importedAt: Number(a.importedAt) || 0
+        sessionId: typeof a.sessionId === 'string' ? a.sessionId.slice(0, 40) : null, pendingLink: Boolean(a.pendingLink) && !a.sessionId, importedAt: Number(a.importedAt) || 0
       };
     }
     function normalizeEff(e) {
@@ -5795,18 +5808,35 @@
     }
     const zoneLine = a => (a.zones ? a.zones.map((s, i) => (s >= 60 ? `<span class="zp zc${i + 1}">${esc(ZONES[ZKEYS[i]].short)} ${Math.round(s / 60)}′</span>` : '')).join('') : '');
     // Sesiones que puede cubrir una actividad: hasta 2 días antes o después y nunca futuras.
+    // Todas las sesiones del día (también las extra), puntuadas por id, ventana de fechas y tipo.
     function candidateSessions(a) {
       const T = todayKey(), out = [];
+      const fitsOf = s => {
+        const run = isImpact(s);
+        if (RUN_SPORTS.has(a.sport)) return run;
+        if (a.sport === 'gym') return s.kind === 'strength';
+        if (a.sport === 'bike') return s.type === 'bike';
+        if (a.sport === 'swim') return s.type === 'swim' || s.type === 'aquajog';
+        return !run && s.kind !== 'strength';
+      };
       for (let d = -2; d <= 2; d++) {
         const k = addDays(a.date, d);
         if (k > T) continue;
-        const s = sessionOn(k);
-        if (!s) continue;
-        const run = s.kind === 'run' || s.kind === 'long' || s.kind === 'hard' || s.kind === 'race';
-        const fits = RUN_SPORTS.has(a.sport) ? run : a.sport === 'gym' ? s.kind === 'strength' : true;
-        out.push({ s, score: (d === 0 ? 10 : 4 - Math.abs(d)) + (fits ? 5 : 0) + (s.act ? -20 : s.done ? 0 : 2) });
+        dayList(k).forEach(s => {
+          if (a.sessionId === s.id) { out.push({ s, score: 100, fits: true }); return; }
+          const fits = fitsOf(s);
+          out.push({ s, fits, score: (d === 0 ? 10 : 4 - Math.abs(d)) + (fits ? 5 : 0) + (s.act ? -20 : s.done ? 0 : 2) });
+        });
       }
       return out.sort((x, y) => y.score - x.score);
+    }
+    // Sesión que se vincula sola, o null. Si hay dos del mismo tipo libres ese día (doble sesión), queda pendiente de vincular.
+    function bestCandidate(a, c = candidateSessions(a)) {
+      const free = c.filter(o => o.score >= 15 && !o.s.act);
+      if (!free.length) return { s: null, ambiguous: false };
+      if (free[0].score >= 100) return { s: free[0].s, ambiguous: false };
+      const tie = free.filter(o => o.s.date === free[0].s.date && o.fits && Math.abs(o.score - free[0].score) <= 2);
+      return tie.length > 1 ? { s: null, ambiguous: true } : { s: free[0].s, ambiguous: false };
     }
     function linkActivity(a, sessionId) {
       const prev = a.sessionId && findSession(a.sessionId);
@@ -5818,6 +5848,7 @@
       if (s.act && s.act !== a.id) { const o = findActivity(s.act); if (o) o.sessionId = null; }
       const wasDone = s.done;
       Object.assign(s, { act: a.id, mt: Date.now() });
+      a.pendingLink = false;
       if (!wasDone) Object.assign(s, { done: true, doneAt: a.start, late: false, doneBy: 'act' });
       a.sessionId = s.id;
       if (s.isTest) syncTestProposals();
@@ -5851,13 +5882,12 @@
       $('im-sub').textContent = `${importing.length} archivo${importing.length === 1 ? '' : 's'} · ${okN} para importar`;
       $('im-list').innerHTML = importing.map((x, i) => {
         if (!x.a) return `<li class="im-row bad">${icon('alert')}<div><b>${esc(x.name)}</b><span>${esc(x.err)}</span></div></li>`;
-        const a = x.a, c = candidateSessions(a);
-        const best = c.find(o => o.score >= 15 && !o.s.act);
+        const a = x.a, c = candidateSessions(a), bc = bestCandidate(a, c), best = bc.s ? { s: bc.s } : null;
         const opts = c.map(o => `<option value="${esc(o.s.id)}"${best && best.s.id === o.s.id ? ' selected' : ''}>${esc(cap(fmtDayShort(o.s.date)))} · ${esc(o.s.title)}${o.s.act ? ' (ya tiene actividad)' : o.s.done ? ' (ya marcada)' : ''}</option>`).join('');
         return `<li class="im-row${x.dup ? ' dup' : ''}">${icon(RUN_SPORTS.has(a.sport) ? 'run' : a.sport === 'gym' ? 'dumbbell' : 'activity')}
           <div style="min-width:0"><b>${esc(cap(fmtDayShort(a.date)))} · ${esc(fmtTime(a.start))} · ${esc(SPORTS[a.sport])}</b><span class="num">${esc(actSummary(a)) || 'Sin datos'}</span>${actInsight(a)}
             ${x.dup ? '<span class="warn-line">Ya estaba importada: se omite.</span>' : `<label class="im-link">Sesión del plan
-              <select data-im="${i}"><option value="">Sin vincular a ninguna sesión</option>${opts}</select></label>`}</div></li>`;
+              <select data-im="${i}"><option value="">${bc.ambiguous ? 'Pendiente de vincular: hay dos sesiones ese día' : 'Sin vincular a ninguna sesión'}</option>${opts}</select></label>`}</div></li>`;
       }).join('');
       $('im-submit').disabled = !okN;
       $('im-submit').textContent = okN ? `Importar ${okN} actividad${okN === 1 ? '' : 'es'}` : 'Nada que importar';
@@ -5871,6 +5901,7 @@
         const sel = document.querySelector(`[data-im="${i}"]`);
         D.activities.push(x.a);
         const f = sel && sel.value ? linkActivity(x.a, sel.value) : null;
+        if (!f && bestCandidate(x.a).ambiguous) x.a.pendingLink = true;
         if (f) { linked++; months.add(f.m.key); }
         n++;
       });
@@ -6019,8 +6050,9 @@
             if (dup) { if (!dup.ext) dup.ext = a.ext; continue; } // ya importada desde el archivo
             D.activities.push(a);
             n++;
-            const best = candidateSessions(a).find(o => o.score >= 15 && !o.s.act);
-            const f = best ? linkActivity(a, best.s.id) : null;
+            const bc = bestCandidate(a);
+            const f = bc.s ? linkActivity(a, bc.s.id) : null;
+            if (!f && bc.ambiguous) a.pendingLink = true;
             if (f) { linked++; months.add(f.m.key); }
           }
           if (!r.more) break;
@@ -6071,7 +6103,8 @@
     function effPoints() {
       const out = [], used = new Set();
       Object.values(D.months).forEach(m => m.sessions.forEach(s => {
-        if (!s.done || !AEROBIC.has(s.type)) return;
+        // m/latido solo con carrera: la bici, la natación, el gimnasio o la movilidad no cuentan.
+        if (!s.done || !AEROBIC.has(s.type) || s.impact === 'none' || s.kind === 'cross') return;
         const a = s.act ? findActivity(s.act) : null, hot = Boolean(s.log && s.log.hot);
         if (a && a.eff) {
           used.add(a.id);

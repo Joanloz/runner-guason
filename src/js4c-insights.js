@@ -26,7 +26,8 @@
     function effPoints() {
       const out = [], used = new Set();
       Object.values(D.months).forEach(m => m.sessions.forEach(s => {
-        if (!s.done || !AEROBIC.has(s.type)) return;
+        // m/latido solo con carrera: la bici, la natación, el gimnasio o la movilidad no cuentan.
+        if (!s.done || !AEROBIC.has(s.type) || s.impact === 'none' || s.kind === 'cross') return;
         const a = s.act ? findActivity(s.act) : null, hot = Boolean(s.log && s.log.hot);
         if (a && a.eff) {
           used.add(a.id);
