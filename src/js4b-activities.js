@@ -218,6 +218,39 @@
       const mid = skip + (moving - skip) / 2, a = moving >= 40 * 60 ? half(skip, mid) : null, b = a ? half(mid, moving + 1) : null;
       return { p: Math.round(all.pace), hr: Math.round(all.hr), ef: Math.round(all.ef * 100) / 100, dec: a && b ? Math.round((a.ef - b.ef) / a.ef * 1000) / 10 : null, gap: hill, min: Math.round(moving / 60) };
     }
+    // Mejores tramos de la salida (para los tests): 20′ y 30′ (últimos 20′), 1 km y 5 km más rápidos y 20′ con más subida.
+    function bestEfforts(recs) {
+      const P = (recs || []).filter(r => Number.isFinite(r.t) && r.dist != null && Number.isFinite(r.dist));
+      if (P.length < 30) return null;
+      const T = i => P[i].t / 1000, n = P.length;
+      const hrAvg = (i, j) => { let s = 0, c = 0; for (let x = i; x <= j; x++) if (P[x].hr) { s += P[x].hr; c++; } return c ? Math.round(s / c) : null; };
+      const cu = [0]; let ref = P[0].alt;
+      for (let x = 1; x < n; x++) { const a = P[x].alt; let u = cu[x - 1]; if (a != null) { if (ref == null) ref = a; else if (a > ref + 3) { u += a - ref; ref = a; } else if (a < ref) ref = a; } cu.push(u); }
+      const win = (W, val) => { let best = null, j = 0; for (let i = 0; i < n; i++) { if (j < i) j = i; while (j + 1 < n && T(j + 1) - T(i) <= W) j++; const dt = T(j) - T(i); if (dt >= W * 0.97) { const v = val(i, j); if (!best || v > best.v) best = { v, i, j }; } } return best; };
+      const dist = (D0) => { let best = null, j = 0; for (let i = 0; i < n; i++) { while (j < n && P[j].dist - P[i].dist < D0) j++; if (j >= n) break; const dt = T(j) - T(i); if (!best || dt < best.dt) best = { dt, i, j }; } return best; };
+      const out = {};
+      const w20 = win(1200, (i, j) => P[j].dist - P[i].dist);
+      if (w20) out.w20 = { sec: Math.round(T(w20.j) - T(w20.i)), d: Math.round(P[w20.j].dist - P[w20.i].dist), hr: hrAvg(w20.i, w20.j) };
+      const w30 = win(1800, (i, j) => P[j].dist - P[i].dist);
+      if (w30) { let i = w30.i; while (i < w30.j && T(i) - T(w30.i) < 600) i++; out.l20 = { sec: Math.round(T(w30.j) - T(i)), d: Math.round(P[w30.j].dist - P[i].dist), hr: hrAvg(i, w30.j) }; }
+      const k1 = dist(1000), k5 = dist(5000);
+      if (k1) out.k1 = { sec: Math.round(k1.dt), hr: hrAvg(k1.i, k1.j) };
+      if (k5) out.k5 = { sec: Math.round(k5.dt), hr: hrAvg(k5.i, k5.j) };
+      const c20 = win(1200, (i, j) => cu[j] - cu[i]);
+      if (c20 && cu[c20.j] - cu[c20.i] >= 100) out.c20 = { up: Math.round(cu[c20.j] - cu[c20.i]), sec: Math.round(T(c20.j) - T(c20.i)), hr: hrAvg(c20.i, c20.j) };
+      return Object.keys(out).length ? out : null;
+    }
+    function normalizeBest(b) {
+      if (!b || typeof b !== 'object') return null;
+      const o = {}, n = (v, a, c) => (Number.isFinite(Number(v)) && Number(v) >= a && Number(v) <= c ? Math.round(Number(v)) : null);
+      [['w20', 'd'], ['l20', 'd'], ['k1', null], ['k5', null], ['c20', 'up']].forEach(([k, extra]) => {
+        const x = b[k];
+        if (!x || typeof x !== 'object' || !n(x.sec, 60, 20000)) return;
+        o[k] = { sec: n(x.sec, 60, 20000), hr: n(x.hr, 60, 230) };
+        if (extra) { o[k][extra] = n(x[extra], 0, 50000); if (o[k][extra] == null) delete o[k]; }
+      });
+      return Object.keys(o).length ? o : null;
+    }
     async function readActivityFile(file) {
       const name = String(file.name || 'actividad').slice(0, 80), ext = (name.match(/\.(\w+)$/) || [])[1];
       const kind = (ext || '').toLowerCase();
@@ -231,8 +264,8 @@
         a = /<gpx/i.test(head) ? parseGpx(new TextDecoder().decode(buf)) : /TrainingCenterDatabase/.test(head) ? parseTcx(new TextDecoder().decode(buf)) : parseFit(buf);
       }
       if (!a.start || isNaN(Date.parse(a.start))) throw new Error('empty');
-      const zones = zoneTimes(a.recs || []), eff = effOf(a.recs, a.sport, a.ascM || 0, a.distM || 0);
-      return normalizeActivity({ id: newId(), src: kind || 'fit', file: name, start: a.start, durSec: a.durSec, distM: a.distM, ascM: a.ascM, avgHr: a.avgHr, maxHr: a.maxHr, sport: a.sport, zones, eff, importedAt: Date.now() });
+      const zones = zoneTimes(a.recs || []), eff = effOf(a.recs, a.sport, a.ascM || 0, a.distM || 0), best = RUN_SPORTS.has(a.sport) ? bestEfforts(a.recs) : null;
+      return normalizeActivity({ id: newId(), src: kind || 'fit', file: name, start: a.start, durSec: a.durSec, distM: a.distM, ascM: a.ascM, avgHr: a.avgHr, maxHr: a.maxHr, sport: a.sport, zones, eff, best, importedAt: Date.now() });
     }
     function normalizeActivity(a) {
       if (!a || typeof a !== 'object' || !a.start || isNaN(Date.parse(a.start))) return null;
@@ -244,7 +277,7 @@
         start, date: isDateKey(a.date) ? a.date : dkey(new Date(start)), durSec: n(a.durSec, 7 * 86400), distM: n(a.distM, 1e6), ascM: n(a.ascM, 30000),
         avgHr: n(a.avgHr, 250) || null, maxHr: n(a.maxHr, 250) || null, sport: SPORTS[a.sport] ? a.sport : 'other',
         zones: Array.isArray(a.zones) && (a.zones.length === 5 || a.zones.length === 6) ? a.zones.map(z => n(z, 7 * 86400)) : null,
-        eff: normalizeEff(a.eff),
+        eff: normalizeEff(a.eff), best: normalizeBest(a.best),
         sessionId: typeof a.sessionId === 'string' ? a.sessionId.slice(0, 40) : null, importedAt: Number(a.importedAt) || 0
       };
     }
@@ -298,6 +331,7 @@
       Object.assign(s, { act: a.id, mt: Date.now() });
       if (!wasDone) Object.assign(s, { done: true, doneAt: a.start, late: false, doneBy: 'act' });
       a.sessionId = s.id;
+      if (s.isTest) syncTestProposals();
       return f;
     }
     function unlinkSession(s) {

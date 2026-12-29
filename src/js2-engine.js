@@ -96,7 +96,7 @@
       rest: 'Descanso', easy: 'Rodaje', long: 'Tirada larga', recovery: 'Regenerativo', hills: 'Cuestas', threshold: 'Umbral',
       intervals: 'Series', tempo: 'Tempo', strength: 'Fuerza', strength2: 'Fuerza suave / excéntrica', technique: 'Técnica y movilidad',
       fartlek: 'Fartlek suave', series: 'Series (1000 m)', speed: 'Velocidad / agilidad', aerobic: 'Rodaje aeróbico',
-      circuit: 'Técnica específica', ostrength: 'Fuerza de la oposición', fondo: 'Fondo aeróbico',
+      circuit: 'Técnica específica', ostrength: 'Fuerza de la oposición', fondo: 'Fondo aeróbico', test: 'Test de calibración',
       bike: 'Bici (sin impacto)', swim: 'Natación', aquajog: 'Aquajogging', elliptical: 'Elíptica', row: 'Remo', gym: 'Fuerza adaptada', mobility: 'Movilidad o descanso'
     };
     const MODULE_TYPES = {
@@ -174,7 +174,7 @@
     }
     const defaultData = () => ({
       v: DATA_V, profile: clone(DEFAULT_PROFILE), months: {}, marks: [], library: [], deleted: {}, run: defaultRun(), runs: [], activities: [],
-      sleep: { date: null, bad: false }, warned: {}, seen: {}, vacations: [], injury: null, lastReconcileLog: null, updatedAt: 0
+      sleep: { date: null, bad: false }, warned: {}, seen: {}, vacations: [], injury: null, tests: [], lastReconcileLog: null, updatedAt: 0
     });
     function normalizeInjury(x) {
       if (!x || typeof x !== 'object') return null;
@@ -227,7 +227,8 @@
         extra: Boolean(s.extra), slot: SLOTS[s.slot] ? s.slot : '', km: Number(s.km) > 0 && Number(s.km) <= 300 ? Math.round(Number(s.km) * 10) / 10 : 0,
         strengthPack: normalizePack(s.strengthPack),
         pinned: Boolean(s.pinned), impact: ['none', 'low'].includes(s.impact) ? s.impact : '', alt: typeof s.alt === 'string' ? s.alt.slice(0, 20) : '',
-        opt: Boolean(s.opt), why: typeof s.why === 'string' ? s.why.slice(0, 20) : ''
+        opt: Boolean(s.opt), why: typeof s.why === 'string' ? s.why.slice(0, 20) : '',
+        isTest: Boolean(s.isTest), test: s.isTest && typeof s.test === 'string' ? s.test.slice(0, 20) : ''
       };
     }
     // Franja opcional de los entrenos extra (varios en el mismo día).
@@ -311,6 +312,7 @@
       d.seen = raw.seen && typeof raw.seen === 'object' ? raw.seen : {};
       d.vacations = (Array.isArray(raw.vacations) ? raw.vacations : []).map(normalizeVacation).filter(v => v && !d.deleted[v.id]).slice(-40);
       d.injury = normalizeInjury(raw.injury);
+      d.tests = (Array.isArray(raw.tests) ? raw.tests : []).map(normalizeTest).filter(Boolean).slice(-30);
       d.lastReconcileLog = raw.lastReconcileLog && typeof raw.lastReconcileLog === 'object' ? raw.lastReconcileLog : null;
       d.updatedAt = Number(raw.updatedAt) || 0;
       return d;
@@ -770,7 +772,7 @@
       if (j < tw) return { race: null, j, n: 0, phase: 'transicion', load: Math.min(hi, lo * 1.1) * 0.85, deload: false, cyc: 0 };
       const c = j - tw, cyc = Math.floor(c / 4), wk = c % 4;
       const base = Math.min(hi, (tw ? Math.min(hi, lo * 1.1) : lo) * (1 + 0.03 * cyc));
-      return { race: null, j, n: 0, phase: 'continuo', load: base * [1, 1.04, 1.08, 1][wk], deload: wk === 3, cyc };
+      return { race: null, j, n: 0, phase: 'continuo', load: base * [1, 1.04, 1.08, 1][wk], deload: wk === 3, cyc, wk };
     }
     function macroWeek(k, p) {
       const leg = legOf(k);
@@ -815,7 +817,7 @@
       const out = [];
       let hardIdx = 0;
       const weeks = Math.ceil((firstWd + daysInMonth(mk)) / 7);
-      const T = todayKey(), cap0 = safetyCap(p);
+      const T = todayKey(), cap0 = safetyCap(p), testWeeks = new Set();
       for (let d = 1; d <= daysInMonth(mk); d++) {
         const k = `${mk}-${pad(d)}`;
         if (fromKey && k < fromKey) continue;
@@ -843,7 +845,10 @@
         const rf = (vac ? 0.6 : 1) * (rp ? (type === 'long' ? rp.longF : rp.f) : 1);
         const c = mw ? ctxFor(pk, mw.load * adjFactor(adj) * (reload ? 0.75 : 1) * taperMult(k, pk) * dens * rf, mw.deload ? 0.82 : 1, reload, cap, vx)
           : ctxFor(pk, f * taperMult(k, pk) * dens * rf, weekMult(wi, phase), reload, cap, vx);
-        let s = makeSession(type, c);
+        // El test ocupa un día de calidad (también el que la base pasa a fartlek).
+        const tk = (QUALITY.has(type) || (type === 'fartlek' && QUALITY.has(layoutFor(p)[weekdayIdx(k)]))) && !vac && !rp && !testWeeks.has(mondayOf(k)) && testSlot(k, mw) ? testKindFor(pk, mw) : null;
+        if (tk) testWeeks.add(mondayOf(k));
+        let s = tk ? makeTestSession(tk, c) : makeSession(type, c);
         if (vac) { s.note = (s.note ? s.note + ' ' : '') + 'Vacaciones flexibles: opcional, suave y sin reloj.'; s.opt = true; s.why = 'vacaciones'; }
         else if (rp) { s.note = (s.note ? s.note + ' ' : '') + `Vuelta de vacaciones (${rp.label}): carga al ${Math.round(rp.f * 100)} %${rp.noQ ? ', aún sin series' : ''}.`; s.why = 'vuelta'; }
         if (vx.deload && s.kind !== 'strength' && s.type !== 'race') s.note = (s.note ? s.note + ' ' : '') + deloadNote(s, pk);
@@ -1049,6 +1054,135 @@
       return { vacation: v, ramp: rampOf(v), changed: n };
     }
 
+
+    /* ================= Tests de calibración contextuales ================= */
+    // El entrenador programa un test (isTest) solo en huecos desahogados: semana 2 de la base o la semana siguiente
+    // a una descarga cada 8 semanas del plan continuo. Nunca entre carreras encadenadas, con lesión ni en la vuelta de vacaciones.
+    const TESTS = {
+      '5k': { name: 'Test de 5 km', who: 'daniels' },
+      lt20: { name: 'Test de umbral de 30′', who: 'friel' },
+      hill_test: { name: 'Test en subida de 20′', who: 'uphill' },
+      fartlek_15_20: { name: 'Control de eficiencia (fartlek 15–20′)', who: 'seiler' },
+      '1k_op': { name: 'Test de 1000 m', who: 'physio' },
+      custom: { name: 'Test libre', who: 'physio' }
+    };
+    function testKindFor(p, mw) {
+      if (p.module === 'opos') return '1k_op';
+      if (levelKey(computeLevelIndex(p)) === 'base') return 'fartlek_15_20';
+      if (p.module === 'road') return ['5k', '10k'].includes(p.roadDist) ? '5k' : 'lt20';
+      const mountain = p.elev >= 1000 || p.dist >= 42;
+      return mw.phase === 'base' ? (mountain ? 'hill_test' : 'lt20') : ((mw.cyc || 0) % 4 === 1 ? 'lt20' : mountain ? 'hill_test' : 'lt20');
+    }
+    // ¿Es un buen día para un test? (k es un día de calidad del plan)
+    function testSlot(k, mw) {
+      if (!mw || mw.deload) return false;
+      const clean = (mw.phase === 'base' && mw.j === 1) || (mw.phase === 'continuo' && mw.wk === 0 && (mw.cyc || 0) % 2 === 1);
+      if (!clean) return false;
+      const list = raceList();
+      if (list.some(r => r.date < k && diffDays(r.date, k) <= 42) || list.some(r => r.date >= k && diffDays(k, r.date) <= 28)) return false; // encadenadas
+      if (injuryActive() && k <= addDays(todayKey(), 28)) return false;
+      if (D.run && D.run.easeUntil && k <= addDays(D.run.easeUntil, 7)) return false;
+      if (vacationOn(k) || returnRampFor(k) || vacationsOf().some(v => v.endDate < k && diffDays(v.endDate, k) <= 14)) return false;
+      // Separación mínima con el último test hecho.
+      return !Object.values(D.months).some(m => m.sessions.some(s => s.isTest && s.done && s.date < k && diffDays(s.date, k) < 35));
+    }
+    function makeTestSession(test, c) {
+      const T = TESTS[test] || TESTS.custom, file = ' Al terminar, sube el archivo del reloj (.fit, .gpx o .tcx): con él se propone tu FC y ritmo de umbral y las zonas Z1–Z6.' + cite(T.who);
+      const base = { type: 'test', isTest: true, test, kind: 'hard', load: 'high', icon: 'target', label: 'Test', title: T.name };
+      switch (test) {
+        case '5k': return { ...base, durMin: 50, steps: [['Calentamiento', "15′ en {Z1}–{Z2} + 4 rectas"], ['Test', '5 km en llano lo más rápido que puedas sostener, a ritmo uniforme', true], ['Vuelta a la calma', "10′ en {Z1}"]],
+          note: 'Descansado y en llano (pista o asfalto).' + file };
+        case 'lt20': return { ...base, durMin: 55, steps: [['Calentamiento', "15′ en {Z1}–{Z2}"], ['Test', '30′ solo, al máximo esfuerzo que puedas mantener; pulsa vuelta a los 10′', true], ['Vuelta a la calma', "10′ en {Z1}"]],
+          note: 'La FC media de los últimos 20′ es tu FC de umbral (Friel).' + file };
+        case 'hill_test': return { ...base, durMin: 55, steps: [['Calentamiento', "15′ en {Z1}–{Z2}"], ['Test', '20′ de subida continua (6–12 %) al máximo esfuerzo estable, sin bastones', true], ['Vuelta a la calma', "Bajada suave + 10′ en {Z1}"]],
+          note: 'Mide la FC de umbral en subida y tu velocidad vertical (m/h).' + file };
+        case 'fartlek_15_20': return { ...base, load: 'mid', durMin: 50, steps: [['Calentamiento', "10′ en {Z1}"], ['Control', "20′ en {Z2} a FC estable, en llano", true], ['Fartlek', "15′: 1′ en {Z4} / 1′ en {Z2}"], ['Vuelta a la calma', "5′ en {Z1}"]],
+          note: 'Test suave: compara metros por latido y desacople con las semanas anteriores; no cambia las zonas.' + file };
+        case '1k_op': return { ...base, durMin: 40, steps: [['Calentamiento', "20′ en {Z1}–{Z2} + 4 progresivos"], ['Test', '1000 m a tope en pista, como en la prueba', true], ['Vuelta a la calma', "10′ en {Z1}"]],
+          note: 'Se registra como marca de 1 km y ajusta los ritmos de las series.' + file };
+        default: return { ...base, test: 'custom', durMin: 45, steps: [['Calentamiento', "15′ en {Z1}–{Z2}"], ['Test', '20′ o más al máximo esfuerzo estable', true], ['Vuelta a la calma', "10′ en {Z1}"]], note: 'Test libre.' + file };
+      }
+    }
+    // Propuesta de FC y ritmo de umbral y zonas a partir del test y de su actividad (sin archivo: pendiente, no se toca nada a ciegas).
+    function testProposalFor(s, a, p = D.profile) {
+      const cur = { lthr: lthrOf(p), ltPace: ltPaceOf(p), hrZ: hrBounds(p), paceZ: paceBounds(p) };
+      const out = { id: `test-${s.id}`, sessionId: s.id, test: s.test || 'custom', date: s.date, actId: a ? a.id : null, cur, mt: Date.now(), notes: [] };
+      if (!a) return { ...out, status: 'pending_file', notes: ['Pendiente de archivo: sube el .fit, .gpx o .tcx del test para calcular tus zonas. Mientras tanto no se cambia nada.'] };
+      const b = a.best || {}, e = a.eff || null, hilly = a.distM > 0 && a.ascM / (a.distM / 1000) >= 15;
+      out.metrics = { sec: a.durSec, km: Math.round(a.distM / 100) / 10, hr: a.avgHr, pace: e ? e.p : null, dec: e ? e.dec : null, ef: e ? e.ef : null };
+      let lthr = null, ltPace = null, mark = null, approx = false;
+      const paceOf = w => (w && w.d > 0 ? Math.round(w.sec / (w.d / 1000)) : null);
+      switch (out.test) {
+        case '5k': if (b.k5) { ltPace = Math.round(b.k5.sec / 5 * 1.065); lthr = b.k5.hr ? Math.round(b.k5.hr / 1.03) : null; mark = { key: 'k5', sec: b.k5.sec }; } break;
+        case 'lt20': if (b.l20) { lthr = b.l20.hr || null; ltPace = hilly ? null : paceOf(b.l20); } break;
+        case 'hill_test': if (b.c20 && b.c20.hr) { lthr = Math.round(b.c20.hr * 0.98); approx = true; out.metrics.vam = Math.round(b.c20.up * 3600 / b.c20.sec); out.notes.push(`Velocidad vertical: ${out.metrics.vam} m/h.`); } break;
+        case '1k_op': if (b.k1) { ltPace = Math.round(b.k1.sec * 1.2); approx = true; mark = { key: 'k1', sec: b.k1.sec }; } break;
+        case 'fartlek_15_20': break;
+        default: if (b.w20 && b.w20.hr) { lthr = Math.round(b.w20.hr * 0.97); ltPace = hilly ? null : Math.round(paceOf(b.w20) * 1.03); approx = true; }
+      }
+      // FC imposible (¿banda mal puesta?): el tramo entero no es fiable.
+      if (lthr != null && !(lthr >= 110 && lthr <= Math.min(215, hrMax(p) + 5))) { lthr = null; ltPace = null; mark = null; out.notes.push('La FC del tramo no es creíble (¿banda o sensor mal colocados?).'); }
+      if (ltPace != null && !(ltPace >= 150 && ltPace <= 600)) ltPace = null;
+      if (out.test === 'fartlek_15_20') return { ...out, status: 'check', notes: [`Control: ${e ? `${dec1(e.ef)} m/latido${e.dec != null ? ` · desacople ${dec1(e.dec)} %` : ''}` : 'sin pulso o distancia suficientes'}. Las zonas no cambian.`] };
+      if (lthr == null && ltPace == null) return { ...out, status: 'no_data', notes: ['El archivo no tiene el tramo del test con pulso y distancia suficientes: no se cambian las zonas.'] };
+      const q = { ...p, lthr: lthr || cur.lthr, ltPace: ltPace || cur.ltPace };
+      const proposed = { lthr: lthr || null, ltPace: ltPace || null, hrZ: lthr ? hrBoundsStd(q) : null, paceZ: ltPace ? paceBoundsStd(q) : null };
+      if (lthr && cur.lthr && Math.abs(lthr / cur.lthr - 1) > 0.06) out.notes.push('La FC de umbral cambia más de un 6 %: revísala o edítala antes de aplicar.');
+      if (ltPace && cur.ltPace && Math.abs(ltPace / cur.ltPace - 1) > 0.08) out.notes.push('El ritmo umbral cambia más de un 8 %: revísalo o edítalo antes de aplicar.');
+      if (approx) out.notes.push('Estimación aproximada para este tipo de test: valídala con cómo te sientes en las próximas series.');
+      return { ...out, status: 'ready', proposed, mark, approx };
+    }
+    function normalizeTest(t) {
+      if (!t || typeof t !== 'object' || typeof t.sessionId !== 'string' || !['pending_file', 'ready', 'check', 'no_data', 'applied', 'kept'].includes(t.status)) return null;
+      return { ...t, id: String(t.id || `test-${t.sessionId}`).slice(0, 50), test: TESTS[t.test] ? t.test : 'custom', notes: Array.isArray(t.notes) ? t.notes.slice(0, 6).map(String) : [], mt: Number(t.mt) || 0 };
+    }
+    // Crea o completa las propuestas de los tests hechos (últimos 60 días). Devuelve true si cambia algo.
+    function syncTestProposals() {
+      if (!Array.isArray(D.tests)) D.tests = [];
+      const from = addDays(todayKey(), -60);
+      let changed = false;
+      Object.values(D.months).forEach(m => m.sessions.forEach(s => {
+        if (!s.isTest || s.date < from) return;
+        const i = D.tests.findIndex(t => t.sessionId === s.id), t = D.tests[i];
+        const a = s.act && typeof findActivity === 'function' ? findActivity(s.act) : null;
+        if (!s.done) { if (t && ['pending_file', 'ready', 'check', 'no_data'].includes(t.status)) { D.tests.splice(i, 1); changed = true; } return; }
+        if (!t) { D.tests.push(testProposalFor(s, a)); changed = true; }
+        else if (a && (t.status === 'pending_file' || (t.actId !== a.id && !['applied', 'kept'].includes(t.status)))) { D.tests[i] = testProposalFor(s, a); changed = true; }
+      }));
+      if (D.tests.length > 30) D.tests = D.tests.slice(-30);
+      return changed;
+    }
+    const pendingTest = () => (D.tests || []).filter(t => t.status === 'ready' || t.status === 'pending_file').pop() || null;
+    // Aplica la propuesta (opcionalmente editada) y rehace lo futuro respetando lo hecho y lo fijado.
+    function applyTestProposal(id, edits = {}) {
+      const t = (D.tests || []).find(x => x.id === id);
+      if (!t || t.status !== 'ready') return null;
+      const p = D.profile, v = { ...t.proposed };
+      if (edits.lthr != null) v.lthr = Number(edits.lthr) >= 100 && Number(edits.lthr) <= 220 ? Math.round(Number(edits.lthr)) : v.lthr;
+      if (edits.ltPace != null) v.ltPace = Number(edits.ltPace) >= 150 && Number(edits.ltPace) <= 600 ? Math.round(Number(edits.ltPace)) : v.ltPace;
+      if (edits.lthr != null && !edits.hrZ && v.lthr) v.hrZ = hrBoundsStd({ ...p, lthr: v.lthr });
+      if (edits.ltPace != null && !edits.paceZ && v.ltPace) v.paceZ = paceBoundsStd({ ...p, ltPace: v.ltPace });
+      if (edits.hrZ) v.hrZ = validHrZ(edits.hrZ) || v.hrZ;
+      if (edits.paceZ) v.paceZ = validPaceZ(edits.paceZ) || v.paceZ;
+      if (v.lthr) { p.lthr = v.lthr; p.hrZ = validHrZ(v.hrZ) || null; }
+      if (v.ltPace) { p.ltPace = v.ltPace; p.paceZ = validPaceZ(v.paceZ) || null; }
+      p.updatedAt = Date.now();
+      if (t.mark && MARKS[t.mark.key] && t.mark.sec > 0) {
+        const time = t.mark.sec >= 3600 ? `${Math.floor(t.mark.sec / 3600)}:${pad(Math.floor(t.mark.sec % 3600 / 60))}:${pad(t.mark.sec % 60)}` : `${Math.floor(t.mark.sec / 60)}:${pad(t.mark.sec % 60)}`;
+        D.marks.push({ id: newId(), key: t.mark.key, date: t.date, time, sec: t.mark.sec });
+        const old = parseTimeToSec(p.prs[t.mark.key]);
+        if (!old || t.mark.sec < old) p.prs[t.mark.key] = time;
+      }
+      Object.assign(t, { status: 'applied', applied: v, appliedAt: Date.now(), mt: Date.now() });
+      return reconcileFutureSessions(D, { reason: 'test' });
+    }
+    function keepTestProposal(id) {
+      const t = (D.tests || []).find(x => x.id === id);
+      if (!t) return false;
+      Object.assign(t, { status: 'kept', mt: Date.now() });
+      return true;
+    }
+
     /* ================= Evaluación del mes ================= */
     // Vencidas: las anteriores a upTo; la del propio día solo cuenta si ya está hecha.
     function monthStats(m, upTo = todayKey()) {
@@ -1213,6 +1347,7 @@
       if (summary) { D.seen.pendingSummary = summary; refreshForecast(); }
       if (closeLegs()) changed = true;
       if (syncPlan()) changed = true;
+      if (syncTestProposals()) changed = true;
       return changed;
     }
 
@@ -1292,7 +1427,7 @@
     // Reparto 80/20 (Seiler): minutos en Recuperación y Resistencia aeróbica frente al total de carrera.
     function sessionHighMin(s) {
       if (s.kind === 'strength' || s.type === 'race' || !s.durMin) return 0;
-      if (QUALITY.has(s.type)) return Math.round(s.durMin * (s.type === 'hills' || s.type === 'speed' ? 0.25 : 0.4));
+      if (QUALITY.has(s.type) || s.isTest) return Math.round(s.durMin * (s.type === 'hills' || s.type === 'speed' ? 0.25 : s.test === 'fartlek_15_20' ? 0.2 : 0.4));
       if (s.type === 'fartlek' || s.type === 'activation') return Math.round(s.durMin * 0.15);
       if (s.kind === 'long' && targetZones(s).includes('Z3')) return Math.round(s.durMin * 0.1);
       return 0;
