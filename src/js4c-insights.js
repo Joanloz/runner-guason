@@ -242,10 +242,17 @@
           <div><span>Rango objetivo realista</span><b class="num">${fmtClock(est.lo)} – ${fmtClock(est.hi)}</b></div>
           <div><span>Tiempo cómodo / seguro</span><b class="num">${fmtClock(est.safe)}</b></div></div>
           <p class="tiny muted" style="margin:6px 0 0">Orientativo, según ${esc(est.basis.join(' y '))}${est.kind.startsWith('trail') || est.kind === 'ultra' ? ', el desnivel y el terreno' : ''}.</p>` : '';
+      const bk = antiBlowout(r);
+      const prevRow = bk ? `<div class="brief-prev" data-brake="${bk.status}">
+          <div><span>Año anterior${bk.year ? ` (${bk.year})` : ''}</span><b class="num">${fmtSec(bk.prev)}</b></div>
+          <div><span>Objetivo con freno</span><b class="num">${bk.target ? fmtSec(bk.target) : '—'}</b></div>
+          <div><span>Estado del freno</span><b>${esc(BRAKE_LABEL[bk.status])}</b></div></div>
+          <p class="tiny muted" style="margin:6px 0 0">${esc(PREV_FOCUS[bk.focus])}: orienta los bloques, sin saltar el tope de seguridad ni mandar más que el reloj.</p>
+          ${bk.antiBlowoutReason ? `<p class="note${bk.status === 'fatigue' ? ' warn' : ''}">${icon(bk.status === 'fatigue' ? 'alert' : 'info')}<span>${esc(bk.antiBlowoutReason)}</span></p>` : ''}` : '';
       const notes = est.notes.length ? `<p class="note${est.conservative ? ' warn' : ''}">${icon(est.conservative ? 'alert' : 'info')}<span>${est.conservative ? '<b>Estimación conservadora.</b> ' : ''}${esc(est.notes.join(' '))}${est.conservative ? ' Sal aún más controlado y usa el tiempo seguro como referencia.' : ''}</span></p>` : '';
       return `<div class="brief">
         ${compact ? '' : `<p class="brief-h"><b>${esc(r.name || (opos ? 'Examen' : 'Carrera'))}</b> · ${esc(cap(fmtDay(r.date)))}<br><span class="small muted">${head}</span></p>`}
-        ${time}${notes}${heatNote({ date: r.date, type: 'race', kind: 'race' })}
+        ${time}${prevRow}${notes}${heatNote({ date: r.date, type: 'race', kind: 'race' })}
         ${r.prof ? profSvg(r.prof) : ''}
         <p class="section-t">Estrategia por tramos${r.prof ? ' · según el perfil' : ''}</p>
         <ol class="brief-segs">${segs.map(s => `<li><div class="bs-h"><b>${esc(s.name)}</b><span class="tiny muted">${esc(s.cap)}</span></div><div class="bs-z">${fmt(s.z)}</div><p>${esc(s.text)}</p></li>`).join('')}</ol>

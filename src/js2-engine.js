@@ -156,7 +156,14 @@
       if (!x || typeof x !== 'object' || !isDateKey(x.date)) return null;
       const n = (v, a, b) => (v !== null && v !== '' && Number.isFinite(Number(v)) && Number(v) >= a && Number(v) <= b ? Math.round(Number(v) * 10) / 10 : null);
       return { id: String(x.id || newId()).slice(0, 40), name: typeof x.name === 'string' ? x.name.slice(0, 60) : '', date: x.date,
-        dist: n(x.dist, 1, 250), elev: n(x.elev, 0, 11000), legDone: Boolean(x.legDone), prof: normalizeProf(x.prof) };
+        dist: n(x.dist, 1, 250), elev: n(x.elev, 0, 11000), legDone: Boolean(x.legDone), prof: normalizeProf(x.prof), ...normalizePrev(x) };
+    }
+    // Edición anterior (opcional): año, tiempo en segundos y enfoque (beat | match | ref).
+    function normalizePrev(x) {
+      const sec = Math.round(Number(x.prevEditionTimeSec));
+      if (!(sec >= 60 && sec <= 360000)) return { prevEditionYear: null, prevEditionTimeSec: null, prevEditionFocus: null };
+      const y = Math.round(Number(x.prevEditionYear));
+      return { prevEditionYear: y >= 1980 && y <= 2100 ? y : null, prevEditionTimeSec: sec, prevEditionFocus: ['beat', 'match', 'ref'].includes(x.prevEditionFocus) ? x.prevEditionFocus : 'match' };
     }
     // Perfil del recorrido (de un GPX): puntos [km×10, altitud], subidas y bajadas.
     function normalizeProf(o) {
@@ -818,6 +825,7 @@
       let hardIdx = 0;
       const weeks = Math.ceil((firstWd + daysInMonth(mk)) / 7);
       const T = todayKey(), cap0 = safetyCap(p), tWeeks = D.run && D.run.status === 'active' ? testWeeks(p) : new Set(), tDone = new Set();
+      const brakes = new Map(), brakeOf = r => { if (!brakes.has(r.id)) brakes.set(r.id, antiBlowout(r, T)); return brakes.get(r.id); };
       for (let d = 1; d <= daysInMonth(mk); d++) {
         const k = `${mk}-${pad(d)}`;
         if (fromKey && k < fromKey) continue;
@@ -842,7 +850,11 @@
           cyc, sv: ((mw ? mw.j : wi) + cyc) % 3, bump, clash: strengthClash(k, pk) };
         // Progresión continua (sin estancarse): cada bloque de 4 semanas la calidad gana densidad aunque el volumen llegue a su techo.
         const dens = QUALITY.has(type) && !reload && !(mw && (mw.deload || mw.phase === 'afinamiento' || mw.phase === 'transicion')) ? (1 + 0.03 * Math.min(cyc, 6)) * (bump ? 1.05 : 1) : 1;
-        const rf = (vac ? 0.6 : 1) * (rp ? (type === 'long' ? rp.longF : rp.f) : 1);
+        // Edición anterior: solo en las sesiones clave del bloque específico (nunca en descarga, afinamiento, vacaciones, vuelta ni test).
+        const bk = mw && mw.race && hasPrev(mw.race) && mw.phase === 'especifico' && !mw.deload && !vac && !rp && type !== 'race' && (QUALITY.has(type) || type === 'long') ? brakeOf(mw.race) : null;
+        // Nunca calidad más dura y tirada larga más larga en la misma semana: se alternan por semanas.
+        const bkOn = bk ? (bk.push < 1 || (type === 'long') === (mw.j % 2 === 0)) : false;
+        const rf = (vac ? 0.6 : 1) * (rp ? (type === 'long' ? rp.longF : rp.f) : 1) * (bkOn ? bk.push : 1);
         const c = mw ? ctxFor(pk, mw.load * adjFactor(adj) * (reload ? 0.75 : 1) * taperMult(k, pk) * dens * rf, mw.deload ? 0.82 : 1, reload, cap, vx)
           : ctxFor(pk, f * taperMult(k, pk) * dens * rf, weekMult(wi, phase), reload, cap, vx);
         // El test ocupa un día de calidad (también el que la base pasa a fartlek).
@@ -854,7 +866,12 @@
         if (vx.deload && s.kind !== 'strength' && s.type !== 'race') s.note = (s.note ? s.note + ' ' : '') + deloadNote(s, pk);
         s.dur = s.type === 'race' ? '' : s.kind === 'strength' ? `${s.durMin}′` : `≈ ${hm(s.durMin)}`;
         s.fuel = fuelFor(s, c);
+        if (bk && !tk) {
+          s.note = (s.note ? s.note + ' ' : '') + brakeNote(bk, type === 'long', bkOn);
+          s.prevRef = bk.prev; s.brake = bk.status;
+        }
         if (injuryActive() && k >= todayKey() && k <= addDays(todayKey(), 10) && (!D.injury.since || k >= D.injury.since)) s = buildInjuryAlternative({ date: k, ...s }, D.injury, cap);
+        if (s.kind === 'cross' || s.alt) { delete s.prevRef; delete s.brake; }
         out.push({ id: newId(), date: k, orig: k, week: wi, ...s, pw: mw ? mw.j + 1 : 0, pwN: mw ? mw.n : 0, blk: mw ? mw.phase : '',
           done: false, doneAt: null, late: false, feel: null, feelAt: null, feelLate: false, mt: Date.now() });
       }
@@ -1802,10 +1819,13 @@
       const r = D.run, race = normalizeRace(x);
       if (!race) return 0;
       const old = r.races.find(y => y.id === race.id);
+      // Solo cambia la edición anterior: se reajusta lo futuro sin tocar lo hecho, fijado o con actividad.
+      const prevOnly = old && ['date', 'dist', 'elev'].every(f => old[f] === race[f]) && JSON.stringify(old.prof) === JSON.stringify(race.prof);
       r.races = r.races.filter(y => y.id !== race.id).concat(race).sort((a, b) => a.date.localeCompare(b.date));
       r.updatedAt = Date.now();
       syncGoal();
       logEvent('race_save', { date: race.date, dist: race.dist, new: !old });
+      if (prevOnly) return r.status === 'active' ? reconcileFutureSessions(D, { reason: 'edición anterior' }) : 0;
       const T = todayKey(), first = [race.date, old && old.date].filter(Boolean).sort()[0];
       return refreshFrom(first === T ? T : addDays(T, 1));
     }
@@ -1819,6 +1839,68 @@
       logEvent('race_delete', { date: race.date });
       const T = todayKey();
       return refreshFrom(race.date === T ? T : addDays(T, 1));
+    }
+
+    /* ================= Edición anterior y freno anti-reventón ================= */
+    // La marca del año anterior orienta los bloques específicos, pero nunca salta el tope de seguridad (+20 % tiempo, +25 % D+),
+    // respeta la descarga (×0,82) y el afinamiento, y manda menos que el reloj: tests con archivo, deriva/desacople, fatiga a 24 h o lesión.
+    const PREV_FOCUS = { beat: 'Mejorar marca', match: 'Acercarse / revalidar', ref: 'Solo referencia' };
+    const BRAKE_LABEL = { green: 'Verde', weeks: 'Ajustado por semanas', fatigue: 'Frenado por fatiga o lesión' };
+    const hasPrev = r => Boolean(r && r.prevEditionTimeSec > 0);
+    function brakeSignals(T = todayKey()) {
+      const out = [];
+      if (injuryActive()) out.push(`molestia activa (dolor ${D.injury.painLevel}/10${D.injury.last24hOk === false ? ', peor en 24 h' : ''}), el objetivo se aplaza hasta el alta`);
+      const y = Object.values(D.months).flatMap(m => m.sessions).filter(s => s.done && s.feel && s.date >= addDays(T, -2) && s.date <= T && s.kind !== 'strength');
+      if (y.some(s => s.feel <= 1) || (y.length && y.reduce((a, s) => a + s.feel, 0) / y.length <= 2)) out.push('fatiga en las últimas 24–48 h (mala sensación en lo último que has hecho)');
+      const e = effSummary(T);
+      if (e.k === 'fatigue') out.push(`la eficiencia ritmo/FC baja con señales de fatiga${e.now.dec != null ? ` (desacople ${dec1(e.now.dec)} %)` : ''}`);
+      else if (e.now.dec != null && e.now.decN >= 2 && e.now.dec > 8) out.push(`deriva alta en las tiradas largas (desacople medio ${dec1(e.now.dec)} %)`);
+      // Test con archivo del reloj de los últimos 60 días.
+      const t = (D.tests || []).filter(x => x.actId && x.date >= addDays(T, -60) && ['ready', 'applied', 'kept', 'check'].includes(x.status)).sort((a, b) => a.date.localeCompare(b.date)).pop();
+      if (t) {
+        const pr = t.proposed || {}, c = t.cur || {}, m = t.metrics || {};
+        if ((pr.ltPace && c.ltPace && pr.ltPace > c.ltPace * 1.03) || (pr.lthr && c.lthr && pr.lthr < c.lthr * 0.97)) out.push(`el test del reloj del ${fmtDate(t.date)} sale peor que tus zonas actuales`);
+        else if (m.dec != null && m.dec > 10) out.push(`el test del reloj del ${fmtDate(t.date)} muestra mucha deriva (${dec1(m.dec)} %)`);
+      }
+      return out;
+    }
+    // { prev, year, focus, est, weeks, target, status: green | weeks | fatigue, push, antiBlowoutReason }
+    function antiBlowout(r, T = todayKey()) {
+      if (!hasPrev(r)) return null;
+      const focus = PREV_FOCUS[r.prevEditionFocus] ? r.prevEditionFocus : 'match', prev = r.prevEditionTimeSec;
+      const est = raceEstimate(r), p = profileFor(r.date), weeks = Math.max(0, Math.floor(diffDays(T, r.date) / 7));
+      const out = { prev, year: r.prevEditionYear || null, focus, est: est.t || null, weeks, target: null, status: 'green', push: 1, antiBlowoutReason: '' };
+      const desired = focus === 'beat' ? prev * 0.98 : focus === 'match' ? prev : null;
+      const sig = brakeSignals(T);
+      if (sig.length) {
+        out.status = 'fatigue'; out.push = 0.92;
+        out.target = est.t ? Math.max(est.t, desired || 0) : desired;
+        out.antiBlowoutReason = `Frenado: ${sig.join('; ')}. Las sesiones clave bajan un 8 % y el objetivo no baja de tu estimación de hoy hasta que las señales mejoren.`;
+        return out;
+      }
+      if (!est.t) {
+        out.status = 'weeks'; out.target = desired;
+        out.antiBlowoutReason = 'Sin marcas ni datos del reloj no se puede comprobar si la edición anterior es realista: los bloques no se endurecen.';
+        return out;
+      }
+      if (focus === 'ref') { out.target = est.t; return out; }
+      // Mejora creíble: ≈0,4 % por semana con techo por módulo; la mitad si tu tirada larga reciente se queda corta para la carrera.
+      const cap0 = safetyCap(p, T), short = Boolean(cap0 && cap0.baseMin < est.t / 60 * 0.5);
+      const maxGain = Math.min({ road: 0.05, trail: 0.07, opos: 0.03 }[p.module] || 0.05, 0.004 * weeks) / (short ? 2 : 1);
+      const floor = est.t * (1 - maxGain);
+      if (desired >= est.t) { out.target = desired; return out; }
+      if (desired < floor) {
+        out.status = 'weeks'; out.target = floor;
+        out.antiBlowoutReason = `${focus === 'beat' ? 'Mejorar' : 'Igualar'} ${fmtSec(prev)} pide un ${pct((est.t - desired) / est.t)} sobre tu estimación de hoy; con ${weeks} ${weeks === 1 ? 'semana' : 'semanas'} lo seguro es ≈${pct(maxGain)}${short ? ' (la mitad, porque tu tirada larga reciente se queda corta para esta carrera)' : ''}.`;
+      } else out.target = desired;
+      out.push = 1 + Math.min(0.04, (est.t - out.target) / est.t * 0.8);
+      return out;
+    }
+    function brakeNote(bk, long, on) {
+      const ref = `Edición anterior ${fmtSec(bk.prev)}`;
+      if (bk.status === 'fatigue') return `${ref}: freno activo, esta sesión baja un 8 % por fatiga o lesión.`;
+      if (bk.push <= 1.001) return `${ref} como referencia: no cambia la carga.`;
+      return `${ref}: ${on ? (long ? 'esta semana toca la tirada larga más exigente y la calidad no se endurece' : 'esta semana se endurece la calidad y la tirada larga no sube') : (long ? 'semana de calidad: la tirada larga no sube' : 'semana de tirada larga: la calidad no se endurece')}; siempre dentro del tope de seguridad.`;
     }
 
     /* ================= Mezcla entre dispositivos ================= */

@@ -136,7 +136,7 @@
             <span class="day-ico k-${raw.kind === 'race' ? 'hard' : raw.kind}">${icon(s.icon)}</span>
             <span class="day-main">
               <span class="day-label">${esc(fmtDayShort(raw.date))} ${stChip(raw)}${moved}${adapt}${extraTag(raw)}${pinTag(raw)}</span>
-              <span class="day-title" style="display:block">${esc(s.title)}</span>
+              <span class="day-title" style="display:block">${esc(s.title)}</span>${refTag(raw)}
               <span class="day-dur num">${esc(s.dur)}${raw.feel ? ` · ${FEEL[raw.feel]}` : ''}${tzTag}</span>
             </span>
             <button type="button" class="quick-tick" data-act="done" aria-pressed="${raw.done}" aria-label="${raw.done ? 'Desmarcar realizada' : 'Marcar como realizada'}"${raw.date > todayKey() ? ' disabled' : ''}>${icon('check')}</button>
@@ -693,7 +693,7 @@
     }
 
     /* ================= Paso 4: qué cambia, fijar, vacaciones, lesión y diagnóstico del test ================= */
-    const REC_REASON = { perfil: 'Has cambiado el perfil', rehacer: 'Plan rehecho', 'lesión': 'Dolor o molestia', alta: 'Alta de la molestia', vacaciones: 'Viaje o vacaciones', test: 'Zonas nuevas del test', carrera: 'Cambio de carreras' };
+    const REC_REASON = { perfil: 'Has cambiado el perfil', rehacer: 'Plan rehecho', 'lesión': 'Dolor o molestia', alta: 'Alta de la molestia', vacaciones: 'Viaje o vacaciones', test: 'Zonas nuevas del test', carrera: 'Cambio de carreras', 'edición anterior': 'Edición anterior de la carrera' };
     function renderReconcile() {
       const box = $('reconcile-card'), L = D.lastReconcileLog;
       const show = Boolean(L && L.at && D.seen.reconcileSeen !== L.at && (L.n > 0 || (L.kept || []).length) && Date.now() - L.at < 14 * 864e5);
@@ -716,6 +716,8 @@
       save(); rerender();
       showToast(f.s.pinned ? 'Sesión fijada: el entrenador no la cambiará' : 'Sesión desfijada: se ajustará con el plan');
     }
+    // Sesión clave del bloque específico orientada por la edición anterior (nunca rodajes suaves, lesión ni vacaciones).
+    const refTag = s => (s.prevRef && !s.alt && s.kind !== 'cross' && !s.extra ? `<span class="ref-line">${icon('target')}Ref. ${esc(fmtSec(s.prevRef))} · freno activo</span>` : '');
     const pinTag = s => (s.pinned ? `<span class="tag pin">${icon('lock')}Fijada</span>` : '');
 
     // Estado de lesión y vacaciones en la ficha del plan.

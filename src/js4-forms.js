@@ -582,6 +582,13 @@
       $('rc-del').hidden = !x;
       $('rc-warn').hidden = true;
       raceProf = x ? x.prof || null : null;
+      const yr = Number(todayKey().slice(0, 4)), py = x && x.prevEditionYear;
+      $('rc-prev-year').innerHTML = Array.from({ length: 11 }, (_, i) => yr - i).map(y => `<option value="${y}"${(py || yr - 1) === y ? ' selected' : ''}>${y}</option>`).join('');
+      $('rc-prev-time').value = x && x.prevEditionTimeSec ? fmtSec(x.prevEditionTimeSec) : '';
+      document.querySelectorAll('input[name=rcFocus]').forEach(r => { r.checked = r.value === ((x && x.prevEditionFocus) || 'match'); });
+      $('rc-prev').open = Boolean(x && x.prevEditionTimeSec);
+      $('rc-prev').hidden = false;
+      setError($('rc-prev-time'), 'err-rc-prev-time', '');
       $('rc-gpx').value = ''; $('rc-gpx-f').hidden = opos; rcProfInfo();
       $('rc-brief').hidden = !x || x.date < todayKey();
       $('rc-brief').open = true;
@@ -633,11 +640,15 @@
         else setError($('rc-dist'), 'err-rc-dist', '');
         if (p.module === 'trail' && $('rc-elev').value !== '') { elev = Number($('rc-elev').value); if (!setError($('rc-elev'), 'err-rc-elev', elev >= 0 && elev <= 11000 ? '' : 'Entre 0 y 11.000 m')) ok = false; }
       }
+      const pt = $('rc-prev-time').value.trim();
+      if (!setError($('rc-prev-time'), 'err-rc-prev-time', timeError(pt))) { ok = false; $('rc-prev').open = true; }
       if (!ok) return;
+      const pf = document.querySelector('input[name=rcFocus]:checked');
+      const prevEd = pt ? { prevEditionYear: Number($('rc-prev-year').value), prevEditionTimeSec: parseTimeToSec(pt), prevEditionFocus: pf ? pf.value : 'match' } : { prevEditionTimeSec: null };
       const prev = raceEdit ? D.run.races.find(y => y.id === raceEdit) : null;
       if (raceProf && dist == null) dist = Math.round(raceProf.km * 10) / 10;
       if (raceProf && elev == null && p.module === 'trail') elev = Math.round(raceProf.up / 10) * 10;
-      const n = saveRace({ id: raceEdit || newId(), name: $('rc-name').value.trim(), date: d, dist, elev, legDone: false, prof: raceProf });
+      const n = saveRace({ id: raceEdit || newId(), name: $('rc-name').value.trim(), date: d, dist, elev, legDone: false, prof: raceProf, ...prevEd });
       save(); rerender();
       $('race-dialog').close();
       showToast(`${prev ? 'Carrera guardada' : 'Carrera añadida'}${n ? ' · entrenos ajustados desde mañana' : ''}`);

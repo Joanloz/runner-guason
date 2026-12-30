@@ -3,7 +3,7 @@
 // y limpia solo las suyas, según la carpeta en la que está instalada.
 const SCOPE = new URL(self.registration.scope).pathname;
 const PREFIX = `guason${SCOPE.replace(/[^a-z0-9]+/gi, '-')}`;
-const CACHE = `${PREFIX}v6`;
+const CACHE = `${PREFIX}v7`;
 const ASSETS = ['./', './index.html', './manifest.webmanifest', './icon.svg', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', e => {

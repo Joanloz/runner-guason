@@ -748,6 +748,19 @@
           <span class="tiny muted" id="rc-gpx-info"></span>
           <button type="button" class="link-btn" id="rc-gpx-clear" hidden>Quitar el perfil</button>
         </div>
+        <details class="prev-box" id="rc-prev">
+          <summary>Edición anterior <span class="tiny muted">(opcional)</span></summary>
+          <div class="grid2" style="margin-top:8px">
+            <div class="field"><label for="rc-prev-year">Año</label><select id="rc-prev-year"></select></div>
+            <div class="field"><label for="rc-prev-time">Tu tiempo</label><input type="text" id="rc-prev-time" maxlength="8" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="1:00:00" /><span class="err" id="err-rc-prev-time"></span></div>
+          </div>
+          <div class="opts" role="radiogroup" aria-label="Enfoque" style="margin-top:10px">
+            <label class="opt"><input type="radio" name="rcFocus" value="beat" /><span>Mejorar marca</span></label>
+            <label class="opt"><input type="radio" name="rcFocus" value="match" /><span>Acercarse / revalidar</span></label>
+            <label class="opt"><input type="radio" name="rcFocus" value="ref" /><span>Solo referencia</span></label>
+          </div>
+          <p class="tiny muted" style="margin:8px 0 0">Orienta los bloques, pero nunca salta el límite de seguridad ni manda más que el reloj.</p>
+        </details>
         <p class="note warn" id="rc-warn" hidden></p>
         <details class="brief-box" id="rc-brief" open hidden><summary>Briefing: tramos, tiempo estimado y avituallamiento</summary><div id="rc-brief-body"></div></details>
       </div>
